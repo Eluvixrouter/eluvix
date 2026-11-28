@@ -122,7 +122,7 @@ export default function AudioVoiceNode({ id, data }: { id: string; data: any }) 
   }
 
   return (
-    <div className="bg-cyan-950/85 border-2 border-cyan-500/80 rounded-lg p-4 shadow-xl w-80 text-white backdrop-blur-sm relative">
+    <div className="bg-cyan-950/85 border-2 border-cyan-500/80 rounded-lg p-4 shadow-xl w-80 text-white backdrop-blur-xs relative">
       <Handle
         type="target"
         position={Position.Left}
@@ -142,7 +142,7 @@ export default function AudioVoiceNode({ id, data }: { id: string; data: any }) 
             </div>
           </div>
         </div>
-        <span className="text-[10px] px-1.5 py-0.5 rounded font-mono uppercase bg-cyan-900/70 text-cyan-200 border border-cyan-600/50">
+        <span className="text-[10px] px-1.5 py-0.5 rounded-sm font-mono uppercase bg-cyan-900/70 text-cyan-200 border border-cyan-600/50">
           {mode === 'both' ? 'STT+TTS' : mode.toUpperCase()}
         </span>
       </div>
@@ -159,7 +159,7 @@ export default function AudioVoiceNode({ id, data }: { id: string; data: any }) 
               setMode(next);
               syncAudioConfig({ mode: next });
             }}
-            className="w-full bg-gray-900 border border-cyan-700/70 rounded p-1.5 text-cyan-100 text-[11px]"
+            className="w-full bg-gray-900 border border-cyan-700/70 rounded-sm p-1.5 text-cyan-100 text-[11px]"
           >
             <option value="both">Bidirectional (Whisper STT + Kokoro/Piper TTS)</option>
             <option value="stt">Speech-to-Text Only (/v1/audio/transcriptions)</option>
@@ -180,7 +180,7 @@ export default function AudioVoiceNode({ id, data }: { id: string; data: any }) 
               setEndpoint(e.target.value);
               syncData({ endpoint: e.target.value });
             }}
-            className="w-full bg-gray-900 border border-gray-700 rounded p-1.5 text-gray-200 font-mono text-[11px]"
+            className="w-full bg-gray-900 border border-gray-700 rounded-sm p-1.5 text-gray-200 font-mono text-[11px]"
           />
         </div>
 
@@ -198,7 +198,7 @@ export default function AudioVoiceNode({ id, data }: { id: string; data: any }) 
                 setEndpoint(defaultEp);
                 syncAudioConfig({ sttBackend: next }, { endpoint: defaultEp });
               }}
-              className="w-full bg-gray-900 border border-gray-700 rounded p-1.5 text-gray-200 text-[11px]"
+              className="w-full bg-gray-900 border border-gray-700 rounded-sm p-1.5 text-gray-200 text-[11px]"
             >
               {Object.entries(STT_BACKEND_PRESETS).map(([key, spec]) => (
                 <option key={key} value={key}>
@@ -233,7 +233,7 @@ export default function AudioVoiceNode({ id, data }: { id: string; data: any }) 
                     syncAudioConfig({ ttsBackend: next });
                   }
                 }}
-                className="w-full bg-gray-900 border border-gray-700 rounded p-1.5 text-gray-200 text-[11px]"
+                className="w-full bg-gray-900 border border-gray-700 rounded-sm p-1.5 text-gray-200 text-[11px]"
               >
                 {Object.entries(TTS_BACKEND_PRESETS).map(([key, spec]) => (
                   <option key={key} value={key}>
@@ -253,7 +253,7 @@ export default function AudioVoiceNode({ id, data }: { id: string; data: any }) 
                     setDefaultVoice(e.target.value);
                     syncAudioConfig({ defaultVoice: e.target.value });
                   }}
-                  className="w-3/5 bg-gray-900 border border-gray-700 rounded p-1.5 text-gray-200 font-mono text-[10px]"
+                  className="w-3/5 bg-gray-900 border border-gray-700 rounded-sm p-1.5 text-gray-200 font-mono text-[10px]"
                 />
                 <select
                   aria-label="Audio Output Format"
@@ -263,7 +263,7 @@ export default function AudioVoiceNode({ id, data }: { id: string; data: any }) 
                     setResponseFormat(fmt);
                     syncAudioConfig({ responseFormat: fmt });
                   }}
-                  className="w-2/5 bg-gray-900 border border-gray-700 rounded p-1 text-gray-200 font-mono text-[10px]"
+                  className="w-2/5 bg-gray-900 border border-gray-700 rounded-sm p-1 text-gray-200 font-mono text-[10px]"
                 >
                   <option value="mp3">mp3</option>
                   <option value="wav">wav</option>
@@ -299,7 +299,7 @@ export default function AudioVoiceNode({ id, data }: { id: string; data: any }) 
                     setTtsEndpoint(e.target.value);
                     syncAudioConfig({ ttsEndpoint: e.target.value });
                   }}
-                  className="w-full bg-gray-900 border border-gray-700 rounded p-1 text-gray-200 font-mono text-[10px]"
+                  className="w-full bg-gray-900 border border-gray-700 rounded-sm p-1 text-gray-200 font-mono text-[10px]"
                 />
               </div>
             )}

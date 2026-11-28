@@ -131,7 +131,7 @@ export default function ClaudeNode({ id, data }: { id: string; data: any }) {
   };
 
   return (
-    <div className="relative shadow-2xl rounded-2xl bg-gradient-to-br from-amber-950/60 via-slate-900/90 to-amber-950/40 border border-amber-500/80 p-4 min-w-[320px] max-w-[360px] text-white backdrop-blur-md transition-all duration-300 hover:border-amber-400 hover:shadow-amber-500/20">
+    <div className="relative shadow-2xl rounded-2xl bg-linear-to-br from-amber-950/60 via-slate-900/90 to-amber-950/40 border border-amber-500/80 p-4 min-w-[320px] max-w-[360px] text-white backdrop-blur-md transition-all duration-300 hover:border-amber-400 hover:shadow-amber-500/20">
       {/* Target handle from Switchyard / routers / guards */}
       <Handle
         type="target"
@@ -153,7 +153,7 @@ export default function ClaudeNode({ id, data }: { id: string; data: any }) {
             <div className="text-[10px] text-amber-300/70 font-mono flex items-center gap-1.5">
               <span>api.anthropic.com</span>
               <span>•</span>
-              <span className="text-[9px] uppercase tracking-wider bg-amber-500/20 text-amber-300 px-1 py-0.2 rounded font-sans">
+              <span className="text-[9px] uppercase tracking-wider bg-amber-500/20 text-amber-300 px-1 py-0.2 rounded-sm font-sans">
                 Cloud
               </span>
             </div>
@@ -194,7 +194,7 @@ export default function ClaudeNode({ id, data }: { id: string; data: any }) {
               : 'custom'
           }
           onChange={(e) => handleModelSelect(e.target.value)}
-          className="w-full bg-slate-950/80 border border-amber-500/40 rounded-lg px-2.5 py-1.5 text-xs text-amber-100 focus:outline-none focus:border-amber-400 transition"
+          className="w-full bg-slate-950/80 border border-amber-500/40 rounded-lg px-2.5 py-1.5 text-xs text-amber-100 focus:outline-hidden focus:border-amber-400 transition"
         >
           {ANTHROPIC_MODEL_PRESETS.map((m) => (
             <option key={m.id} value={m.id} className="bg-slate-900 text-white">
@@ -216,12 +216,12 @@ export default function ClaudeNode({ id, data }: { id: string; data: any }) {
             placeholder="e.g. claude-3-7-sonnet-latest"
             value={customModel}
             onChange={(e) => setCustomModel(e.target.value)}
-            className="flex-1 bg-slate-950/90 border border-amber-500/50 rounded-lg px-2.5 py-1 text-xs text-amber-100 font-mono placeholder-slate-500 focus:outline-none focus:border-amber-400"
+            className="flex-1 bg-slate-950/90 border border-amber-500/50 rounded-lg px-2.5 py-1 text-xs text-amber-100 font-mono placeholder-slate-500 focus:outline-hidden focus:border-amber-400"
           />
           <button
             type="button"
             onClick={handleCustomModelApply}
-            className="px-2 py-1 bg-amber-600 hover:bg-amber-500 text-slate-950 rounded-lg text-xs font-bold transition shadow"
+            className="px-2 py-1 bg-amber-600 hover:bg-amber-500 text-slate-950 rounded-lg text-xs font-bold transition shadow-sm"
           >
             Set
           </button>
@@ -239,13 +239,13 @@ export default function ClaudeNode({ id, data }: { id: string; data: any }) {
             placeholder="sk-ant-api03-..."
             value={apiKey}
             onChange={handleApiKeyChange}
-            className="w-full bg-slate-950/80 border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono placeholder-slate-600 focus:outline-none focus:border-amber-400 transition pr-16"
+            className="w-full bg-slate-950/80 border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono placeholder-slate-600 focus:outline-hidden focus:border-amber-400 transition pr-16"
           />
           <button
             type="button"
             onClick={() => detectModels()}
             disabled={status === 'checking'}
-            className="absolute right-1 top-1 bottom-1 px-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 rounded text-[10px] font-mono transition flex items-center justify-center disabled:opacity-50"
+            className="absolute right-1 top-1 bottom-1 px-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 rounded-sm text-[10px] font-mono transition flex items-center justify-center disabled:opacity-50"
           >
             {status === 'checking' ? '...' : 'Probe'}
           </button>
@@ -275,7 +275,7 @@ export default function ClaudeNode({ id, data }: { id: string; data: any }) {
                 type="text"
                 value={endpoint}
                 onChange={handleEndpointChange}
-                className="w-full bg-slate-950/80 border border-slate-700/80 rounded px-2 py-1 text-xs font-mono text-slate-200 focus:outline-none focus:border-amber-400"
+                className="w-full bg-slate-950/80 border border-slate-700/80 rounded-sm px-2 py-1 text-xs font-mono text-slate-200 focus:outline-hidden focus:border-amber-400"
               />
             </div>
 
@@ -290,7 +290,7 @@ export default function ClaudeNode({ id, data }: { id: string; data: any }) {
                   max="100"
                   value={priority}
                   onChange={handlePriorityChange}
-                  className="w-full bg-slate-950/80 border border-slate-700/80 rounded px-2 py-1 text-xs font-mono text-slate-200 focus:outline-none focus:border-amber-400"
+                  className="w-full bg-slate-950/80 border border-slate-700/80 rounded-sm px-2 py-1 text-xs font-mono text-slate-200 focus:outline-hidden focus:border-amber-400"
                 />
               </div>
               <div>
@@ -302,7 +302,7 @@ export default function ClaudeNode({ id, data }: { id: string; data: any }) {
                   step="0.0001"
                   value={costPer1kTokens}
                   onChange={handleCostChange}
-                  className="w-full bg-slate-950/80 border border-slate-700/80 rounded px-2 py-1 text-xs font-mono text-slate-200 focus:outline-none focus:border-amber-400"
+                  className="w-full bg-slate-950/80 border border-slate-700/80 rounded-sm px-2 py-1 text-xs font-mono text-slate-200 focus:outline-hidden focus:border-amber-400"
                 />
               </div>
             </div>
@@ -312,7 +312,7 @@ export default function ClaudeNode({ id, data }: { id: string; data: any }) {
                 type="checkbox"
                 checked={visionCapable}
                 onChange={handleVisionToggle}
-                className="rounded bg-slate-900 border-slate-700 text-amber-500 focus:ring-amber-400"
+                className="rounded-sm bg-slate-900 border-slate-700 text-amber-500 focus:ring-amber-400"
               />
               <span className="text-[11px] text-slate-300">
                 Vision & Multimodal Support
@@ -328,7 +328,7 @@ export default function ClaudeNode({ id, data }: { id: string; data: any }) {
           <span>Priority:</span>
           <span className="font-bold">{priority}</span>
         </span>
-        <span className="bg-amber-950/50 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded text-[9px]">
+        <span className="bg-amber-950/50 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded-sm text-[9px]">
           tier-4 cloud
         </span>
       </div>

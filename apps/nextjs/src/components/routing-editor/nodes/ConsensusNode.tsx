@@ -57,7 +57,7 @@ export default function ConsensusNode({ id, data }: { id: string; data: any }) {
             <div className="text-[10px] text-gray-400 font-mono">Mixture-of-Agents / Judge / Hedged</div>
           </div>
         </div>
-        <span className="text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded font-mono uppercase">
+        <span className="text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded-sm font-mono uppercase">
           MoA
         </span>
       </div>
@@ -66,7 +66,7 @@ export default function ConsensusNode({ id, data }: { id: string; data: any }) {
         <div>
           <label className="block text-[10px] font-semibold text-gray-400 mb-1">Consensus Strategy</label>
           <select
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-amber-500 rounded p-1.5 text-white text-[11px] outline-none"
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-amber-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden"
             value={strategy}
             onChange={(e) => {
               setStrategy(e.target.value);
@@ -84,7 +84,7 @@ export default function ConsensusNode({ id, data }: { id: string; data: any }) {
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Judge Model</label>
             <input
               type="text"
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-amber-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-amber-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
               value={judgeModel}
               onChange={(e) => {
                 setJudgeModel(e.target.value);
@@ -98,7 +98,7 @@ export default function ConsensusNode({ id, data }: { id: string; data: any }) {
               type="number"
               min="1"
               max="5"
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-amber-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-amber-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
               value={minQuorum}
               onChange={(e) => {
                 const v = Math.max(1, parseInt(e.target.value || '2', 10));

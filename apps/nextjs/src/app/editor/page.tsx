@@ -95,7 +95,7 @@ export default function RoutingEditorPage() {
           </button>
           <Link
             href="/harness"
-            className="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 shadow"
+            className="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 shadow-sm"
           >
             <span>⚙️</span> Harness Studio
           </Link>

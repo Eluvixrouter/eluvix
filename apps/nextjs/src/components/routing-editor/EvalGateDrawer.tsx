@@ -74,7 +74,7 @@ export default function EvalGateDrawer({
   return (
     <div className="absolute top-3 right-3 bottom-3 w-[430px] max-w-[calc(100vw-24px)] z-30 bg-slate-950/95 backdrop-blur-md border border-violet-500/40 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100">
       {/* Header */}
-      <div className="px-4 py-3 border-b border-slate-800 bg-gradient-to-r from-violet-950/60 to-slate-900 flex items-center justify-between">
+      <div className="px-4 py-3 border-b border-slate-800 bg-linear-to-r from-violet-950/60 to-slate-900 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span className="text-lg">🧪</span>
           <div>
@@ -105,7 +105,7 @@ export default function EvalGateDrawer({
           <select
             value={selectedSuiteId}
             onChange={(e) => handleSelectPreset(e.target.value)}
-            className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-100 focus:outline-none focus:border-violet-400"
+            className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-100 focus:outline-hidden focus:border-violet-400"
           >
             {STARTER_GOLDEN_EVAL_SUITES.map((s) => (
               <option key={s.id} value={s.id}>
@@ -162,7 +162,7 @@ export default function EvalGateDrawer({
               onChange={(e) => setCustomJson(e.target.value)}
               rows={7}
               spellCheck={false}
-              className="w-full p-2 rounded-lg bg-slate-950 border border-slate-700 font-mono text-[11px] text-slate-200 focus:outline-none focus:border-violet-400"
+              className="w-full p-2 rounded-lg bg-slate-950 border border-slate-700 font-mono text-[11px] text-slate-200 focus:outline-hidden focus:border-violet-400"
             />
             {jsonError && <p className="mt-1 text-[11px] text-rose-400">{jsonError}</p>}
           </div>
@@ -179,7 +179,7 @@ export default function EvalGateDrawer({
             type="checkbox"
             checked={verifyBeforeApply}
             onChange={(e) => onToggleVerifyBeforeApply(e.target.checked)}
-            className="h-4 w-4 accent-violet-500 rounded"
+            className="h-4 w-4 accent-violet-500 rounded-sm"
           />
         </label>
 
@@ -187,7 +187,7 @@ export default function EvalGateDrawer({
           type="button"
           disabled={running}
           onClick={handleExecute}
-          className="w-full py-2 px-3 rounded-lg text-xs font-semibold bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white shadow transition flex items-center justify-center gap-1.5"
+          className="w-full py-2 px-3 rounded-lg text-xs font-semibold bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white shadow-sm transition flex items-center justify-center gap-1.5"
         >
           <span>{running ? '⏳' : '▶'}</span>
           <span>
@@ -211,7 +211,7 @@ export default function EvalGateDrawer({
               aliasing, PII redaction, and PromptGuard enforcement in &lt;5ms.
             </p>
             <div className="pt-2">
-              <code className="block px-2.5 py-1.5 rounded bg-slate-900 border border-slate-800 text-[10px] text-violet-300 font-mono">
+              <code className="block px-2.5 py-1.5 rounded-sm bg-slate-900 border border-slate-800 text-[10px] text-violet-300 font-mono">
                 npx eluvix-eval --suite {selectedSuiteId} --mode dry-run
               </code>
             </div>
@@ -234,7 +234,7 @@ export default function EvalGateDrawer({
                   {lastResult.totalDurationMs}ms ({lastResult.mode})
                 </div>
               </div>
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-black/30">
+              <span className="px-2 py-0.5 rounded-sm text-[10px] font-mono uppercase bg-black/30">
                 {lastResult.mode}
               </span>
             </div>
@@ -259,19 +259,19 @@ export default function EvalGateDrawer({
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 text-[10px]">
-                  <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">
+                  <span className="px-1.5 py-0.5 rounded-sm bg-slate-800 text-slate-300 font-mono">
                     tier:{c.complexityTier}
                   </span>
-                  <span className="px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 font-mono">
+                  <span className="px-1.5 py-0.5 rounded-sm bg-slate-800 text-sky-300 font-mono">
                     upstream:{c.selectedUpstreamId || 'blocked'}
                   </span>
                   {c.piiRedacted && (
-                    <span className="px-1.5 py-0.5 rounded bg-amber-950/60 border border-amber-500/30 text-amber-200">
+                    <span className="px-1.5 py-0.5 rounded-sm bg-amber-950/60 border border-amber-500/30 text-amber-200">
                       PII Scrubbed
                     </span>
                   )}
                   {c.blockedByGuard && (
-                    <span className="px-1.5 py-0.5 rounded bg-violet-950/60 border border-violet-500/30 text-violet-200">
+                    <span className="px-1.5 py-0.5 rounded-sm bg-violet-950/60 border border-violet-500/30 text-violet-200">
                       Guard Blocked
                     </span>
                   )}
@@ -281,7 +281,7 @@ export default function EvalGateDrawer({
                   {c.assertions.map((a, idx) => (
                     <div
                       key={`${c.id}-a-${idx}`}
-                      className={`text-[10px] font-mono flex items-center justify-between gap-2 px-2 py-1 rounded ${
+                      className={`text-[10px] font-mono flex items-center justify-between gap-2 px-2 py-1 rounded-sm ${
                         a.passed
                           ? 'bg-emerald-950/25 text-emerald-300'
                           : 'bg-rose-950/40 text-rose-300'

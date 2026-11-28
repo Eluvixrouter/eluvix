@@ -61,7 +61,7 @@ export default function SemanticCacheNode({ id, data }: { id: string; data: any 
             <div className="text-[10px] text-gray-400 font-mono">Scoped Exact + Similarity Cache</div>
           </div>
         </div>
-        <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded font-mono uppercase">
+        <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-sm font-mono uppercase">
           {mode}
         </span>
       </div>
@@ -71,7 +71,7 @@ export default function SemanticCacheNode({ id, data }: { id: string; data: any 
           <div>
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Match Mode</label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded p-1.5 text-white text-[11px] outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden"
               value={mode}
               onChange={(e) => {
                 setMode(e.target.value);
@@ -85,7 +85,7 @@ export default function SemanticCacheNode({ id, data }: { id: string; data: any 
           <div>
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Scope Isolation</label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded p-1.5 text-white text-[11px] outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden"
               value={scopeIsolation}
               onChange={(e) => {
                 setScopeIsolation(e.target.value);
@@ -107,7 +107,7 @@ export default function SemanticCacheNode({ id, data }: { id: string; data: any 
               step="0.02"
               min="0.5"
               max="1.0"
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
               value={similarityThreshold}
               onChange={(e) => {
                 const v = Math.min(1, Math.max(0.5, parseFloat(e.target.value || '0.92')));
@@ -120,7 +120,7 @@ export default function SemanticCacheNode({ id, data }: { id: string; data: any 
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">TTL (seconds)</label>
             <input
               type="number"
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
               value={ttlSeconds}
               onChange={(e) => {
                 const v = Math.max(10, parseInt(e.target.value || '3600', 10));
@@ -131,7 +131,7 @@ export default function SemanticCacheNode({ id, data }: { id: string; data: any 
           </div>
         </div>
 
-        <label className="flex items-center gap-1.5 cursor-pointer text-[11px] bg-gray-950/80 p-2 rounded border border-gray-800">
+        <label className="flex items-center gap-1.5 cursor-pointer text-[11px] bg-gray-950/80 p-2 rounded-sm border border-gray-800">
           <input
             type="checkbox"
             checked={bypassOnTools}

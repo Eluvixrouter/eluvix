@@ -113,7 +113,7 @@ export default function LayoutBrowserModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
+    <div className="fixed inset-0 bg-black/80 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
       <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden">
         
         {/* Header */}
@@ -154,7 +154,7 @@ export default function LayoutBrowserModal({
                 onClick={() => setSelectedCategory(cat.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
                   selectedCategory === cat.id
-                    ? 'bg-sky-600 text-white shadow-sm'
+                    ? 'bg-sky-600 text-white shadow-xs'
                     : 'bg-slate-800/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800'
                 }`}
               >
@@ -168,7 +168,7 @@ export default function LayoutBrowserModal({
             <span className="absolute left-3 top-2.5 text-xs text-slate-500">🔍</span>
             <input
               type="text"
-              className="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-500 outline-none transition"
+              className="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-500 outline-hidden transition"
               placeholder="Search by name, tag, or slug..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -253,7 +253,7 @@ export default function LayoutBrowserModal({
                         {layout.tags && layout.tags.map((tag) => (
                           <span
                             key={tag}
-                            className="text-[10px] bg-slate-800 text-slate-300 border border-slate-700/60 px-1.5 py-0.5 rounded font-mono"
+                            className="text-[10px] bg-slate-800 text-slate-300 border border-slate-700/60 px-1.5 py-0.5 rounded-sm font-mono"
                           >
                             #{tag}
                           </span>
@@ -302,7 +302,7 @@ export default function LayoutBrowserModal({
                           className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
                             isActive
                               ? 'bg-sky-600/30 text-sky-300 hover:bg-sky-600/40 border border-sky-500/30'
-                              : 'bg-sky-600 hover:bg-sky-500 text-white shadow'
+                              : 'bg-sky-600 hover:bg-sky-500 text-white shadow-sm'
                           }`}
                         >
                           <span>{isActive ? 'Reload Canvas' : 'Load Layout'}</span>

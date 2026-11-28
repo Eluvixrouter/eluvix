@@ -92,7 +92,7 @@ export default function AgentNode({ id, data }: { id: string; data: any }) {
             <div className="text-[10px] text-gray-400 font-mono">Custom Prompt &amp; ReAct Agent</div>
           </div>
         </div>
-        <span className="text-[10px] bg-purple-500/20 text-purple-300 px-1.5 py-0.5 rounded font-mono">
+        <span className="text-[10px] bg-purple-500/20 text-purple-300 px-1.5 py-0.5 rounded-sm font-mono">
           REACT
         </span>
       </div>
@@ -101,7 +101,7 @@ export default function AgentNode({ id, data }: { id: string; data: any }) {
         <div>
           <label className="block text-[10px] font-semibold text-gray-400 mb-1">Agent Name</label>
           <input 
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded p-1.5 text-white text-[11px] outline-none transition" 
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden transition" 
             value={agentName} 
             onChange={handleNameChange}
             placeholder="e.g. Code Review Assistant"
@@ -111,7 +111,7 @@ export default function AgentNode({ id, data }: { id: string; data: any }) {
         <div>
           <label className="block text-[10px] font-semibold text-gray-400 mb-1">Target Model / Engine</label>
           <input 
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded p-1.5 text-white font-mono text-[11px] outline-none transition" 
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded-sm p-1.5 text-white font-mono text-[11px] outline-hidden transition" 
             value={modelName} 
             onChange={handleModelChange}
             placeholder="e.g. meta-llama/Llama-3-8b"
@@ -122,7 +122,7 @@ export default function AgentNode({ id, data }: { id: string; data: any }) {
           <label className="block text-[10px] font-semibold text-gray-400 mb-1">System Persona &amp; Instructions</label>
           <textarea
             rows={2}
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded p-1.5 text-white text-[11px] outline-none transition resize-none"
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden transition resize-none"
             value={systemInstructions}
             onChange={handleInstructionsChange}
             placeholder="You are an autonomous agent..."
@@ -156,7 +156,7 @@ export default function AgentNode({ id, data }: { id: string; data: any }) {
               min={256}
               max={16384}
               step={256}
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded p-1 text-white font-mono text-[11px] outline-none transition"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded-sm p-1 text-white font-mono text-[11px] outline-hidden transition"
               value={maxTokens}
               onChange={(e) => {
                 const val = parseInt(e.target.value, 10) || 2048;
@@ -168,7 +168,7 @@ export default function AgentNode({ id, data }: { id: string; data: any }) {
         </div>
 
         {/* Memory Toggle */}
-        <div className="flex items-center justify-between bg-gray-950/80 p-2 rounded border border-gray-800">
+        <div className="flex items-center justify-between bg-gray-950/80 p-2 rounded-sm border border-gray-800">
           <label className="flex items-center gap-2 cursor-pointer text-[11px]">
             <input 
               type="checkbox"
@@ -186,19 +186,19 @@ export default function AgentNode({ id, data }: { id: string; data: any }) {
 
         {/* Quick Badges Strip */}
         <div className="pt-2 border-t border-gray-800 grid grid-cols-2 gap-1.5 text-[9px] font-mono text-gray-400">
-          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded border border-gray-800">
+          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded-sm border border-gray-800">
             <span>🌡️</span>
             <span>Temp: {temperature}</span>
           </div>
-          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded border border-gray-800">
+          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded-sm border border-gray-800">
             <span>📝</span>
             <span>Limit: {maxTokens} tkn</span>
           </div>
-          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded border border-gray-800">
+          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded-sm border border-gray-800">
             <span>🧠</span>
             <span>Memory: {memoryEnabled ? 'On' : 'Off'}</span>
           </div>
-          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded border border-gray-800">
+          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded-sm border border-gray-800">
             <span>🧰</span>
             <span>Tools: Attached Top</span>
           </div>

@@ -81,7 +81,7 @@ export default function ConfidentialEnclaveNode({ id, data }: { id: string; data
           </div>
         </div>
         <span
-          className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold uppercase ${
+          className={`text-[10px] px-1.5 py-0.5 rounded-sm font-mono font-bold uppercase ${
             isDual
               ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
               : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
@@ -98,7 +98,7 @@ export default function ConfidentialEnclaveNode({ id, data }: { id: string; data
               Hardware TEE Stack
             </label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded p-1.5 text-white text-[10px] outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded-sm p-1.5 text-white text-[10px] outline-hidden"
               value={architecture}
               onChange={(e) => {
                 const next = e.target.value;
@@ -116,7 +116,7 @@ export default function ConfidentialEnclaveNode({ id, data }: { id: string; data
               RATS Enforcement
             </label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded p-1.5 text-white text-[10px] outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded-sm p-1.5 text-white text-[10px] outline-hidden"
               value={confidentialPolicy}
               onChange={(e) => {
                 const next = e.target.value;
@@ -137,7 +137,7 @@ export default function ConfidentialEnclaveNode({ id, data }: { id: string; data
           </label>
           <input
             type="text"
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded p-1.5 text-white text-[10px] font-mono outline-none"
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded-sm p-1.5 text-white text-[10px] font-mono outline-hidden"
             value={kbsEndpoint}
             onChange={(e) => {
               setKbsEndpoint(e.target.value);
@@ -153,7 +153,7 @@ export default function ConfidentialEnclaveNode({ id, data }: { id: string; data
           </label>
           <input
             type="text"
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded p-1.5 text-emerald-300 text-[10px] font-mono outline-none"
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded-sm p-1.5 text-emerald-300 text-[10px] font-mono outline-hidden"
             value={expectedMeasurement}
             onChange={(e) => {
               setExpectedMeasurement(e.target.value);
@@ -162,12 +162,12 @@ export default function ConfidentialEnclaveNode({ id, data }: { id: string; data
           />
         </div>
 
-        <div className="bg-gray-950 border border-gray-800 rounded p-2 space-y-1.5">
+        <div className="bg-gray-950 border border-gray-800 rounded-sm p-2 space-y-1.5">
           <div className="flex items-center justify-between text-[10px]">
             <label className="flex items-center gap-1.5 cursor-pointer text-gray-300">
               <input
                 type="checkbox"
-                className="nodrag rounded bg-gray-900 border-gray-700 text-emerald-500"
+                className="nodrag rounded-sm bg-gray-900 border-gray-700 text-emerald-500"
                 checked={restrictedInjection}
                 onChange={(e) => {
                   setRestrictedInjection(e.target.checked);
@@ -182,7 +182,7 @@ export default function ConfidentialEnclaveNode({ id, data }: { id: string; data
             <label className="flex items-center gap-1.5 cursor-pointer text-gray-300">
               <input
                 type="checkbox"
-                className="nodrag rounded bg-gray-900 border-gray-700 text-emerald-500"
+                className="nodrag rounded-sm bg-gray-900 border-gray-700 text-emerald-500"
                 checked={spdmAttested}
                 onChange={(e) => {
                   setSpdmAttested(e.target.checked);

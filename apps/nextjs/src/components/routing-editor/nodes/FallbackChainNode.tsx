@@ -57,7 +57,7 @@ export default function FallbackChainNode({ id, data }: { id: string; data: any 
             <div className="text-[10px] text-gray-400 font-mono">Primary → Secondary → Emergency</div>
           </div>
         </div>
-        <span className="text-[10px] bg-rose-500/20 text-rose-300 px-1.5 py-0.5 rounded font-mono uppercase">
+        <span className="text-[10px] bg-rose-500/20 text-rose-300 px-1.5 py-0.5 rounded-sm font-mono uppercase">
           CB
         </span>
       </div>
@@ -70,7 +70,7 @@ export default function FallbackChainNode({ id, data }: { id: string; data: any 
               type="number"
               min="1"
               max="20"
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-rose-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-rose-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
               value={failureThreshold}
               onChange={(e) => {
                 const v = Math.max(1, parseInt(e.target.value || '3', 10));
@@ -84,7 +84,7 @@ export default function FallbackChainNode({ id, data }: { id: string; data: any 
             <input
               type="number"
               min="5"
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-rose-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-rose-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
               value={cooldownSeconds}
               onChange={(e) => {
                 const v = Math.max(5, parseInt(e.target.value || '60', 10));
@@ -95,7 +95,7 @@ export default function FallbackChainNode({ id, data }: { id: string; data: any 
           </div>
         </div>
 
-        <label className="flex items-center gap-1.5 cursor-pointer text-[11px] bg-gray-950/80 p-2 rounded border border-gray-800">
+        <label className="flex items-center gap-1.5 cursor-pointer text-[11px] bg-gray-950/80 p-2 rounded-sm border border-gray-800">
           <input
             type="checkbox"
             checked={retryOn429}

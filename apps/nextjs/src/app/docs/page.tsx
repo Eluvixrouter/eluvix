@@ -153,7 +153,7 @@ export default function DocsPage() {
                 placeholder="Search documentation..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-sky-500 transition"
+                className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-hidden focus:border-sky-500 transition"
               />
               {searchQuery && (
                 <button
@@ -185,7 +185,7 @@ export default function DocsPage() {
                               onClick={() => handleSelectSection(sec.id)}
                               className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium flex items-center justify-between transition ${
                                 isActive
-                                  ? 'bg-sky-600/20 text-sky-300 border border-sky-500/40 shadow-sm'
+                                  ? 'bg-sky-600/20 text-sky-300 border border-sky-500/40 shadow-xs'
                                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'
                               }`}
                             >
@@ -194,7 +194,7 @@ export default function DocsPage() {
                                 <span className="truncate">{sec.title}</span>
                               </span>
                               {sec.badge && (
-                                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30 uppercase">
+                                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded-sm bg-sky-500/20 text-sky-400 border border-sky-500/30 uppercase">
                                   {sec.badge}
                                 </span>
                               )}

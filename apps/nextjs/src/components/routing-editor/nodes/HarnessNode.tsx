@@ -107,7 +107,7 @@ export default function HarnessNode({ id, data }: { id: string; data: any }) {
             <div className="text-[10px] text-gray-400 font-mono">TrueForge / OpenHands / Letta / A2A / ACP / Multica</div>
           </div>
         </div>
-        <span className="text-[10px] bg-indigo-500/20 text-indigo-300 px-1.5 py-0.5 rounded font-mono uppercase">
+        <span className="text-[10px] bg-indigo-500/20 text-indigo-300 px-1.5 py-0.5 rounded-sm font-mono uppercase">
           {kind}
         </span>
       </div>
@@ -117,7 +117,7 @@ export default function HarnessNode({ id, data }: { id: string; data: any }) {
           <div>
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Harness Kind</label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded p-1.5 text-white text-[11px] outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden"
               value={kind}
               onChange={(e) => {
                 const next = e.target.value;
@@ -170,7 +170,7 @@ export default function HarnessNode({ id, data }: { id: string; data: any }) {
           <div>
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Tool Approval Policy</label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded p-1.5 text-white text-[11px] outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden"
               value={approvals}
               onChange={(e) => {
                 setApprovals(e.target.value);
@@ -189,7 +189,7 @@ export default function HarnessNode({ id, data }: { id: string; data: any }) {
           <label className="block text-[10px] font-semibold text-gray-400 mb-1">Endpoint / ACP URI</label>
           <input
             type="text"
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
             value={endpoint}
             onChange={(e) => {
               setEndpoint(e.target.value);
@@ -205,7 +205,7 @@ export default function HarnessNode({ id, data }: { id: string; data: any }) {
           <input
             type="text"
             placeholder="multica"
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
             value={command}
             onChange={(e) => {
               const next = e.target.value;
@@ -217,7 +217,7 @@ export default function HarnessNode({ id, data }: { id: string; data: any }) {
             <input
               type="text"
               placeholder="Extra args (space-separated)"
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
               value={args}
               onChange={(e) => {
                 const next = e.target.value;
@@ -230,7 +230,7 @@ export default function HarnessNode({ id, data }: { id: string; data: any }) {
             <input
               type="text"
               placeholder="Workdir (cwd, optional)"
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
               value={cwd}
               onChange={(e) => {
                 const next = e.target.value;
@@ -242,7 +242,7 @@ export default function HarnessNode({ id, data }: { id: string; data: any }) {
         </div>
 
         {kind === 'multica' && (
-          <div className="rounded border border-indigo-500/40 bg-indigo-500/5 p-2 space-y-2">
+          <div className="rounded-sm border border-indigo-500/40 bg-indigo-500/5 p-2 space-y-2">
             <div className="text-[10px] font-semibold text-indigo-300">
               Multica dispatch — the operator-installed `multica` CLI talks to a separately
               deployed Multica server. Runs are review-gated (PR auto-complete off).
@@ -253,7 +253,7 @@ export default function HarnessNode({ id, data }: { id: string; data: any }) {
                 <input
                   type="text"
                   placeholder="defaults to paperclip companyId"
-                  className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+                  className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
                   value={multicaWorkspaceId}
                   onChange={(e) => {
                     const next = e.target.value;
@@ -272,7 +272,7 @@ export default function HarnessNode({ id, data }: { id: string; data: any }) {
                 <input
                   type="text"
                   placeholder="--profile (optional)"
-                  className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+                  className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
                   value={multicaProfile}
                   onChange={(e) => {
                     const next = e.target.value;
@@ -292,7 +292,7 @@ export default function HarnessNode({ id, data }: { id: string; data: any }) {
               <input
                 type="text"
                 placeholder="Multica project name (optional)"
-                className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+                className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
                 value={multicaProject}
                 onChange={(e) => {
                   const next = e.target.value;
@@ -343,7 +343,7 @@ export default function HarnessNode({ id, data }: { id: string; data: any }) {
                   max={600000}
                   step={1000}
                   placeholder="60000"
-                  className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+                  className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
                   value={multicaIngestPollIntervalMs}
                   onChange={(e) => {
                     const next = e.target.value;
@@ -368,7 +368,7 @@ export default function HarnessNode({ id, data }: { id: string; data: any }) {
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Agent Profile ID</label>
             <input
               type="text"
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
               value={agentId}
               onChange={(e) => {
                 setAgentId(e.target.value);
@@ -379,7 +379,7 @@ export default function HarnessNode({ id, data }: { id: string; data: any }) {
           <div>
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Session Mode</label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded p-1.5 text-white text-[11px] outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden"
               value={sessionMode}
               onChange={(e) => {
                 setSessionMode(e.target.value);
@@ -395,7 +395,7 @@ export default function HarnessNode({ id, data }: { id: string; data: any }) {
         <div>
           <label className="block text-[10px] font-semibold text-gray-400 mb-1">Provider Locality</label>
           <select
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded p-1.5 text-white text-[11px] outline-none"
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden"
             value={locality}
             onChange={(e) => {
               const next = e.target.value;
@@ -432,7 +432,7 @@ export default function HarnessNode({ id, data }: { id: string; data: any }) {
                 );
               }
             }}
-            className="nodrag flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-[11px] py-1.5 px-2.5 rounded transition flex items-center justify-center gap-1 shadow"
+            className="nodrag flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-[11px] py-1.5 px-2.5 rounded-sm transition flex items-center justify-center gap-1 shadow-sm"
           >
             <span>💬</span>
             <span>Quick Harness</span>
@@ -441,7 +441,7 @@ export default function HarnessNode({ id, data }: { id: string; data: any }) {
             href={`/harness?kind=${encodeURIComponent(kind)}&endpoint=${encodeURIComponent(
               endpoint
             )}&agent=${encodeURIComponent(agentId)}&node=${encodeURIComponent(id || '')}`}
-            className="nodrag bg-gray-800 hover:bg-gray-700 text-indigo-300 border border-gray-700 font-semibold text-[11px] py-1.5 px-2.5 rounded transition flex items-center justify-center gap-1"
+            className="nodrag bg-gray-800 hover:bg-gray-700 text-indigo-300 border border-gray-700 font-semibold text-[11px] py-1.5 px-2.5 rounded-sm transition flex items-center justify-center gap-1"
             title="Open in Full-Screen Deep Conversation Studio (/harness)"
           >
             <span>↗</span>

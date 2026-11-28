@@ -869,7 +869,7 @@ export default function ProviderPage() {
                     value={serverUrl}
                     onChange={(e) => setServerUrl(e.target.value)}
                     placeholder="https://api.billama.dev"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-amber-400 outline-none"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-amber-400 outline-hidden"
                   />
                 </div>
                 <div>
@@ -879,7 +879,7 @@ export default function ProviderPage() {
                     value={nodeToken}
                     onChange={(e) => setNodeToken(e.target.value)}
                     placeholder={nodeTokenConfigured ? '•••••••• configured — leave blank to keep the stored token' : 'blm_node_... (required to enable the provider agent)'}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-amber-400 outline-none"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-amber-400 outline-hidden"
                   />
                 </div>
               </div>
@@ -890,7 +890,7 @@ export default function ProviderPage() {
                   <select
                     value={engineType}
                     onChange={(e) => setEngineType(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 focus:border-amber-400 outline-none"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 focus:border-amber-400 outline-hidden"
                   >
                     <option value="ollama">Ollama (Default :11434)</option>
                     <option value="vllm">vLLM (:8000)</option>
@@ -907,7 +907,7 @@ export default function ProviderPage() {
                     value={engineUrl}
                     onChange={(e) => setEngineUrl(e.target.value)}
                     placeholder="http://localhost:11434"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-amber-400 outline-none"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-amber-400 outline-hidden"
                   />
                 </div>
               </div>
@@ -918,7 +918,7 @@ export default function ProviderPage() {
                   <select
                     value={pricingMode}
                     onChange={(e) => setPricingMode(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 focus:border-amber-400 outline-none"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 focus:border-amber-400 outline-hidden"
                   >
                     <option value="market">Market Dynamic (Recommended)</option>
                     <option value="floor">Strict Floor Price</option>
@@ -933,7 +933,7 @@ export default function ProviderPage() {
                         step="0.01"
                         value={floorPriceIn}
                         onChange={(e) => setFloorPriceIn(parseFloat(e.target.value) || 0)}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-amber-400 outline-none"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-amber-400 outline-hidden"
                       />
                     </div>
                     <div className="flex-1">
@@ -943,7 +943,7 @@ export default function ProviderPage() {
                         step="0.01"
                         value={floorPriceOut}
                         onChange={(e) => setFloorPriceOut(parseFloat(e.target.value) || 0)}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-amber-400 outline-none"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono focus:border-amber-400 outline-hidden"
                       />
                     </div>
                   </div>
@@ -956,7 +956,7 @@ export default function ProviderPage() {
                     type="checkbox"
                     checked={pauseOnUserActive}
                     onChange={(e) => setPauseOnUserActive(e.target.checked)}
-                    className="rounded bg-slate-950 border-slate-700 text-amber-500 focus:ring-0"
+                    className="rounded-sm bg-slate-950 border-slate-700 text-amber-500 focus:ring-0"
                   />
                   <span className="text-slate-200 font-medium">
                     Automatically pause provider when local desktop user queries Eluvix
@@ -983,7 +983,7 @@ export default function ProviderPage() {
               </div>
 
               {saveMessage && (
-                <div className="p-2.5 rounded bg-slate-800 text-sky-300 font-medium text-xs">
+                <div className="p-2.5 rounded-sm bg-slate-800 text-sky-300 font-medium text-xs">
                   {saveMessage}
                 </div>
               )}
@@ -1012,7 +1012,7 @@ export default function ProviderPage() {
                   status.models.map((m) => (
                     <span
                       key={m}
-                      className="text-[10px] bg-slate-950 border border-slate-800 text-slate-300 px-2 py-1 rounded font-mono"
+                      className="text-[10px] bg-slate-950 border border-slate-800 text-slate-300 px-2 py-1 rounded-sm font-mono"
                     >
                       {m}
                     </span>
@@ -1042,7 +1042,7 @@ export default function ProviderPage() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-sky-400 uppercase tracking-wider">Hardware Fabric Probe</span>
-                <span className={`text-[10px] px-2 py-0.5 rounded font-mono font-semibold border ${
+                <span className={`text-[10px] px-2 py-0.5 rounded-sm font-mono font-semibold border ${
                   status?.rdma?.available
                     ? 'bg-emerald-950 text-emerald-300 border-emerald-800'
                     : 'bg-slate-850 text-slate-400 border-slate-700'
@@ -1120,7 +1120,7 @@ export default function ProviderPage() {
                     return (
                       <tr key={idx} className="hover:bg-slate-900/40">
                         <td className="p-2.5">
-                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded font-mono ${
+                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-sm font-mono ${
                             check.status === 'pass'
                               ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
                               : check.status === 'warn'
@@ -1139,7 +1139,7 @@ export default function ProviderPage() {
                             <button
                               type="button"
                               onClick={() => copyToClipboard(cmd)}
-                              className="bg-slate-800 hover:bg-slate-700 text-sky-300 text-[11px] font-mono px-2 py-1 rounded border border-slate-700 transition"
+                              className="bg-slate-800 hover:bg-slate-700 text-sky-300 text-[11px] font-mono px-2 py-1 rounded-sm border border-slate-700 transition"
                               title={cmd}
                             >
                               {copiedCmd === cmd ? 'Copied!' : 'Copy Fix'}
@@ -1163,7 +1163,7 @@ export default function ProviderPage() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-indigo-400 uppercase tracking-wider">Roofline &amp; Network Lab</span>
-                <span className="bg-indigo-950 text-indigo-300 text-[10px] px-2 py-0.5 rounded border border-indigo-800 font-mono font-semibold">
+                <span className="bg-indigo-950 text-indigo-300 text-[10px] px-2 py-0.5 rounded-sm border border-indigo-800 font-mono font-semibold">
                   Disaggregation Simulator
                 </span>
               </div>
@@ -1184,7 +1184,7 @@ export default function ProviderPage() {
               <select
                 value={simModel}
                 onChange={(e) => setSimModel(e.target.value as any)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 focus:border-indigo-400 outline-none"
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 focus:border-indigo-400 outline-hidden"
               >
                 <option value="llama-3.3-70b">Llama-3.3-70B (80 layers, GQA-8)</option>
                 <option value="deepseek-v3">DeepSeek-V3 / R1 (61 layers, MLA)</option>
@@ -1259,7 +1259,7 @@ export default function ProviderPage() {
             <div className="bg-slate-950/80 border border-slate-800 rounded-lg p-4">
               <div className="flex justify-between items-center text-xs text-slate-400">
                 <span>KV Footprint</span>
-                <span className="text-[10px] bg-slate-900 border border-slate-800 text-slate-300 px-1.5 py-0.5 rounded font-mono">
+                <span className="text-[10px] bg-slate-900 border border-slate-800 text-slate-300 px-1.5 py-0.5 rounded-sm font-mono">
                   {simResult.archType}
                 </span>
               </div>
@@ -1289,7 +1289,7 @@ export default function ProviderPage() {
             <div className="bg-slate-950/80 border border-slate-800 rounded-lg p-4">
               <div className="flex justify-between items-center text-xs text-slate-400">
                 <span>Pipelined RDMA Overlap</span>
-                <span className="text-[10px] bg-emerald-950 border border-emerald-800 text-emerald-300 px-1.5 py-0.5 rounded font-mono">
+                <span className="text-[10px] bg-emerald-950 border border-emerald-800 text-emerald-300 px-1.5 py-0.5 rounded-sm font-mono">
                   NIXL / Mooncake
                 </span>
               </div>
@@ -1323,7 +1323,7 @@ export default function ProviderPage() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">Zero-Trust Silicon Probe</span>
-                <span className={`text-[10px] px-2 py-0.5 rounded font-mono font-semibold border ${
+                <span className={`text-[10px] px-2 py-0.5 rounded-sm font-mono font-semibold border ${
                   status?.confidential?.supported
                     ? 'bg-emerald-950 text-emerald-300 border-emerald-800'
                     : 'bg-slate-850 text-slate-400 border-slate-700'
@@ -1416,7 +1416,7 @@ export default function ProviderPage() {
                   {status.confidential.attestationChecklist.map((step, idx) => (
                     <tr key={idx} className="hover:bg-slate-900/40">
                       <td className="p-2.5">
-                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded font-mono ${
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-sm font-mono ${
                           step.status === 'pass'
                             ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
                             : step.status === 'warn'
@@ -1434,7 +1434,7 @@ export default function ProviderPage() {
                         <button
                           type="button"
                           onClick={() => copyToClipboard(step.command)}
-                          className="bg-slate-800 hover:bg-slate-700 text-emerald-300 text-[11px] font-mono px-2 py-1 rounded border border-slate-700 transition"
+                          className="bg-slate-800 hover:bg-slate-700 text-emerald-300 text-[11px] font-mono px-2 py-1 rounded-sm border border-slate-700 transition"
                           title={step.command}
                         >
                           {copiedCmd === step.command ? 'Copied!' : 'Copy Cmd'}
@@ -1454,7 +1454,7 @@ export default function ProviderPage() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">Confidential Silicon Enclave Lab</span>
-                <span className={`text-[10px] px-2 py-0.5 rounded border font-mono font-bold ${
+                <span className={`text-[10px] px-2 py-0.5 rounded-sm border font-mono font-bold ${
                   enclaveSimResult.enclavePosture === 'ISOLATED'
                     ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
                     : enclaveSimResult.enclavePosture === 'ATTESTATION_BLOCKED'
@@ -1463,7 +1463,7 @@ export default function ProviderPage() {
                 }`}>
                   Posture: {enclaveSimResult.enclavePosture}
                 </span>
-                <span className={`text-[10px] px-2 py-0.5 rounded border font-mono font-bold ${
+                <span className={`text-[10px] px-2 py-0.5 rounded-sm border font-mono font-bold ${
                   enclaveSimResult.kbsKeyRelease === 'GRANTED'
                     ? 'bg-sky-950 text-sky-300 border-sky-700'
                     : 'bg-rose-950 text-rose-300 border-rose-700'
@@ -1613,7 +1613,7 @@ export default function ProviderPage() {
                       key={atk.id}
                       type="button"
                       onClick={() => toggleEnclaveAttack(atk.id)}
-                      className={`text-[11px] font-mono px-2.5 py-1 rounded border transition ${
+                      className={`text-[11px] font-mono px-2.5 py-1 rounded-sm border transition ${
                         active
                           ? 'bg-rose-950/80 border-rose-600 text-rose-200 font-semibold'
                           : 'bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-300'
@@ -1640,7 +1640,7 @@ export default function ProviderPage() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-slate-200">{atk.title}</span>
                     <span
-                      className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded ${
+                      className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-sm ${
                         atk.blocked
                           ? 'bg-emerald-950 text-emerald-300 border border-emerald-700'
                           : 'bg-rose-950 text-rose-300 border border-rose-700'
@@ -1669,10 +1669,10 @@ export default function ProviderPage() {
                 <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">
                   Sub-4-Bit Microscaling &amp; Outlier Rotation Lab
                 </span>
-                <span className="text-[10px] px-2 py-0.5 rounded border font-mono font-bold bg-amber-950 text-amber-300 border-amber-700">
+                <span className="text-[10px] px-2 py-0.5 rounded-sm border font-mono font-bold bg-amber-950 text-amber-300 border-amber-700">
                   Blackwell SM100 tcgen05.mma.kind::mxf4nvf4 (20 PFLOPS)
                 </span>
-                <span className={`text-[10px] px-2 py-0.5 rounded border font-mono font-bold ${
+                <span className={`text-[10px] px-2 py-0.5 rounded-sm border font-mono font-bold ${
                   fp4EnableHadamard
                     ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
                     : 'bg-rose-950 text-rose-300 border-rose-700'
@@ -1842,7 +1842,7 @@ export default function ProviderPage() {
           <div className="border border-slate-800 rounded-lg overflow-hidden bg-slate-950/60">
             <div className="px-3 py-1.5 bg-slate-900/60 border-b border-slate-800 flex items-center justify-between text-[11px] font-mono text-slate-400">
               <span className="font-semibold text-slate-300">Format Benchmarks &amp; SVD Residuals</span>
-              <span className="text-[10px] text-amber-300/90 bg-amber-950/40 border border-amber-800/60 px-2 py-0.5 rounded">
+              <span className="text-[10px] text-amber-300/90 bg-amber-950/40 border border-amber-800/60 px-2 py-0.5 rounded-sm">
                 Reference Benchmark Profile: ModelOpt Llama-3.3-70B
               </span>
             </div>
@@ -1900,12 +1900,12 @@ export default function ProviderPage() {
               <button
                 type="button"
                 onClick={() => copyToClipboard(fp4SimResult.modelOptCmd)}
-                className="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-mono px-2.5 py-1 rounded transition"
+                className="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-mono px-2.5 py-1 rounded-sm transition"
               >
                 {copiedCmd === fp4SimResult.modelOptCmd ? 'Copied!' : 'Copy NVFP4 Script'}
               </button>
             </div>
-            <pre className="text-[11px] font-mono text-slate-300 overflow-x-auto bg-slate-900/80 p-3 rounded border border-slate-800/80">
+            <pre className="text-[11px] font-mono text-slate-300 overflow-x-auto bg-slate-900/80 p-3 rounded-sm border border-slate-800/80">
               {fp4SimResult.modelOptCmd}
             </pre>
           </div>
@@ -1920,7 +1920,7 @@ export default function ProviderPage() {
                 <h2 className="text-base font-bold text-slate-100">
                   Rail-Optimized Leaf-Spine Clos, BGP EVPN, SRv6 uSID &amp; DLB Adaptive Routing Lab
                 </h2>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-700/60">
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-sm bg-indigo-950 text-indigo-300 border border-indigo-700/60">
                   400G/800G RoCEv2 &middot; Zero PFC Storms
                 </span>
               </div>
@@ -1929,7 +1929,7 @@ export default function ProviderPage() {
               </p>
             </div>
             <div className="flex items-center gap-2 text-xs font-mono">
-              <span className="px-2.5 py-1 rounded border bg-indigo-950/80 border-indigo-500/60 text-indigo-300 font-bold">
+              <span className="px-2.5 py-1 rounded-sm border bg-indigo-950/80 border-indigo-500/60 text-indigo-300 font-bold">
                 MoE AllToAll: 2.69x BusBW (97.8% Line Rate)
               </span>
             </div>
@@ -1950,7 +1950,7 @@ export default function ProviderPage() {
                   <select
                     value={fabricSpinesK}
                     onChange={(e) => setFabricSpinesK(Number(e.target.value) as 4 | 8 | 16)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-200 font-mono text-xs outline-none"
+                    className="w-full bg-slate-900 border border-slate-700 rounded-sm p-1.5 text-slate-200 font-mono text-xs outline-hidden"
                   >
                     <option value={4}>K = 4 Spines</option>
                     <option value={8}>K = 8 Spines</option>
@@ -1962,7 +1962,7 @@ export default function ProviderPage() {
                   <select
                     value={fabricFlowsM}
                     onChange={(e) => setFabricFlowsM(Number(e.target.value) as 4 | 8 | 16)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-200 font-mono text-xs outline-none"
+                    className="w-full bg-slate-900 border border-slate-700 rounded-sm p-1.5 text-slate-200 font-mono text-xs outline-hidden"
                   >
                     <option value={4}>M = 4 RoCE QPs</option>
                     <option value={8}>M = 8 RoCE QPs</option>
@@ -1987,7 +1987,7 @@ export default function ProviderPage() {
                   <select
                     value={fabricSpineUsid}
                     onChange={(e) => setFabricSpineUsid(e.target.value as any)}
-                    className="w-full bg-slate-900 border border-indigo-700/60 rounded p-1.5 text-indigo-200 font-mono text-xs outline-none"
+                    className="w-full bg-slate-900 border border-indigo-700/60 rounded-sm p-1.5 text-indigo-200 font-mono text-xs outline-hidden"
                   >
                     <option value="0201">:0201 (Spine 1)</option>
                     <option value="0202">:0202 (Spine 2)</option>
@@ -2000,7 +2000,7 @@ export default function ProviderPage() {
                   <select
                     value={fabricLeafUsid}
                     onChange={(e) => setFabricLeafUsid(e.target.value as any)}
-                    className="w-full bg-slate-900 border border-indigo-700/60 rounded p-1.5 text-indigo-200 font-mono text-xs outline-none"
+                    className="w-full bg-slate-900 border border-indigo-700/60 rounded-sm p-1.5 text-indigo-200 font-mono text-xs outline-hidden"
                   >
                     <option value="0102">:0102 (Pod 1 Leaf 2)</option>
                     <option value="0104">:0104 (Pod 2 Leaf 4)</option>
@@ -2024,7 +2024,7 @@ export default function ProviderPage() {
                     key={gbps}
                     type="button"
                     onClick={() => setFabricLinkGbps(gbps)}
-                    className={`py-1.5 px-2.5 rounded border font-mono text-xs transition ${
+                    className={`py-1.5 px-2.5 rounded-sm border font-mono text-xs transition ${
                       fabricLinkGbps === gbps
                         ? 'bg-indigo-600 border-indigo-400 text-white font-bold'
                         : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
@@ -2037,7 +2037,7 @@ export default function ProviderPage() {
               <button
                 type="button"
                 onClick={() => setFabricEnableDlb(!fabricEnableDlb)}
-                className={`w-full py-1.5 px-2.5 rounded border font-mono text-[11px] transition ${
+                className={`w-full py-1.5 px-2.5 rounded-sm border font-mono text-[11px] transition ${
                   fabricEnableDlb
                     ? 'bg-emerald-950/60 border-emerald-500 text-emerald-300 font-semibold'
                     : 'bg-slate-900 border-slate-800 text-slate-400'
@@ -2096,7 +2096,7 @@ export default function ProviderPage() {
           <div className="border border-slate-800 rounded-lg overflow-hidden bg-slate-950/60">
             <div className="px-3 py-1.5 bg-slate-900/60 border-b border-slate-800 flex items-center justify-between text-[11px] font-mono text-slate-400">
               <span className="font-semibold text-slate-300">Fabric Architecture Comparison</span>
-              <span className="text-[10px] text-indigo-300 bg-indigo-950/40 border border-indigo-800/60 px-2 py-0.5 rounded">
+              <span className="text-[10px] text-indigo-300 bg-indigo-950/40 border border-indigo-800/60 px-2 py-0.5 rounded-sm">
                 Derived: Exact Multinomial DP
               </span>
             </div>
@@ -2148,7 +2148,7 @@ export default function ProviderPage() {
                 <button
                   type="button"
                   onClick={() => setFabricConfigTab('frr')}
-                  className={`text-xs font-mono px-2.5 py-1 rounded border transition ${
+                  className={`text-xs font-mono px-2.5 py-1 rounded-sm border transition ${
                     fabricConfigTab === 'frr'
                       ? 'bg-indigo-600 border-indigo-400 text-white font-bold'
                       : 'bg-slate-900 border-slate-800 text-slate-400'
@@ -2159,7 +2159,7 @@ export default function ProviderPage() {
                 <button
                   type="button"
                   onClick={() => setFabricConfigTab('host')}
-                  className={`text-xs font-mono px-2.5 py-1 rounded border transition ${
+                  className={`text-xs font-mono px-2.5 py-1 rounded-sm border transition ${
                     fabricConfigTab === 'host'
                       ? 'bg-indigo-600 border-indigo-400 text-white font-bold'
                       : 'bg-slate-900 border-slate-800 text-slate-400'
@@ -2175,14 +2175,14 @@ export default function ProviderPage() {
                     fabricConfigTab === 'frr' ? closFabricSim.frrConf : closFabricSim.hostCmd
                   )
                 }
-                className="bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-mono px-2.5 py-1 rounded transition"
+                className="bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-mono px-2.5 py-1 rounded-sm transition"
               >
                 {copiedCmd === (fabricConfigTab === 'frr' ? closFabricSim.frrConf : closFabricSim.hostCmd)
                   ? 'Copied!'
                   : 'Copy Manifest'}
               </button>
             </div>
-            <pre className="text-[11px] font-mono text-slate-300 overflow-x-auto bg-slate-900/80 p-3 rounded border border-slate-800/80">
+            <pre className="text-[11px] font-mono text-slate-300 overflow-x-auto bg-slate-900/80 p-3 rounded-sm border border-slate-800/80">
               {fabricConfigTab === 'frr' ? closFabricSim.frrConf : closFabricSim.hostCmd}
             </pre>
           </div>
@@ -2206,7 +2206,7 @@ export default function ProviderPage() {
                     <span className="text-xs font-bold text-cyan-400 uppercase tracking-wider">
                       CUDA Kernel Co-Design Lab
                     </span>
-                    <span className="bg-cyan-950 text-cyan-300 text-[10px] px-2 py-0.5 rounded border border-cyan-800 font-mono font-semibold">
+                    <span className="bg-cyan-950 text-cyan-300 text-[10px] px-2 py-0.5 rounded-sm border border-cyan-800 font-mono font-semibold">
                       SM90a WGMMA &amp; SM100 tcgen05
                     </span>
                   </div>
@@ -2340,7 +2340,7 @@ export default function ProviderPage() {
                       </td>
                       <td className="py-2.5">
                         <span
-                          className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
+                          className={`text-[10px] px-2 py-0.5 rounded-sm font-semibold ${
                             job.status === 'SUCCESS'
                               ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
                               : 'bg-rose-950 text-rose-300 border border-rose-800'

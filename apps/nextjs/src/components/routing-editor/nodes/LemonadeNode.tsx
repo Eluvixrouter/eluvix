@@ -179,7 +179,7 @@ export default function LemonadeNode({ id, data }: { id: string; data: any }) {
           <button
             onClick={() => detectModels(endpoint)}
             title="Rescan models"
-            className="nodrag p-1 text-gray-400 hover:text-yellow-400 hover:bg-gray-800 rounded transition"
+            className="nodrag p-1 text-gray-400 hover:text-yellow-400 hover:bg-gray-800 rounded-sm transition"
           >
             <svg className={`w-3.5 h-3.5 ${status === 'checking' ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -193,7 +193,7 @@ export default function LemonadeNode({ id, data }: { id: string; data: any }) {
         <div>
           <label className="block text-[11px] font-semibold text-gray-400 mb-1">Local Server Endpoint</label>
           <input
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-yellow-500 rounded p-1.5 text-white font-mono text-[11px] outline-none transition"
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-yellow-500 rounded-sm p-1.5 text-white font-mono text-[11px] outline-hidden transition"
             value={endpoint}
             onChange={handleEndpointChange}
             placeholder="http://localhost:13305"
@@ -211,7 +211,7 @@ export default function LemonadeNode({ id, data }: { id: string; data: any }) {
 
           {models.length > 0 ? (
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-yellow-500 rounded p-1.5 text-white text-xs outline-none transition cursor-pointer"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-yellow-500 rounded-sm p-1.5 text-white text-xs outline-hidden transition cursor-pointer"
               value={selectedModel}
               onChange={handleModelSelect}
             >
@@ -228,7 +228,7 @@ export default function LemonadeNode({ id, data }: { id: string; data: any }) {
               })}
             </select>
           ) : (
-            <div className="p-2 rounded bg-gray-950 border border-gray-800 text-[11px] text-gray-400 flex items-center justify-between">
+            <div className="p-2 rounded-sm bg-gray-950 border border-gray-800 text-[11px] text-gray-400 flex items-center justify-between">
               <span>{status === 'checking' ? 'Querying Lemonade API...' : 'No models detected on port 13305'}</span>
               <button
                 onClick={() => detectModels(endpoint)}
@@ -242,7 +242,7 @@ export default function LemonadeNode({ id, data }: { id: string; data: any }) {
 
         {/* Discovered Models Badges / List */}
         {models.length > 0 && (
-          <div className="bg-gray-950/80 rounded border border-gray-800 p-2">
+          <div className="bg-gray-950/80 rounded-sm border border-gray-800 p-2">
             <div className="flex justify-between items-center mb-1.5">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">Discovered Models</span>
               <button
@@ -255,7 +255,7 @@ export default function LemonadeNode({ id, data }: { id: string; data: any }) {
 
             {expanded && (
               <input
-                className="nodrag w-full bg-gray-900 border border-gray-700 rounded px-1.5 py-1 text-white text-[10px] mb-1.5 outline-none"
+                className="nodrag w-full bg-gray-900 border border-gray-700 rounded-sm px-1.5 py-1 text-white text-[10px] mb-1.5 outline-hidden"
                 placeholder="Filter models..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -272,14 +272,14 @@ export default function LemonadeNode({ id, data }: { id: string; data: any }) {
                       setSelectedModel(m);
                       syncData({ selectedModel: m });
                     }}
-                    className={`nodrag text-[10px] p-1 rounded flex items-center justify-between cursor-pointer transition ${
+                    className={`nodrag text-[10px] p-1 rounded-sm flex items-center justify-between cursor-pointer transition ${
                       selectedModel === m ? 'bg-yellow-500/20 border border-yellow-500 text-yellow-200' : 'bg-gray-900/60 hover:bg-gray-800 text-gray-300'
                     }`}
                   >
                     <span className="font-mono truncate max-w-[170px]" title={m}>{m}</span>
                     <div className="flex items-center gap-1 shrink-0">
                       {detail?.recipe && (
-                        <span className="text-[9px] bg-yellow-950 text-yellow-400 border border-yellow-800/60 px-1 rounded">
+                        <span className="text-[9px] bg-yellow-950 text-yellow-400 border border-yellow-800/60 px-1 rounded-sm">
                           {detail.recipe}
                         </span>
                       )}

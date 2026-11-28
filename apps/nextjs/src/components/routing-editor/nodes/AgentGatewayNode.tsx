@@ -74,7 +74,7 @@ export default function AgentGatewayNode({ id, data }: { id: string; data: any }
             <div className="text-[10px] text-gray-400 font-mono">MCP Protocol &amp; Tool Hub</div>
           </div>
         </div>
-        <span className="text-[10px] bg-green-500/20 text-green-300 px-1.5 py-0.5 rounded font-mono">
+        <span className="text-[10px] bg-green-500/20 text-green-300 px-1.5 py-0.5 rounded-sm font-mono">
           MCP v1.0
         </span>
       </div>
@@ -83,7 +83,7 @@ export default function AgentGatewayNode({ id, data }: { id: string; data: any }
         <div>
           <label className="block text-[10px] font-semibold text-gray-400 mb-1">MCP Registry Endpoint</label>
           <input
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-green-500 rounded p-1.5 text-white font-mono text-[11px] outline-none transition"
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-green-500 rounded-sm p-1.5 text-white font-mono text-[11px] outline-hidden transition"
             value={mcpEndpoint}
             onChange={handleEndpointChange}
             placeholder="http://localhost:8003/mcp"
@@ -94,7 +94,7 @@ export default function AgentGatewayNode({ id, data }: { id: string; data: any }
           <div>
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Access Policy</label>
             <select 
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-green-500 rounded p-1.5 text-white text-[11px] outline-none transition cursor-pointer"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-green-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden transition cursor-pointer"
               value={accessPolicy}
               onChange={handlePolicyChange}
             >
@@ -110,7 +110,7 @@ export default function AgentGatewayNode({ id, data }: { id: string; data: any }
               min={1000}
               max={60000}
               step={1000}
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-green-500 rounded p-1.5 text-white font-mono text-[11px] outline-none transition"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-green-500 rounded-sm p-1.5 text-white font-mono text-[11px] outline-hidden transition"
               value={toolTimeoutMs}
               onChange={(e) => {
                 const val = parseInt(e.target.value, 10) || 10000;
@@ -122,7 +122,7 @@ export default function AgentGatewayNode({ id, data }: { id: string; data: any }
         </div>
 
         {/* Toggles */}
-        <div className="space-y-1.5 bg-gray-950/80 p-2 rounded border border-gray-800">
+        <div className="space-y-1.5 bg-gray-950/80 p-2 rounded-sm border border-gray-800">
           <div className="flex justify-between items-center">
             <label className="text-[11px] font-semibold text-gray-300">Inject Native System Tools</label>
             <input
@@ -151,19 +151,19 @@ export default function AgentGatewayNode({ id, data }: { id: string; data: any }
 
         {/* Quick Badges Strip */}
         <div className="pt-2 border-t border-gray-800 grid grid-cols-2 gap-1.5 text-[9px] font-mono text-gray-400">
-          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded border border-gray-800">
+          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded-sm border border-gray-800">
             <span>⏱️</span>
             <span>Timeout: {toolTimeoutMs}ms</span>
           </div>
-          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded border border-gray-800">
+          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded-sm border border-gray-800">
             <span>🛡️</span>
             <span>Scrub: {sanitizeOutput ? 'Active' : 'Off'}</span>
           </div>
-          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded border border-gray-800">
+          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded-sm border border-gray-800">
             <span>🔐</span>
             <span>Policy: {accessPolicy}</span>
           </div>
-          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded border border-gray-800">
+          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded-sm border border-gray-800">
             <span>🧰</span>
             <span>Native: {enableNativeTools ? 'On' : 'Off'}</span>
           </div>

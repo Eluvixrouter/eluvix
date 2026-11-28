@@ -20,7 +20,7 @@ export default function NodeHealthIndicator({
 
   const telemetryBadge = liveTelemetry && liveTelemetry.requests > 0 ? (
     <span
-      className="px-1.5 py-0.2 rounded bg-sky-950/90 border border-sky-500/50 text-[9px] font-mono text-sky-300 whitespace-nowrap"
+      className="px-1.5 py-0.2 rounded-sm bg-sky-950/90 border border-sky-500/50 text-[9px] font-mono text-sky-300 whitespace-nowrap"
       title={`Routed ${liveTelemetry.requests} req(s) • Avg ${liveTelemetry.avgLatencyMs}ms • Share ${liveTelemetry.hitSharePct}%`}
     >
       ⚡ {liveTelemetry.avgLatencyMs}ms • {liveTelemetry.hitSharePct}%

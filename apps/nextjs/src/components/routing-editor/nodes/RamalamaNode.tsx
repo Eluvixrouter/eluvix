@@ -274,7 +274,7 @@ export default function RamalamaNode({ id, data }: { id: string; data: any }) {
           <button
             onClick={() => detectModels(endpoint)}
             title="Rescan RamaLama models"
-            className="nodrag p-1 text-gray-400 hover:text-orange-300 hover:bg-gray-800 rounded transition"
+            className="nodrag p-1 text-gray-400 hover:text-orange-300 hover:bg-gray-800 rounded-sm transition"
           >
             <svg className={`w-3.5 h-3.5 ${status === 'checking' ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -288,7 +288,7 @@ export default function RamalamaNode({ id, data }: { id: string; data: any }) {
         <div>
           <label className="block text-[11px] font-semibold text-gray-400 mb-1">RamaLama Server Endpoint</label>
           <input
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-orange-400 rounded p-1.5 text-white font-mono text-[11px] outline-none transition"
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-orange-400 rounded-sm p-1.5 text-white font-mono text-[11px] outline-hidden transition"
             value={endpoint}
             onChange={handleEndpointChange}
             placeholder="http://localhost:8080"
@@ -306,7 +306,7 @@ export default function RamalamaNode({ id, data }: { id: string; data: any }) {
 
           {models.length > 0 ? (
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-orange-400 rounded p-1.5 text-white text-xs outline-none transition cursor-pointer"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-orange-400 rounded-sm p-1.5 text-white text-xs outline-hidden transition cursor-pointer"
               value={selectedModel}
               onChange={handleModelSelect}
             >
@@ -323,7 +323,7 @@ export default function RamalamaNode({ id, data }: { id: string; data: any }) {
               })}
             </select>
           ) : (
-            <div className="p-2 rounded bg-gray-950 border border-gray-800 text-[11px] text-gray-400 flex items-center justify-between">
+            <div className="p-2 rounded-sm bg-gray-950 border border-gray-800 text-[11px] text-gray-400 flex items-center justify-between">
               <span>{status === 'checking' ? 'Querying RamaLama /v1/models...' : `No models detected on :${portNum}`}</span>
               <button
                 onClick={() => detectModels(endpoint)}
@@ -337,7 +337,7 @@ export default function RamalamaNode({ id, data }: { id: string; data: any }) {
 
         {/* Discovered Models Badges / List */}
         {models.length > 0 && (
-          <div className="bg-gray-950/80 rounded border border-gray-800 p-2">
+          <div className="bg-gray-950/80 rounded-sm border border-gray-800 p-2">
             <div className="flex justify-between items-center mb-1.5">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">Discovered OCI Models</span>
               <button
@@ -358,14 +358,14 @@ export default function RamalamaNode({ id, data }: { id: string; data: any }) {
                       setSelectedModel(m);
                       syncData({ selectedModel: m });
                     }}
-                    className={`nodrag text-[10px] p-1 rounded flex items-center justify-between cursor-pointer transition ${
+                    className={`nodrag text-[10px] p-1 rounded-sm flex items-center justify-between cursor-pointer transition ${
                       selectedModel === m ? 'bg-orange-500/20 border border-orange-400 text-orange-200' : 'bg-gray-900/60 hover:bg-gray-800 text-gray-300'
                     }`}
                   >
                     <span className="font-mono truncate max-w-[170px]" title={m}>{m}</span>
                     <div className="flex items-center gap-1 shrink-0">
                       {detail?.labels && detail.labels[0] && (
-                        <span className="text-[9px] bg-orange-950 text-orange-300 border border-orange-800/60 px-1 rounded">
+                        <span className="text-[9px] bg-orange-950 text-orange-300 border border-orange-800/60 px-1 rounded-sm">
                           {detail.labels[0]}
                         </span>
                       )}
@@ -383,7 +383,7 @@ export default function RamalamaNode({ id, data }: { id: string; data: any }) {
         )}
 
         {/* OCI Container & Runtime Controls */}
-        <div className="bg-gray-950/90 rounded border border-orange-900/50 p-2 space-y-2">
+        <div className="bg-gray-950/90 rounded-sm border border-orange-900/50 p-2 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-orange-300 flex items-center gap-1">
               <span>🐳</span> OCI Runtime ({containerEngine} • {runtime})
@@ -403,7 +403,7 @@ export default function RamalamaNode({ id, data }: { id: string; data: any }) {
                 <div>
                   <label className="block text-[10px] text-gray-400 mb-0.5">Container Engine</label>
                   <select
-                    className="nodrag w-full bg-gray-900 border border-gray-700 rounded p-1 text-[11px] text-white outline-none"
+                    className="nodrag w-full bg-gray-900 border border-gray-700 rounded-sm p-1 text-[11px] text-white outline-hidden"
                     value={containerEngine}
                     onChange={(e) => {
                       const val = e.target.value as 'podman' | 'docker' | 'nocontainer';
@@ -419,7 +419,7 @@ export default function RamalamaNode({ id, data }: { id: string; data: any }) {
                 <div>
                   <label className="block text-[10px] text-gray-400 mb-0.5">Inference Runtime</label>
                   <select
-                    className="nodrag w-full bg-gray-900 border border-gray-700 rounded p-1 text-[11px] text-white outline-none"
+                    className="nodrag w-full bg-gray-900 border border-gray-700 rounded-sm p-1 text-[11px] text-white outline-hidden"
                     value={runtime}
                     onChange={(e) => {
                       const val = e.target.value as 'llama.cpp' | 'vllm' | 'mlx';
@@ -438,7 +438,7 @@ export default function RamalamaNode({ id, data }: { id: string; data: any }) {
                 <div>
                   <label className="block text-[10px] text-gray-400 mb-0.5">Model Transport</label>
                   <select
-                    className="nodrag w-full bg-gray-900 border border-gray-700 rounded p-1 text-[11px] text-white outline-none"
+                    className="nodrag w-full bg-gray-900 border border-gray-700 rounded-sm p-1 text-[11px] text-white outline-hidden"
                     value={ociTransport}
                     onChange={(e) => {
                       const val = e.target.value as 'oci' | 'hf' | 'ollama' | 'rlcr';
@@ -455,7 +455,7 @@ export default function RamalamaNode({ id, data }: { id: string; data: any }) {
                 <div>
                   <label className="block text-[10px] text-gray-400 mb-0.5">GPU Image</label>
                   <select
-                    className="nodrag w-full bg-gray-900 border border-gray-700 rounded p-1 text-[11px] text-white outline-none"
+                    className="nodrag w-full bg-gray-900 border border-gray-700 rounded-sm p-1 text-[11px] text-white outline-hidden"
                     value={accelerator}
                     onChange={(e) => {
                       const val = e.target.value as 'auto' | 'cuda' | 'rocm' | 'vulkan' | 'intel';
@@ -476,7 +476,7 @@ export default function RamalamaNode({ id, data }: { id: string; data: any }) {
                 <div>
                   <label className="block text-[10px] text-gray-400 mb-0.5">Network Isolation</label>
                   <select
-                    className="nodrag w-full bg-gray-900 border border-gray-700 rounded p-1 text-[11px] text-white outline-none"
+                    className="nodrag w-full bg-gray-900 border border-gray-700 rounded-sm p-1 text-[11px] text-white outline-hidden"
                     value={networkIsolation}
                     onChange={(e) => {
                       const val = e.target.value as 'bridge' | 'none' | 'host';
@@ -492,7 +492,7 @@ export default function RamalamaNode({ id, data }: { id: string; data: any }) {
                 <div>
                   <label className="block text-[10px] text-gray-400 mb-0.5">Generator Output</label>
                   <select
-                    className="nodrag w-full bg-gray-900 border border-gray-700 rounded p-1 text-[11px] text-white outline-none"
+                    className="nodrag w-full bg-gray-900 border border-gray-700 rounded-sm p-1 text-[11px] text-white outline-hidden"
                     value={generateMode}
                     onChange={(e) => {
                       const val = e.target.value as 'none' | 'quadlet' | 'kube' | 'compose';
@@ -511,7 +511,7 @@ export default function RamalamaNode({ id, data }: { id: string; data: any }) {
               <div>
                 <label className="block text-[10px] text-gray-400 mb-0.5">OCI RAG Data Artifact (--rag)</label>
                 <input
-                  className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-orange-400 rounded p-1 text-[10px] text-white font-mono outline-none"
+                  className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-orange-400 rounded-sm p-1 text-[10px] text-white font-mono outline-hidden"
                   value={ragOciUri}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -549,7 +549,7 @@ export default function RamalamaNode({ id, data }: { id: string; data: any }) {
                 </label>
               </div>
 
-              <div className="bg-black/60 rounded p-1.5 border border-gray-800">
+              <div className="bg-black/60 rounded-sm p-1.5 border border-gray-800">
                 <div className="text-[9px] text-gray-400 mb-0.5 font-mono">Launch Command:</div>
                 <div className="text-[9px] text-orange-300 font-mono break-all select-all">
                   {cliCommandPreview}
@@ -561,17 +561,17 @@ export default function RamalamaNode({ id, data }: { id: string; data: any }) {
           {/* Active Security / RAG Badges */}
           <div className="flex flex-wrap gap-1 pt-0.5">
             {selinuxEnforcing && (
-              <span className="text-[9px] bg-emerald-950/70 text-emerald-300 border border-emerald-700/50 px-1.5 py-0.2 rounded font-mono">
+              <span className="text-[9px] bg-emerald-950/70 text-emerald-300 border border-emerald-700/50 px-1.5 py-0.2 rounded-sm font-mono">
                 🛡️ SELinux
               </span>
             )}
             {networkIsolation === 'none' && (
-              <span className="text-[9px] bg-cyan-950/70 text-cyan-300 border border-cyan-700/50 px-1.5 py-0.2 rounded font-mono">
+              <span className="text-[9px] bg-cyan-950/70 text-cyan-300 border border-cyan-700/50 px-1.5 py-0.2 rounded-sm font-mono">
                 🔒 --network=none
               </span>
             )}
             {ragOciUri.trim() && (
-              <span className="text-[9px] bg-amber-950/70 text-amber-300 border border-amber-700/50 px-1.5 py-0.2 rounded font-mono truncate max-w-[180px]" title={ragOciUri}>
+              <span className="text-[9px] bg-amber-950/70 text-amber-300 border border-amber-700/50 px-1.5 py-0.2 rounded-sm font-mono truncate max-w-[180px]" title={ragOciUri}>
                 📚 OCI RAG Attached
               </span>
             )}
@@ -596,7 +596,7 @@ export default function RamalamaNode({ id, data }: { id: string; data: any }) {
         </div>
 
         {/* Capabilities */}
-        <div className="flex justify-between items-center bg-gray-900/60 p-2 rounded border border-gray-800">
+        <div className="flex justify-between items-center bg-gray-900/60 p-2 rounded-sm border border-gray-800">
           <label className="text-[11px] font-semibold text-gray-400">Vision Capable (Multimodal)</label>
           <input
             type="checkbox"

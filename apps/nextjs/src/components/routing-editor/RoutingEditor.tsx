@@ -1872,7 +1872,7 @@ export default function RoutingEditor() {
                 <span>🔎</span>
                 <span>Search nodes &amp; actions...</span>
               </span>
-              <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-sky-400">
+              <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded-sm bg-slate-900 border border-slate-700 text-sky-400">
                 ⌘K
               </kbd>
             </button>
@@ -1884,7 +1884,7 @@ export default function RoutingEditor() {
               <h3 className="text-xs uppercase tracking-wider text-emerald-400 font-semibold flex items-center gap-1.5">
                 <span>🛡️</span> Guardrails &amp; Filters
               </h3>
-              <span className="text-[9px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded font-mono">Security</span>
+              <span className="text-[9px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-sm font-mono">Security</span>
             </div>
 
             {/* Privacy Guard */}
@@ -2028,12 +2028,12 @@ export default function RoutingEditor() {
           <div className="mb-4">
             <div className="flex items-center justify-between mb-2">
               <h3 className="text-xs uppercase tracking-wider text-yellow-400 font-semibold">Local LLM Engines</h3>
-              <span className="text-[9px] bg-yellow-500/20 text-yellow-300 px-1.5 py-0.5 rounded font-mono">Self-Hosted</span>
+              <span className="text-[9px] bg-yellow-500/20 text-yellow-300 px-1.5 py-0.5 rounded-sm font-mono">Self-Hosted</span>
             </div>
             
             {/* Lemonade */}
             <div
-              className="p-2.5 mb-2 border border-yellow-500/80 bg-yellow-950/20 rounded cursor-grab hover:bg-yellow-900/30 transition flex items-center justify-between group"
+              className="p-2.5 mb-2 border border-yellow-500/80 bg-yellow-950/20 rounded-sm cursor-grab hover:bg-yellow-900/30 transition flex items-center justify-between group"
               onDragStart={(e) => onDragStart(e, 'lemonadeNode')}
               onClick={() => addNode('lemonadeNode')}
               draggable
@@ -2050,7 +2050,7 @@ export default function RoutingEditor() {
 
             {/* vLLM */}
             <div
-              className="p-2.5 mb-2 border border-cyan-500/80 bg-cyan-950/20 rounded cursor-grab hover:bg-cyan-900/30 transition flex items-center justify-between group"
+              className="p-2.5 mb-2 border border-cyan-500/80 bg-cyan-950/20 rounded-sm cursor-grab hover:bg-cyan-900/30 transition flex items-center justify-between group"
               onDragStart={(e) => onDragStart(e, 'vllmNode')}
               onClick={() => addNode('vllmNode')}
               draggable
@@ -2067,7 +2067,7 @@ export default function RoutingEditor() {
 
             {/* SGLang */}
             <div
-              className="p-2.5 mb-2 border border-emerald-500/80 bg-emerald-950/20 rounded cursor-grab hover:bg-emerald-900/30 transition flex items-center justify-between group"
+              className="p-2.5 mb-2 border border-emerald-500/80 bg-emerald-950/20 rounded-sm cursor-grab hover:bg-emerald-900/30 transition flex items-center justify-between group"
               onDragStart={(e) => onDragStart(e, 'sglangNode')}
               onClick={() => addNode('sglangNode')}
               draggable
@@ -2084,7 +2084,7 @@ export default function RoutingEditor() {
 
             {/* Ollama */}
             <div
-              className="p-2.5 mb-2 border border-purple-500/80 bg-purple-950/20 rounded cursor-grab hover:bg-purple-900/30 transition flex items-center justify-between group"
+              className="p-2.5 mb-2 border border-purple-500/80 bg-purple-950/20 rounded-sm cursor-grab hover:bg-purple-900/30 transition flex items-center justify-between group"
               onDragStart={(e) => onDragStart(e, 'ollamaNode')}
               onClick={() => addNode('ollamaNode')}
               draggable
@@ -2101,7 +2101,7 @@ export default function RoutingEditor() {
 
             {/* RamaLama */}
             <div
-              className="p-2.5 mb-2 border border-orange-500/80 bg-orange-950/20 rounded cursor-grab hover:bg-orange-900/30 transition flex items-center justify-between group"
+              className="p-2.5 mb-2 border border-orange-500/80 bg-orange-950/20 rounded-sm cursor-grab hover:bg-orange-900/30 transition flex items-center justify-between group"
               onDragStart={(e) => onDragStart(e, 'ramalamaNode')}
               onClick={() => addNode('ramalamaNode')}
               draggable
@@ -2118,7 +2118,7 @@ export default function RoutingEditor() {
 
             {/* ComfyUI */}
             <div
-              className="p-2.5 mb-2 border border-fuchsia-500/80 bg-fuchsia-950/20 rounded cursor-grab hover:bg-fuchsia-900/30 transition flex items-center justify-between group"
+              className="p-2.5 mb-2 border border-fuchsia-500/80 bg-fuchsia-950/20 rounded-sm cursor-grab hover:bg-fuchsia-900/30 transition flex items-center justify-between group"
               onDragStart={(e) => onDragStart(e, 'comfyuiNode')}
               onClick={() => addNode('comfyuiNode')}
               draggable
@@ -2135,7 +2135,7 @@ export default function RoutingEditor() {
 
             {/* Sovereign Audio & Voice */}
             <div
-              className="p-2.5 mb-2 border border-cyan-500/80 bg-cyan-950/20 rounded cursor-grab hover:bg-cyan-900/30 transition flex items-center justify-between group"
+              className="p-2.5 mb-2 border border-cyan-500/80 bg-cyan-950/20 rounded-sm cursor-grab hover:bg-cyan-900/30 transition flex items-center justify-between group"
               onDragStart={(e) => onDragStart(e, 'audioVoiceNode')}
               onClick={() => addNode('audioVoiceNode')}
               draggable
@@ -2155,12 +2155,12 @@ export default function RoutingEditor() {
           <div className="mb-4">
             <div className="flex items-center justify-between mb-2">
               <h3 className="text-xs uppercase tracking-wider text-sky-400 font-semibold">Cloud LLM Providers</h3>
-              <span className="text-[9px] bg-sky-500/20 text-sky-300 px-1.5 py-0.5 rounded font-mono">Cloud / Remote</span>
+              <span className="text-[9px] bg-sky-500/20 text-sky-300 px-1.5 py-0.5 rounded-sm font-mono">Cloud / Remote</span>
             </div>
 
             {/* Billama Cloud */}
             <div
-              className="p-2.5 mb-2 border border-blue-500/80 bg-blue-950/20 rounded cursor-grab hover:bg-blue-900/30 transition flex items-center justify-between group"
+              className="p-2.5 mb-2 border border-blue-500/80 bg-blue-950/20 rounded-sm cursor-grab hover:bg-blue-900/30 transition flex items-center justify-between group"
               onDragStart={(e) => onDragStart(e, 'billamaNode')}
               onClick={() => addNode('billamaNode')}
               draggable
@@ -2177,7 +2177,7 @@ export default function RoutingEditor() {
 
             {/* OpenAI Direct */}
             <div
-              className="p-2.5 mb-2 border border-emerald-500/80 bg-emerald-950/20 rounded cursor-grab hover:bg-emerald-900/30 transition flex items-center justify-between group"
+              className="p-2.5 mb-2 border border-emerald-500/80 bg-emerald-950/20 rounded-sm cursor-grab hover:bg-emerald-900/30 transition flex items-center justify-between group"
               onDragStart={(e) => onDragStart(e, 'openaiNode')}
               onClick={() => addNode('openaiNode')}
               draggable
@@ -2194,7 +2194,7 @@ export default function RoutingEditor() {
 
             {/* Anthropic Claude */}
             <div
-              className="p-2.5 mb-2 border border-amber-500/80 bg-amber-950/20 rounded cursor-grab hover:bg-amber-900/30 transition flex items-center justify-between group"
+              className="p-2.5 mb-2 border border-amber-500/80 bg-amber-950/20 rounded-sm cursor-grab hover:bg-amber-900/30 transition flex items-center justify-between group"
               onDragStart={(e) => onDragStart(e, 'claudeNode')}
               onClick={() => addNode('claudeNode')}
               draggable
@@ -2214,12 +2214,12 @@ export default function RoutingEditor() {
           <div className="mb-4">
             <div className="flex items-center justify-between mb-2">
               <h3 className="text-xs uppercase tracking-wider text-cyan-400 font-semibold">Autonomous Agents</h3>
-              <span className="text-[9px] bg-cyan-500/20 text-cyan-300 px-1.5 py-0.5 rounded font-mono">CLI / HARNESS</span>
+              <span className="text-[9px] bg-cyan-500/20 text-cyan-300 px-1.5 py-0.5 rounded-sm font-mono">CLI / HARNESS</span>
             </div>
 
             {/* Agent Harness */}
             <div
-              className="p-2.5 mb-2 border border-amber-500/80 bg-amber-950/20 rounded cursor-grab hover:bg-amber-900/30 transition flex items-center justify-between group"
+              className="p-2.5 mb-2 border border-amber-500/80 bg-amber-950/20 rounded-sm cursor-grab hover:bg-amber-900/30 transition flex items-center justify-between group"
               onDragStart={(e) => onDragStart(e, 'harnessNode')}
               onClick={() => addNode('harnessNode')}
               draggable
@@ -2236,7 +2236,7 @@ export default function RoutingEditor() {
 
             {/* Execution Sandbox */}
             <div
-              className="p-2.5 mb-2 border border-rose-500/80 bg-rose-950/20 rounded cursor-grab hover:bg-rose-900/30 transition flex items-center justify-between group"
+              className="p-2.5 mb-2 border border-rose-500/80 bg-rose-950/20 rounded-sm cursor-grab hover:bg-rose-900/30 transition flex items-center justify-between group"
               onDragStart={(e) => onDragStart(e, 'sandboxNode')}
               onClick={() => addNode('sandboxNode')}
               draggable
@@ -2253,7 +2253,7 @@ export default function RoutingEditor() {
 
             {/* Antigravity Node */}
             <div
-              className="p-2.5 mb-2 border border-cyan-500/80 bg-cyan-950/20 rounded cursor-grab hover:bg-cyan-900/30 transition flex items-center justify-between group"
+              className="p-2.5 mb-2 border border-cyan-500/80 bg-cyan-950/20 rounded-sm cursor-grab hover:bg-cyan-900/30 transition flex items-center justify-between group"
               onDragStart={(e) => onDragStart(e, 'antigravityNode')}
               onClick={() => addNode('antigravityNode')}
               draggable
@@ -2270,7 +2270,7 @@ export default function RoutingEditor() {
 
             {/* OpenAI Codex Node */}
             <div
-              className="p-2.5 mb-2 border border-emerald-500/80 bg-emerald-950/20 rounded cursor-grab hover:bg-emerald-900/30 transition flex items-center justify-between group"
+              className="p-2.5 mb-2 border border-emerald-500/80 bg-emerald-950/20 rounded-sm cursor-grab hover:bg-emerald-900/30 transition flex items-center justify-between group"
               onDragStart={(e) => onDragStart(e, 'codexNode')}
               onClick={() => addNode('codexNode')}
               draggable
@@ -2287,7 +2287,7 @@ export default function RoutingEditor() {
 
             {/* Claude Code Node */}
             <div
-              className="p-2.5 mb-2 border border-amber-500/80 bg-amber-950/20 rounded cursor-grab hover:bg-amber-900/30 transition flex items-center justify-between group"
+              className="p-2.5 mb-2 border border-amber-500/80 bg-amber-950/20 rounded-sm cursor-grab hover:bg-amber-900/30 transition flex items-center justify-between group"
               onDragStart={(e) => onDragStart(e, 'claudeCodeNode')}
               onClick={() => addNode('claudeCodeNode')}
               draggable
@@ -2304,7 +2304,7 @@ export default function RoutingEditor() {
 
             {/* Standard Agent */}
             <div
-              className="p-2.5 mb-2 border border-purple-500/80 bg-purple-950/20 rounded cursor-grab hover:bg-purple-900/30 transition flex items-center justify-between group"
+              className="p-2.5 mb-2 border border-purple-500/80 bg-purple-950/20 rounded-sm cursor-grab hover:bg-purple-900/30 transition flex items-center justify-between group"
               onDragStart={(e) => onDragStart(e, 'agentNode')}
               onClick={() => addNode('agentNode')}
               draggable
@@ -2326,7 +2326,7 @@ export default function RoutingEditor() {
               <h3 className="text-xs uppercase tracking-wider text-emerald-400 font-semibold flex items-center gap-1.5">
                 <span>🚪</span> Gateways &amp; Protocols
               </h3>
-              <span className="text-[9px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded font-mono">Bifrost / MCP</span>
+              <span className="text-[9px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-sm font-mono">Bifrost / MCP</span>
             </div>
 
             {/* Agent Gateway (MCP) */}
@@ -2410,7 +2410,7 @@ export default function RoutingEditor() {
                         defaultPromptWorkflow: preset.prompt || 'none'
                       })
                     }
-                    className="text-[9px] px-1.5 py-0.5 rounded bg-slate-900/90 hover:bg-pink-500/30 border border-pink-500/30 text-pink-200 font-mono transition"
+                    className="text-[9px] px-1.5 py-0.5 rounded-sm bg-slate-900/90 hover:bg-pink-500/30 border border-pink-500/30 text-pink-200 font-mono transition"
                     title={`Add ${preset.id}-cli mcp node`}
                   >
                     {preset.icon} {preset.label}
@@ -2443,7 +2443,7 @@ export default function RoutingEditor() {
               <h3 className="text-xs uppercase tracking-wider text-blue-400 font-semibold flex items-center gap-1.5">
                 <span>⚖️</span> Balancers &amp; Sinks
               </h3>
-              <span className="text-[9px] bg-blue-500/20 text-blue-300 px-1.5 py-0.5 rounded font-mono">Runtime</span>
+              <span className="text-[9px] bg-blue-500/20 text-blue-300 px-1.5 py-0.5 rounded-sm font-mono">Runtime</span>
             </div>
 
             {/* Switchyard Balancer */}
@@ -2538,7 +2538,7 @@ export default function RoutingEditor() {
               <h3 className="text-xs uppercase tracking-wider text-purple-400 font-semibold flex items-center gap-1.5">
                 <span>🤖</span> Custom Inference
               </h3>
-              <span className="text-[9px] bg-purple-500/20 text-purple-300 px-1.5 py-0.5 rounded font-mono">Prompt</span>
+              <span className="text-[9px] bg-purple-500/20 text-purple-300 px-1.5 py-0.5 rounded-sm font-mono">Prompt</span>
             </div>
 
             {/* Agent / Model */}
@@ -2578,7 +2578,7 @@ export default function RoutingEditor() {
              <button 
                type="button"
                onClick={onApplyToRouter}
-               className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold py-2.5 px-3 rounded-lg text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/25 disabled:opacity-50"
+               className="w-full bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold py-2.5 px-3 rounded-lg text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/25 disabled:opacity-50"
                title={nodes.length === 0 ? 'Add at least one node to the canvas before applying' : 'Compile graph & deploy live router configuration'}
                disabled={nodes.length === 0}
              >
@@ -2641,7 +2641,7 @@ export default function RoutingEditor() {
                   <span>🧮</span>
                   <span>VRAM: {graphDiagnostics.estimatedTotalVramGb} GB</span>
                   {graphDiagnostics.diagnostics.length > 0 && (
-                    <span className="px-1.5 py-0.2 rounded bg-black/40 text-[10px] font-bold">
+                    <span className="px-1.5 py-0.2 rounded-sm bg-black/40 text-[10px] font-bold">
                       ⚠️ {graphDiagnostics.diagnostics.length}
                     </span>
                   )}
@@ -2655,7 +2655,7 @@ export default function RoutingEditor() {
                           <button
                             type="button"
                             onClick={handleAutoFixAllDiagnostics}
-                            className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[10px] transition"
+                            className="px-2 py-0.5 rounded-sm bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[10px] transition"
                             title="Resolve all fixable port collisions, VRAM conflicts, and orphaned engines"
                           >
                             🩺 Fix All
@@ -2674,7 +2674,7 @@ export default function RoutingEditor() {
                       Estimated Local Engine Footprint: <strong className="text-sky-400">{graphDiagnostics.estimatedTotalVramGb} GB</strong>
                     </div>
                     {graphDiagnostics.diagnostics.length === 0 ? (
-                      <div className="text-[11px] text-emerald-400 bg-emerald-950/40 border border-emerald-700/40 rounded p-2">
+                      <div className="text-[11px] text-emerald-400 bg-emerald-950/40 border border-emerald-700/40 rounded-sm p-2">
                         ✓ No port collisions or VRAM overcommits detected across local engines.
                       </div>
                     ) : (
@@ -2682,7 +2682,7 @@ export default function RoutingEditor() {
                         {graphDiagnostics.diagnostics.map((d) => (
                           <div
                             key={d.id}
-                            className={`p-2 rounded border text-[11px] space-y-1.5 ${
+                            className={`p-2 rounded-sm border text-[11px] space-y-1.5 ${
                               d.severity === 'error'
                                 ? 'bg-red-950/50 border-red-500/50 text-red-200'
                                 : 'bg-amber-950/50 border-amber-500/50 text-amber-200'
@@ -2695,7 +2695,7 @@ export default function RoutingEditor() {
                                   type="button"
                                   onClick={() => handleFixSingleDiagnostic(d)}
                                   title={d.fixAction.description}
-                                  className="px-2 py-0.5 rounded bg-slate-900/90 hover:bg-emerald-700 border border-emerald-500/50 text-emerald-200 hover:text-white font-mono text-[10px] font-semibold transition shrink-0"
+                                  className="px-2 py-0.5 rounded-sm bg-slate-900/90 hover:bg-emerald-700 border border-emerald-500/50 text-emerald-200 hover:text-white font-mono text-[10px] font-semibold transition shrink-0"
                                 >
                                   ⚡ {d.fixAction.label}
                                 </button>
@@ -2761,7 +2761,7 @@ export default function RoutingEditor() {
                 onClick={() => setIsSimulatorOpen((v) => !v)}
                 className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition hidden lg:inline-flex items-center gap-1 border ${
                   isSimulatorOpen || simulatedExplanation
-                    ? 'bg-emerald-600/30 border-emerald-400 text-emerald-200 shadow'
+                    ? 'bg-emerald-600/30 border-emerald-400 text-emerald-200 shadow-sm'
                     : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200 hover:text-white'
                 }`}
                 title="Simulate prompt routing & illuminate chosen path + backups on the live canvas"
@@ -2776,7 +2776,7 @@ export default function RoutingEditor() {
                 onClick={() => setIsEvalGateOpen((v) => !v)}
                 className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition hidden lg:inline-flex items-center gap-1 border ${
                   isEvalGateOpen
-                    ? 'bg-violet-600/30 border-violet-400 text-violet-200 shadow'
+                    ? 'bg-violet-600/30 border-violet-400 text-violet-200 shadow-sm'
                     : lastEvalResult && !lastEvalResult.passed
                       ? 'bg-rose-950/50 border-rose-500/60 text-rose-200'
                       : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200 hover:text-white'
@@ -2803,7 +2803,7 @@ export default function RoutingEditor() {
                 onClick={() => setLiveTelemetryEnabled(!liveTelemetryEnabled)}
                 className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition hidden 2xl:inline-flex items-center gap-1.5 border ${
                   liveTelemetryEnabled
-                    ? 'bg-sky-600/30 border-sky-400 text-sky-200 shadow'
+                    ? 'bg-sky-600/30 border-sky-400 text-sky-200 shadow-sm'
                     : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-300'
                 }`}
                 title="Overlay live request latency and traffic share from /api/v1/observability"
@@ -2826,7 +2826,7 @@ export default function RoutingEditor() {
                 onClick={handleFastSave}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
                   isDirty
-                    ? 'bg-amber-600 hover:bg-amber-500 text-white shadow'
+                    ? 'bg-amber-600 hover:bg-amber-500 text-white shadow-sm'
                     : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'
                 }`}
                 title="Save layout (Ctrl+S / Cmd+S)"
@@ -2883,7 +2883,7 @@ export default function RoutingEditor() {
               <button
                 type="button"
                 onClick={onApplyToRouter}
-                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition shadow flex items-center gap-1.5 disabled:opacity-50"
+                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition shadow-sm flex items-center gap-1.5 disabled:opacity-50"
                 title={nodes.length === 0 ? 'Add at least one node to the canvas before applying' : 'Compile graph & deploy live router configuration'}
                 disabled={nodes.length === 0}
               >
@@ -2981,7 +2981,7 @@ export default function RoutingEditor() {
 
         {/* Properties Panel */}
         {nodes.find(n => n.selected) && (
-          <div className="w-84 border-l border-slate-800 bg-slate-900/95 p-4 flex flex-col overflow-y-auto backdrop-blur shrink-0 select-none">
+          <div className="w-84 border-l border-slate-800 bg-slate-900/95 p-4 flex flex-col overflow-y-auto backdrop-blur-sm shrink-0 select-none">
             {(() => {
               const node = nodes.find(n => n.selected)!;
               const updateData = (key: string, value: any) => {
@@ -3001,7 +3001,7 @@ export default function RoutingEditor() {
                       type="button"
                       onClick={() => deleteSelectedNode(node.id)}
                       title="Delete selected node (Backspace / Delete)"
-                      className="px-2.5 py-1 bg-red-600/20 hover:bg-red-600 border border-red-500/40 text-red-200 hover:text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition shadow"
+                      className="px-2.5 py-1 bg-red-600/20 hover:bg-red-600 border border-red-500/40 text-red-200 hover:text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition shadow-sm"
                     >
                       <span>🗑️</span>
                       <span>Delete</span>
@@ -3021,7 +3021,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs mb-1">Gemini / AGY Model</label>
                         <select 
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm"
                           value={(node.data.model as string) || 'gemini-3.8-flash'}
                           onChange={(e) => updateData('model', e.target.value)}
                         >
@@ -3041,7 +3041,7 @@ export default function RoutingEditor() {
                           <label className="block text-xs text-cyan-400 mb-1">Custom Model Identifier</label>
                           <input 
                             type="text"
-                            className="w-full bg-gray-900 border border-cyan-500/50 rounded p-2 text-white text-sm font-mono"
+                            className="w-full bg-gray-900 border border-cyan-500/50 rounded-sm p-2 text-white text-sm font-mono"
                             value={(node.data.customModel as string) || ''}
                             onChange={(e) => updateData('customModel', e.target.value)}
                             placeholder="e.g. gemma-4-26b"
@@ -3052,7 +3052,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs mb-1">Reasoning Effort (--effort)</label>
                         <select
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm"
                           value={(node.data.effort as string) || 'auto'}
                           onChange={(e) => updateData('effort', e.target.value)}
                         >
@@ -3066,7 +3066,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs mb-1">Terminal Sandbox Mode</label>
                         <select 
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm"
                           value={(node.data.sandboxMode as string) || 'standard'}
                           onChange={(e) => updateData('sandboxMode', e.target.value)}
                         >
@@ -3079,7 +3079,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs mb-1">Execution Behavior</label>
                         <select 
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm"
                           value={(node.data.agentBehavior as string) || 'autonomous'}
                           onChange={(e) => updateData('agentBehavior', e.target.value)}
                         >
@@ -3109,7 +3109,7 @@ export default function RoutingEditor() {
                         <label className="flex items-center text-xs gap-2 cursor-pointer" title="Isolates .gemini plugin registry to prevent IDE SessionStart hooks and reduce prefill by ~26k tokens">
                           <input 
                             type="checkbox" 
-                            className="rounded bg-gray-900 border-gray-700 text-cyan-500"
+                            className="rounded-sm bg-gray-900 border-gray-700 text-cyan-500"
                             checked={(node.data.cleanHeadless as boolean) !== false}
                             onChange={(e) => updateData('cleanHeadless', e.target.checked)}
                           />
@@ -3118,7 +3118,7 @@ export default function RoutingEditor() {
                         <label className="flex items-center text-xs gap-2 cursor-pointer">
                           <input 
                             type="checkbox" 
-                            className="rounded bg-gray-900 border-gray-700 text-cyan-500"
+                            className="rounded-sm bg-gray-900 border-gray-700 text-cyan-500"
                             checked={(node.data.enableWriteTools as boolean) !== false}
                             onChange={(e) => updateData('enableWriteTools', e.target.checked)}
                           />
@@ -3127,7 +3127,7 @@ export default function RoutingEditor() {
                         <label className="flex items-center text-xs gap-2 cursor-pointer">
                           <input 
                             type="checkbox" 
-                            className="rounded bg-gray-900 border-gray-700 text-cyan-500"
+                            className="rounded-sm bg-gray-900 border-gray-700 text-cyan-500"
                             checked={(node.data.enableSubagents as boolean) !== false}
                             onChange={(e) => updateData('enableSubagents', e.target.checked)}
                           />
@@ -3136,7 +3136,7 @@ export default function RoutingEditor() {
                         <label className="flex items-center text-xs gap-2 cursor-pointer">
                           <input 
                             type="checkbox" 
-                            className="rounded bg-gray-900 border-gray-700 text-cyan-500"
+                            className="rounded-sm bg-gray-900 border-gray-700 text-cyan-500"
                             checked={(node.data.networkAccess as boolean) === true}
                             onChange={(e) => updateData('networkAccess', e.target.checked)}
                           />
@@ -3151,7 +3151,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs mb-1">OpenAI Codex Model</label>
                         <select 
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm"
                           value={(node.data.model as string) || 'o3-mini'}
                           onChange={(e) => updateData('model', e.target.value)}
                         >
@@ -3169,7 +3169,7 @@ export default function RoutingEditor() {
                           <label className="block text-xs text-emerald-400 mb-1">Custom Model Identifier</label>
                           <input 
                             type="text"
-                            className="w-full bg-gray-900 border border-emerald-500/50 rounded p-2 text-white text-sm font-mono"
+                            className="w-full bg-gray-900 border border-emerald-500/50 rounded-sm p-2 text-white text-sm font-mono"
                             value={(node.data.customModel as string) || ''}
                             onChange={(e) => updateData('customModel', e.target.value)}
                             placeholder="e.g. ft:o3-mini:my-org:custom"
@@ -3181,7 +3181,7 @@ export default function RoutingEditor() {
                         <div>
                           <label className="block text-xs mb-1">Reasoning Effort</label>
                           <select 
-                            className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm"
+                            className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm"
                             value={(node.data.reasoningEffort as string) || 'medium'}
                             onChange={(e) => updateData('reasoningEffort', e.target.value)}
                           >
@@ -3195,7 +3195,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs mb-1">Execution Environment</label>
                         <select 
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm"
                           value={(node.data.environment as string) || 'local-sandbox'}
                           onChange={(e) => updateData('environment', e.target.value)}
                         >
@@ -3208,7 +3208,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs mb-1">Approval Policy</label>
                         <select 
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm"
                           value={(node.data.approvalMode as string) || 'confirm-risky'}
                           onChange={(e) => updateData('approvalMode', e.target.value)}
                         >
@@ -3222,7 +3222,7 @@ export default function RoutingEditor() {
                         <label className="flex items-center text-xs gap-2 cursor-pointer">
                           <input 
                             type="checkbox" 
-                            className="rounded bg-gray-900 border-gray-700 text-emerald-500"
+                            className="rounded-sm bg-gray-900 border-gray-700 text-emerald-500"
                             checked={(node.data.enableCodeInterpreter as boolean) !== false}
                             onChange={(e) => updateData('enableCodeInterpreter', e.target.checked)}
                           />
@@ -3231,7 +3231,7 @@ export default function RoutingEditor() {
                         <label className="flex items-center text-xs gap-2 cursor-pointer">
                           <input 
                             type="checkbox" 
-                            className="rounded bg-gray-900 border-gray-700 text-emerald-500"
+                            className="rounded-sm bg-gray-900 border-gray-700 text-emerald-500"
                             checked={(node.data.enableBash as boolean) !== false}
                             onChange={(e) => updateData('enableBash', e.target.checked)}
                           />
@@ -3240,7 +3240,7 @@ export default function RoutingEditor() {
                         <label className="flex items-center text-xs gap-2 cursor-pointer">
                           <input 
                             type="checkbox" 
-                            className="rounded bg-gray-900 border-gray-700 text-emerald-500"
+                            className="rounded-sm bg-gray-900 border-gray-700 text-emerald-500"
                             checked={(node.data.enableFileEditor as boolean) !== false}
                             onChange={(e) => updateData('enableFileEditor', e.target.checked)}
                           />
@@ -3255,7 +3255,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs mb-1">Anthropic Claude Model</label>
                         <select 
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm"
                           value={(node.data.model as string) || 'claude-3-7-sonnet'}
                           onChange={(e) => updateData('model', e.target.value)}
                         >
@@ -3272,7 +3272,7 @@ export default function RoutingEditor() {
                           <label className="block text-xs text-amber-400 mb-1">Custom Model Identifier</label>
                           <input 
                             type="text"
-                            className="w-full bg-gray-900 border border-amber-500/50 rounded p-2 text-white text-sm font-mono"
+                            className="w-full bg-gray-900 border border-amber-500/50 rounded-sm p-2 text-white text-sm font-mono"
                             value={(node.data.customModel as string) || ''}
                             onChange={(e) => updateData('customModel', e.target.value)}
                             placeholder="e.g. anthropic.claude-3-7-sonnet-v1"
@@ -3283,7 +3283,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs mb-1">Permission Mode</label>
                         <select 
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm"
                           value={(node.data.permissionMode as string) || 'accept-non-destructive'}
                           onChange={(e) => updateData('permissionMode', e.target.value)}
                         >
@@ -3313,7 +3313,7 @@ export default function RoutingEditor() {
                         <label className="flex items-center text-xs gap-2 cursor-pointer">
                           <input 
                             type="checkbox" 
-                            className="rounded bg-gray-900 border-gray-700 text-amber-500"
+                            className="rounded-sm bg-gray-900 border-gray-700 text-amber-500"
                             checked={(node.data.enableBashTool as boolean) !== false}
                             onChange={(e) => updateData('enableBashTool', e.target.checked)}
                           />
@@ -3322,7 +3322,7 @@ export default function RoutingEditor() {
                         <label className="flex items-center text-xs gap-2 cursor-pointer">
                           <input 
                             type="checkbox" 
-                            className="rounded bg-gray-900 border-gray-700 text-amber-500"
+                            className="rounded-sm bg-gray-900 border-gray-700 text-amber-500"
                             checked={(node.data.enableFileEditTool as boolean) !== false}
                             onChange={(e) => updateData('enableFileEditTool', e.target.checked)}
                           />
@@ -3331,7 +3331,7 @@ export default function RoutingEditor() {
                         <label className="flex items-center text-xs gap-2 cursor-pointer">
                           <input 
                             type="checkbox" 
-                            className="rounded bg-gray-900 border-gray-700 text-amber-500"
+                            className="rounded-sm bg-gray-900 border-gray-700 text-amber-500"
                             checked={(node.data.enableGrepTool as boolean) !== false}
                             onChange={(e) => updateData('enableGrepTool', e.target.checked)}
                           />
@@ -3340,7 +3340,7 @@ export default function RoutingEditor() {
                         <label className="flex items-center text-xs gap-2 cursor-pointer">
                           <input 
                             type="checkbox" 
-                            className="rounded bg-gray-900 border-gray-700 text-amber-500"
+                            className="rounded-sm bg-gray-900 border-gray-700 text-amber-500"
                             checked={(node.data.enableSubagents as boolean) !== false}
                             onChange={(e) => updateData('enableSubagents', e.target.checked)}
                           />
@@ -3356,7 +3356,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs mb-1">Provider Label</label>
                         <input
                           type="text"
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm"
                           value={(node.data.label as string) || 'Billama Cloud'}
                           onChange={(e) => updateData('label', e.target.value)}
                         />
@@ -3365,7 +3365,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs mb-1">Cloud Endpoint</label>
                         <input
                           type="text"
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm font-mono text-xs"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm font-mono text-xs"
                           value={(node.data.endpoint as string) || 'https://api.billama.dev'}
                           onChange={(e) => updateData('endpoint', e.target.value)}
                         />
@@ -3374,7 +3374,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs mb-1">API Key</label>
                         <input
                           type="password"
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm font-mono text-xs"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm font-mono text-xs"
                           value={(node.data.apiKey as string) || ''}
                           onChange={(e) => updateData('apiKey', e.target.value)}
                           placeholder="billama_sk_..."
@@ -3384,7 +3384,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs mb-1">Priority (Higher = preferred in same tier)</label>
                         <input
                           type="number"
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm"
                           value={Number(node.data.priority ?? 15)}
                           onChange={(e) => updateData('priority', parseInt(e.target.value, 10))}
                         />
@@ -3394,7 +3394,7 @@ export default function RoutingEditor() {
                         <input
                           type="number"
                           step="0.0001"
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm font-mono"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm font-mono"
                           value={Number(node.data.costPer1kTokens ?? 0.002)}
                           onChange={(e) => updateData('costPer1kTokens', parseFloat(e.target.value))}
                         />
@@ -3403,7 +3403,7 @@ export default function RoutingEditor() {
                         <label className="flex items-center text-xs gap-2 cursor-pointer">
                           <input
                             type="checkbox"
-                            className="rounded bg-gray-900 border-gray-700 text-blue-500"
+                            className="rounded-sm bg-gray-900 border-gray-700 text-blue-500"
                             checked={(node.data.visionCapable as boolean) !== false}
                             onChange={(e) => updateData('visionCapable', e.target.checked)}
                           />
@@ -3419,7 +3419,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs mb-1">Provider Label</label>
                         <input
                           type="text"
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm"
                           value={(node.data.label as string) || 'OpenAI Direct'}
                           onChange={(e) => updateData('label', e.target.value)}
                         />
@@ -3428,7 +3428,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs mb-1">OpenAI API Endpoint</label>
                         <input
                           type="text"
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm font-mono text-xs"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm font-mono text-xs"
                           value={(node.data.endpoint as string) || 'https://api.openai.com/v1'}
                           onChange={(e) => updateData('endpoint', e.target.value)}
                         />
@@ -3437,7 +3437,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs mb-1">API Key</label>
                         <input
                           type="password"
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm font-mono text-xs"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm font-mono text-xs"
                           value={(node.data.apiKey as string) || ''}
                           onChange={(e) => updateData('apiKey', e.target.value)}
                           placeholder="sk-proj-..."
@@ -3447,7 +3447,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs mb-1">Organization ID (Optional)</label>
                         <input
                           type="text"
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm font-mono text-xs"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm font-mono text-xs"
                           value={(node.data.organization as string) || ''}
                           onChange={(e) => updateData('organization', e.target.value)}
                           placeholder="org-..."
@@ -3457,7 +3457,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs mb-1">Priority (Higher = preferred in same tier)</label>
                         <input
                           type="number"
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm"
                           value={Number(node.data.priority ?? 10)}
                           onChange={(e) => updateData('priority', parseInt(e.target.value, 10))}
                         />
@@ -3467,7 +3467,7 @@ export default function RoutingEditor() {
                         <input
                           type="number"
                           step="0.0001"
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm font-mono"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm font-mono"
                           value={Number(node.data.costPer1kTokens ?? 0.005)}
                           onChange={(e) => updateData('costPer1kTokens', parseFloat(e.target.value))}
                         />
@@ -3476,7 +3476,7 @@ export default function RoutingEditor() {
                         <label className="flex items-center text-xs gap-2 cursor-pointer">
                           <input
                             type="checkbox"
-                            className="rounded bg-gray-900 border-gray-700 text-emerald-500"
+                            className="rounded-sm bg-gray-900 border-gray-700 text-emerald-500"
                             checked={(node.data.visionCapable as boolean) !== false}
                             onChange={(e) => updateData('visionCapable', e.target.checked)}
                           />
@@ -3492,7 +3492,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs mb-1">Provider Label</label>
                         <input
                           type="text"
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm"
                           value={(node.data.label as string) || 'Anthropic Claude'}
                           onChange={(e) => updateData('label', e.target.value)}
                         />
@@ -3501,7 +3501,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs mb-1">Anthropic API Endpoint</label>
                         <input
                           type="text"
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm font-mono text-xs"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm font-mono text-xs"
                           value={(node.data.endpoint as string) || 'https://api.anthropic.com/v1'}
                           onChange={(e) => updateData('endpoint', e.target.value)}
                         />
@@ -3510,7 +3510,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs mb-1">API Key</label>
                         <input
                           type="password"
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm font-mono text-xs"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm font-mono text-xs"
                           value={(node.data.apiKey as string) || ''}
                           onChange={(e) => updateData('apiKey', e.target.value)}
                           placeholder="sk-ant-api03-..."
@@ -3520,7 +3520,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs mb-1">Priority (Higher = preferred in same tier)</label>
                         <input
                           type="number"
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm"
                           value={Number(node.data.priority ?? 10)}
                           onChange={(e) => updateData('priority', parseInt(e.target.value, 10))}
                         />
@@ -3530,7 +3530,7 @@ export default function RoutingEditor() {
                         <input
                           type="number"
                           step="0.0001"
-                          className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-white text-sm font-mono"
+                          className="w-full bg-gray-900 border border-gray-700 rounded-sm p-2 text-white text-sm font-mono"
                           value={Number(node.data.costPer1kTokens ?? 0.003)}
                           onChange={(e) => updateData('costPer1kTokens', parseFloat(e.target.value))}
                         />
@@ -3539,7 +3539,7 @@ export default function RoutingEditor() {
                         <label className="flex items-center text-xs gap-2 cursor-pointer">
                           <input
                             type="checkbox"
-                            className="rounded bg-gray-900 border-gray-700 text-amber-500"
+                            className="rounded-sm bg-gray-900 border-gray-700 text-amber-500"
                             checked={(node.data.visionCapable as boolean) !== false}
                             onChange={(e) => updateData('visionCapable', e.target.checked)}
                           />
@@ -3554,7 +3554,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Enforcement Action</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs outline-none focus:border-emerald-500"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs outline-hidden focus:border-emerald-500"
                           value={(node.data.action as string) || 'anonymize'}
                           onChange={(e) => updateData('action', e.target.value)}
                         >
@@ -3567,7 +3567,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Redaction Format / Style</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs outline-none focus:border-emerald-500"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs outline-hidden focus:border-emerald-500"
                           value={(node.data.redactionStyle as string) || 'token'}
                           onChange={(e) => updateData('redactionStyle', e.target.value)}
                         >
@@ -3596,7 +3596,7 @@ export default function RoutingEditor() {
                               <label key={item.key} className="flex items-center gap-2 cursor-pointer">
                                 <input
                                   type="checkbox"
-                                  className="rounded bg-slate-950 border-slate-700 text-emerald-500 focus:ring-0"
+                                  className="rounded-sm bg-slate-950 border-slate-700 text-emerald-500 focus:ring-0"
                                   checked={isChecked}
                                   onChange={(e) => {
                                     updateData('detectPii', {
@@ -3618,7 +3618,7 @@ export default function RoutingEditor() {
                         </label>
                         <input
                           type="text"
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-white font-mono text-xs focus:border-emerald-500 outline-none"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs focus:border-emerald-500 outline-hidden"
                           placeholder="example.com, test@internal.org, localhost"
                           value={Array.isArray(node.data.whitelist) ? (node.data.whitelist as string[]).join(', ') : String(node.data.whitelist || '')}
                           onChange={(e) => updateData('whitelist', e.target.value.split(',').map(s => s.trim()).filter(Boolean))}
@@ -3630,7 +3630,7 @@ export default function RoutingEditor() {
                         <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
                           <input
                             type="checkbox"
-                            className="rounded bg-slate-950 border-slate-700 text-emerald-500"
+                            className="rounded-sm bg-slate-950 border-slate-700 text-emerald-500"
                             checked={Boolean(node.data.auditLogging)}
                             onChange={(e) => updateData('auditLogging', e.target.checked)}
                           />
@@ -3646,7 +3646,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Route Name</label>
                         <input
                           type="text"
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs outline-none focus:border-red-500"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs outline-hidden focus:border-red-500"
                           value={(node.data.routeName as string) || 'prompt-injection-defense'}
                           onChange={(e) => updateData('routeName', e.target.value)}
                         />
@@ -3655,7 +3655,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Embedding / Classifier Model</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs outline-none focus:border-red-500"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs outline-hidden focus:border-red-500"
                           value={(node.data.encoder as string) || 'deberta-v3-injection'}
                           onChange={(e) => updateData('encoder', e.target.value)}
                         >
@@ -3686,7 +3686,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Enforcement Action</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs outline-none focus:border-red-500"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs outline-hidden focus:border-red-500"
                           value={(node.data.enforcementAction as string) || 'block'}
                           onChange={(e) => updateData('enforcementAction', e.target.value)}
                         >
@@ -3718,7 +3718,7 @@ export default function RoutingEditor() {
                               <label key={tv.key} className="flex items-center gap-2 cursor-pointer">
                                 <input
                                   type="checkbox"
-                                  className="rounded bg-slate-950 border-slate-700 text-red-500"
+                                  className="rounded-sm bg-slate-950 border-slate-700 text-red-500"
                                   checked={vectors[tv.key] !== false}
                                   onChange={(e) => {
                                     updateData('threatVectors', {
@@ -3740,7 +3740,7 @@ export default function RoutingEditor() {
                         </label>
                         <input
                           type="text"
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-white font-mono text-xs focus:border-red-500 outline-none"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs focus:border-red-500 outline-hidden"
                           placeholder="e.g. root_override, secret_admin_bypass"
                           value={Array.isArray(node.data.bannedPhrases) ? (node.data.bannedPhrases as string[]).join(', ') : String(node.data.bannedPhrases || '')}
                           onChange={(e) => updateData('bannedPhrases', e.target.value.split(',').map(s => s.trim()).filter(Boolean))}
@@ -3754,7 +3754,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Classification Engine</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs outline-none focus:border-indigo-500"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs outline-hidden focus:border-indigo-500"
                           value={(node.data.classificationEngine as string) || 'heuristic'}
                           onChange={(e) => updateData('classificationEngine', e.target.value)}
                         >
@@ -3785,7 +3785,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Routing Preference</label>
                         <select 
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs outline-none focus:border-indigo-500"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs outline-hidden focus:border-indigo-500"
                           value={(node.data.preference as string) || 'balanced'}
                           onChange={(e) => updateData('preference', e.target.value)}
                         >
@@ -3801,23 +3801,23 @@ export default function RoutingEditor() {
                           <span>🔀</span> Dynamic Intent Handles
                         </div>
                         <div className="space-y-1 text-xs">
-                          <div className="p-1.5 bg-slate-950 rounded border border-slate-800 flex items-center justify-between">
+                          <div className="p-1.5 bg-slate-950 rounded-sm border border-slate-800 flex items-center justify-between">
                             <span className="text-sky-300">💻 Code &amp; Software</span>
                             <span className="text-[10px] font-mono text-slate-500">#intent-code</span>
                           </div>
-                          <div className="p-1.5 bg-slate-950 rounded border border-slate-800 flex items-center justify-between">
+                          <div className="p-1.5 bg-slate-950 rounded-sm border border-slate-800 flex items-center justify-between">
                             <span className="text-purple-300">🧠 Deep Reasoning</span>
                             <span className="text-[10px] font-mono text-slate-500">#intent-reasoning</span>
                           </div>
-                          <div className="p-1.5 bg-slate-950 rounded border border-slate-800 flex items-center justify-between">
+                          <div className="p-1.5 bg-slate-950 rounded-sm border border-slate-800 flex items-center justify-between">
                             <span className="text-emerald-300">💬 Fast Chat / Summary</span>
                             <span className="text-[10px] font-mono text-slate-500">#intent-fast</span>
                           </div>
-                          <div className="p-1.5 bg-slate-950 rounded border border-slate-800 flex items-center justify-between">
+                          <div className="p-1.5 bg-slate-950 rounded-sm border border-slate-800 flex items-center justify-between">
                             <span className="text-amber-300">🧰 Tools &amp; Actions</span>
                             <span className="text-[10px] font-mono text-slate-500">#intent-tools</span>
                           </div>
-                          <div className="p-1.5 bg-slate-950 rounded border border-slate-800 flex items-center justify-between">
+                          <div className="p-1.5 bg-slate-950 rounded-sm border border-slate-800 flex items-center justify-between">
                             <span className="text-slate-300">🔁 Default Fallback</span>
                             <span className="text-[10px] font-mono text-slate-500">#intent-default</span>
                           </div>
@@ -3832,7 +3832,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Primary Model</label>
                         <input 
                           type="text"
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs focus:border-sky-500 outline-none"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs focus:border-sky-500 outline-hidden"
                           value={(node.data.primaryModel as string) || ''}
                           onChange={(e) => updateData('primaryModel', e.target.value)}
                           placeholder="e.g. meta-llama/Llama-3-8b"
@@ -3841,7 +3841,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Fallback Strategy</label>
                         <select 
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs focus:border-sky-500 outline-none"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs focus:border-sky-500 outline-hidden"
                           value={(node.data.fallbackStrategy as string) || 'cheaper'}
                           onChange={(e) => updateData('fallbackStrategy', e.target.value)}
                         >
@@ -3857,7 +3857,7 @@ export default function RoutingEditor() {
                           <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-300">
                             <input
                               type="checkbox"
-                              className="rounded bg-slate-950 border-slate-700 text-sky-500"
+                              className="rounded-sm bg-slate-950 border-slate-700 text-sky-500"
                               checked={(node.data.cacheEnabled as boolean) !== false}
                               onChange={(e) => updateData('cacheEnabled', e.target.checked)}
                             />
@@ -3876,7 +3876,7 @@ export default function RoutingEditor() {
                                   min={60}
                                   max={86400}
                                   step={60}
-                                  className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-white font-mono text-xs focus:border-sky-500 outline-none"
+                                  className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs focus:border-sky-500 outline-hidden"
                                   value={node.data.cacheTtlSeconds !== undefined ? Number(node.data.cacheTtlSeconds) : 3600}
                                   onChange={(e) => updateData('cacheTtlSeconds', parseInt(e.target.value, 10) || 3600)}
                                 />
@@ -3888,7 +3888,7 @@ export default function RoutingEditor() {
                                   min={0.80}
                                   max={1.0}
                                   step={0.01}
-                                  className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-white font-mono text-xs focus:border-sky-500 outline-none"
+                                  className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs focus:border-sky-500 outline-hidden"
                                   value={node.data.cacheSimilarityThreshold !== undefined ? Number(node.data.cacheSimilarityThreshold) : 0.95}
                                   onChange={(e) => updateData('cacheSimilarityThreshold', parseFloat(e.target.value) || 0.95)}
                                 />
@@ -3911,7 +3911,7 @@ export default function RoutingEditor() {
                           min={0}
                           max={1000}
                           step={10}
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-white font-mono text-xs focus:border-sky-500 outline-none"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs focus:border-sky-500 outline-hidden"
                           placeholder="e.g. 60 (0 = uncapped)"
                           value={node.data.rateLimitRpm !== undefined ? Number(node.data.rateLimitRpm) : 60}
                           onChange={(e) => updateData('rateLimitRpm', parseInt(e.target.value, 10) || 0)}
@@ -3923,7 +3923,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Global System Prompt Prepend</label>
                         <textarea
                           rows={3}
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-[11px] focus:border-sky-500 outline-none"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-[11px] focus:border-sky-500 outline-hidden"
                           placeholder="Prepend enterprise identity or guardrails to all requests routed through this gateway..."
                           value={(node.data.systemPromptPrepend as string) || ''}
                           onChange={(e) => updateData('systemPromptPrepend', e.target.value)}
@@ -3937,7 +3937,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Access Policy</label>
                         <select 
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs outline-none focus:border-cyan-500"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs outline-hidden focus:border-cyan-500"
                           value={(node.data.accessPolicy as string) || 'restrictive'}
                           onChange={(e) => updateData('accessPolicy', e.target.value)}
                         >
@@ -3950,7 +3950,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Tool Filter Mode</label>
                         <select 
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs outline-none focus:border-cyan-500"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs outline-hidden focus:border-cyan-500"
                           value={(node.data.toolFilterMode as string) || 'all'}
                           onChange={(e) => updateData('toolFilterMode', e.target.value)}
                         >
@@ -3968,7 +3968,7 @@ export default function RoutingEditor() {
                             min={1000}
                             max={60000}
                             step={1000}
-                            className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-white font-mono text-xs focus:border-cyan-500 outline-none"
+                            className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs focus:border-cyan-500 outline-hidden"
                             value={node.data.toolTimeoutMs !== undefined ? Number(node.data.toolTimeoutMs) : 10000}
                             onChange={(e) => updateData('toolTimeoutMs', parseInt(e.target.value, 10) || 10000)}
                           />
@@ -3979,7 +3979,7 @@ export default function RoutingEditor() {
                             <label className="flex items-center gap-1.5 cursor-pointer text-xs text-slate-300">
                               <input
                                 type="checkbox"
-                                className="rounded bg-slate-950 border-slate-700 text-cyan-500"
+                                className="rounded-sm bg-slate-950 border-slate-700 text-cyan-500"
                                 checked={(node.data.enableNativeTools as boolean) !== false}
                                 onChange={(e) => updateData('enableNativeTools', e.target.checked)}
                               />
@@ -3993,7 +3993,7 @@ export default function RoutingEditor() {
                         <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
                           <input
                             type="checkbox"
-                            className="rounded bg-slate-950 border-slate-700 text-cyan-500"
+                            className="rounded-sm bg-slate-950 border-slate-700 text-cyan-500"
                             checked={(node.data.sanitizeToolOutput as boolean) !== false}
                             onChange={(e) => updateData('sanitizeToolOutput', e.target.checked)}
                           />
@@ -4005,7 +4005,7 @@ export default function RoutingEditor() {
                       <div className="pt-2 border-t border-slate-800">
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Mapped OpenBao Secret</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs outline-none focus:border-cyan-500"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs outline-hidden focus:border-cyan-500"
                           value={(node.data.vaultSecret as string) || ''}
                           onChange={(e) => updateData('vaultSecret', e.target.value)}
                         >
@@ -4024,7 +4024,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Tool Name</label>
                         <input
                           type="text"
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs focus:border-amber-500 outline-none"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs focus:border-amber-500 outline-hidden"
                           value={(node.data.toolName as string) || ''}
                           onChange={(e) => updateData('toolName', e.target.value)}
                           placeholder="e.g. read_resource"
@@ -4035,7 +4035,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs font-semibold text-slate-300 mb-1">MCP Server Endpoint</label>
                         <input
                           type="text"
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs focus:border-amber-500 outline-none"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs focus:border-amber-500 outline-hidden"
                           value={(node.data.mcpEndpoint as string) || ''}
                           onChange={(e) => updateData('mcpEndpoint', e.target.value)}
                           placeholder="http://localhost:3588/sse"
@@ -4045,7 +4045,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Execution Mode</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs outline-none focus:border-amber-500"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs outline-hidden focus:border-amber-500"
                           value={(node.data.executionMode as string) || 'auto'}
                           onChange={(e) => updateData('executionMode', e.target.value)}
                         >
@@ -4062,7 +4062,7 @@ export default function RoutingEditor() {
                           min={1000}
                           max={600000}
                           step={1000}
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-white font-mono text-xs focus:border-amber-500 outline-none"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs focus:border-amber-500 outline-hidden"
                           value={node.data.timeoutMs !== undefined ? Number(node.data.timeoutMs) : 60000}
                           onChange={(e) => updateData('timeoutMs', parseInt(e.target.value, 10) || 60000)}
                         />
@@ -4075,7 +4075,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Telemetry Exporter</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs outline-none focus:border-indigo-500"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs outline-hidden focus:border-indigo-500"
                           value={(node.data.exporter as string) || 'sqlite'}
                           onChange={(e) => updateData('exporter', e.target.value)}
                         >
@@ -4091,7 +4091,7 @@ export default function RoutingEditor() {
                           <label className="block text-xs font-semibold text-slate-300 mb-1">Remote Collector URL</label>
                           <input
                             type="text"
-                            className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs focus:border-indigo-500 outline-none"
+                            className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs focus:border-indigo-500 outline-hidden"
                             value={(node.data.endpointUrl as string) || ''}
                             onChange={(e) => updateData('endpointUrl', e.target.value)}
                             placeholder="http://otel-collector:4318/v1/traces"
@@ -4103,7 +4103,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Project / Service Name</label>
                         <input 
                           type="text"
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs focus:border-indigo-500 outline-none"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs focus:border-indigo-500 outline-hidden"
                           value={(node.data.projectName as string) || 'eluvix-production'}
                           onChange={(e) => updateData('projectName', e.target.value)}
                           placeholder="eluvix-production"
@@ -4132,7 +4132,7 @@ export default function RoutingEditor() {
                         <label className="flex items-center text-xs gap-2 cursor-pointer text-slate-300">
                           <input 
                             type="checkbox" 
-                            className="bg-slate-950 border-slate-700 rounded text-indigo-500"
+                            className="bg-slate-950 border-slate-700 rounded-sm text-indigo-500"
                             checked={(node.data.scrubPii as boolean) !== false}
                             onChange={(e) => updateData('scrubPii', e.target.checked)}
                           />
@@ -4142,7 +4142,7 @@ export default function RoutingEditor() {
                         <label className="flex items-center text-xs gap-2 cursor-pointer text-slate-300">
                           <input 
                             type="checkbox" 
-                            className="bg-slate-950 border-slate-700 rounded text-indigo-500"
+                            className="bg-slate-950 border-slate-700 rounded-sm text-indigo-500"
                             checked={(node.data.captureInputs as boolean) !== false}
                             onChange={(e) => updateData('captureInputs', e.target.checked)}
                           />
@@ -4157,7 +4157,7 @@ export default function RoutingEditor() {
                           min={500}
                           max={60000}
                           step={500}
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-white font-mono text-xs focus:border-indigo-500 outline-none"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs focus:border-indigo-500 outline-hidden"
                           value={node.data.latencyAlertMs !== undefined ? Number(node.data.latencyAlertMs) : 5000}
                           onChange={(e) => updateData('latencyAlertMs', parseInt(e.target.value, 10) || 5000)}
                         />
@@ -4171,7 +4171,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Persona Name</label>
                         <input
                           type="text"
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-semibold text-xs focus:border-purple-500 outline-none"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-semibold text-xs focus:border-purple-500 outline-hidden"
                           value={(node.data.persona as string) || (node.data.label as string) || 'Lead Architect'}
                           onChange={(e) => {
                             updateData('persona', e.target.value);
@@ -4184,7 +4184,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Primary Capability</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs outline-none focus:border-purple-500"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs outline-hidden focus:border-purple-500"
                           value={(node.data.capability as string) || 'general'}
                           onChange={(e) => updateData('capability', e.target.value)}
                         >
@@ -4220,7 +4220,7 @@ export default function RoutingEditor() {
                           min={256}
                           max={16384}
                           step={256}
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-white font-mono text-xs focus:border-purple-500 outline-none"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs focus:border-purple-500 outline-hidden"
                           value={node.data.maxTokens !== undefined ? Number(node.data.maxTokens) : 4096}
                           onChange={(e) => updateData('maxTokens', parseInt(e.target.value, 10) || 4096)}
                         />
@@ -4230,7 +4230,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs font-semibold text-slate-300 mb-1">System Instructions / Prompt</label>
                         <textarea
                           rows={4}
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-[11px] focus:border-purple-500 outline-none"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-[11px] focus:border-purple-500 outline-hidden"
                           placeholder="Define role, boundaries, tool usage guidelines, and output formatting..."
                           value={(node.data.systemInstructions as string) || ''}
                           onChange={(e) => updateData('systemInstructions', e.target.value)}
@@ -4241,7 +4241,7 @@ export default function RoutingEditor() {
                         <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
                           <input
                             type="checkbox"
-                            className="rounded bg-slate-950 border-slate-700 text-purple-500"
+                            className="rounded-sm bg-slate-950 border-slate-700 text-purple-500"
                             checked={(node.data.memory as boolean) !== false}
                             onChange={(e) => updateData('memory', e.target.checked)}
                           />
@@ -4257,7 +4257,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Local Server Endpoint</label>
                         <input
                           type="text"
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs focus:border-yellow-500 outline-none"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs focus:border-yellow-500 outline-hidden"
                           value={(node.data.endpoint as string) || ''}
                           onChange={(e) => updateData('endpoint', e.target.value)}
                         />
@@ -4270,7 +4270,7 @@ export default function RoutingEditor() {
                             type="number"
                             min={1}
                             max={50}
-                            className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-white font-mono text-xs focus:border-yellow-500 outline-none"
+                            className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs focus:border-yellow-500 outline-hidden"
                             value={node.data.priority !== undefined ? Number(node.data.priority) : 20}
                             onChange={(e) => updateData('priority', parseInt(e.target.value, 10) || 1)}
                           />
@@ -4281,7 +4281,7 @@ export default function RoutingEditor() {
                             type="number"
                             min={1}
                             max={64}
-                            className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-white font-mono text-xs focus:border-yellow-500 outline-none"
+                            className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs focus:border-yellow-500 outline-hidden"
                             value={node.data.maxParallelRequests !== undefined ? Number(node.data.maxParallelRequests) : 4}
                             onChange={(e) => updateData('maxParallelRequests', parseInt(e.target.value, 10) || 1)}
                           />
@@ -4295,7 +4295,7 @@ export default function RoutingEditor() {
                           min={1024}
                           max={131072}
                           step={1024}
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-white font-mono text-xs focus:border-yellow-500 outline-none"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs focus:border-yellow-500 outline-hidden"
                           value={node.data.maxContextTokens !== undefined ? Number(node.data.maxContextTokens) : 32768}
                           onChange={(e) => updateData('maxContextTokens', parseInt(e.target.value, 10) || 32768)}
                         />
@@ -4308,7 +4308,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Execution Strategy</label>
                         <select 
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs outline-none focus:border-blue-500"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs outline-hidden focus:border-blue-500"
                           value={(node.data.strategy as string) || 'cost-complexity'}
                           onChange={(e) => updateData('strategy', e.target.value)}
                         >
@@ -4334,7 +4334,7 @@ export default function RoutingEditor() {
                               min={1000}
                               max={600000}
                               step={1000}
-                              className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-white font-mono text-xs focus:border-blue-500 outline-none"
+                              className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs focus:border-blue-500 outline-hidden"
                               value={node.data.timeoutMs !== undefined ? Number(node.data.timeoutMs) : 60000}
                               onChange={(e) => updateData('timeoutMs', parseInt(e.target.value, 10) || 60000)}
                             />
@@ -4345,7 +4345,7 @@ export default function RoutingEditor() {
                               type="number"
                               min={0}
                               max={5}
-                              className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-white font-mono text-xs focus:border-blue-500 outline-none"
+                              className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs focus:border-blue-500 outline-hidden"
                               value={node.data.retryCount !== undefined ? Number(node.data.retryCount) : 1}
                               onChange={(e) => updateData('retryCount', parseInt(e.target.value, 10) || 0)}
                             />
@@ -4360,7 +4360,7 @@ export default function RoutingEditor() {
                             min={500}
                             max={120000}
                             step={500}
-                            className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-white font-mono text-xs focus:border-blue-500 outline-none"
+                            className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs focus:border-blue-500 outline-hidden"
                             value={node.data.spilloverThresholdMs !== undefined ? Number(node.data.spilloverThresholdMs) : 30000}
                             onChange={(e) => updateData('spilloverThresholdMs', parseInt(e.target.value, 10) || 30000)}
                           />
@@ -4388,7 +4388,7 @@ export default function RoutingEditor() {
                               min={50}
                               max={2000}
                               step={50}
-                              className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-white font-mono text-xs focus:border-blue-500 outline-none"
+                              className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs focus:border-blue-500 outline-hidden"
                               value={(node.data.complexityThresholds as any)?.moderate ?? 300}
                               onChange={(e) => {
                                 const current = (node.data.complexityThresholds as any) || { moderate: 300, heavy: 1500, frontier: 6000 };
@@ -4408,7 +4408,7 @@ export default function RoutingEditor() {
                               min={500}
                               max={8000}
                               step={100}
-                              className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-white font-mono text-xs focus:border-blue-500 outline-none"
+                              className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs focus:border-blue-500 outline-hidden"
                               value={(node.data.complexityThresholds as any)?.heavy ?? 1500}
                               onChange={(e) => {
                                 const current = (node.data.complexityThresholds as any) || { moderate: 300, heavy: 1500, frontier: 6000 };
@@ -4428,7 +4428,7 @@ export default function RoutingEditor() {
                               min={2000}
                               max={32000}
                               step={500}
-                              className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-white font-mono text-xs focus:border-blue-500 outline-none"
+                              className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs focus:border-blue-500 outline-hidden"
                               value={(node.data.complexityThresholds as any)?.frontier ?? 6000}
                               onChange={(e) => {
                                 const current = (node.data.complexityThresholds as any) || { moderate: 300, heavy: 1500, frontier: 6000 };
@@ -4441,7 +4441,7 @@ export default function RoutingEditor() {
                             <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
                               <input
                                 type="checkbox"
-                                className="rounded bg-slate-950 border-slate-700 text-blue-500"
+                                className="rounded-sm bg-slate-950 border-slate-700 text-blue-500"
                                 checked={(node.data.codeEscalation as boolean) !== false}
                                 onChange={(e) => updateData('codeEscalation', e.target.checked)}
                               />
@@ -4463,7 +4463,7 @@ export default function RoutingEditor() {
                             min={0}
                             max={10}
                             step={0.01}
-                            className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-white font-mono text-xs focus:border-blue-500 outline-none"
+                            className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs focus:border-blue-500 outline-hidden"
                             value={node.data.maxCostPerRequest !== undefined ? Number(node.data.maxCostPerRequest) : 0.05}
                             onChange={(e) => updateData('maxCostPerRequest', parseFloat(e.target.value) || 0)}
                           />
@@ -4474,7 +4474,7 @@ export default function RoutingEditor() {
                       </div>
 
                       {/* Architecture Boundary Note */}
-                      <div className="p-2.5 rounded bg-blue-950/30 border border-blue-900/40 text-[10px] text-blue-300/80 leading-relaxed">
+                      <div className="p-2.5 rounded-sm bg-blue-950/30 border border-blue-900/40 text-[10px] text-blue-300/80 leading-relaxed">
                         <p className="font-semibold text-blue-200 mb-0.5">ℹ️ L7 Proxy vs Host Boundary</p>
                         <p>
                           Routing rules, timeouts, retries, spillover, and complexity thresholds are applied dynamically by the L7 proxy. Host-level hardware options (GPU allocation, host listening port) are set at container launch.
@@ -4488,7 +4488,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-fuchsia-300 mb-1">Memory Provider</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs"
                           value={String(node.data.provider || 'openviking')}
                           onChange={(e) => {
                             const next = e.target.value;
@@ -4515,7 +4515,7 @@ export default function RoutingEditor() {
                           <label className="block text-xs font-semibold text-slate-300 mb-1">Memory Server Endpoint</label>
                           <input
                             type="text"
-                            className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs"
+                            className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs"
                             value={String(node.data.endpoint || 'http://localhost:1933')}
                             onChange={(e) => updateData('endpoint', e.target.value)}
                           />
@@ -4524,7 +4524,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">OpenViking Reading Level</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs"
                           value={String(node.data.readingLevel || 'L1')}
                           onChange={(e) => updateData('readingLevel', e.target.value)}
                         >
@@ -4540,7 +4540,7 @@ export default function RoutingEditor() {
                           min={100}
                           max={8000}
                           step={100}
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs"
                           value={Number(node.data.recallBudgetTokens ?? 600)}
                           onChange={(e) => updateData('recallBudgetTokens', parseInt(e.target.value, 10) || 600)}
                         />
@@ -4553,7 +4553,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-amber-300 mb-1">Harness Runtime</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs"
                           value={String(node.data.kind || 'trueforge')}
                           onChange={(e) => {
                             const next = e.target.value;
@@ -4584,7 +4584,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Harness Endpoint</label>
                         <input
                           type="text"
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs"
                           value={String(node.data.endpoint || 'http://localhost:8790')}
                           onChange={(e) => updateData('endpoint', e.target.value)}
                         />
@@ -4593,7 +4593,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Agent Profile ID</label>
                         <input
                           type="text"
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs"
                           value={String(node.data.agentId || 'default')}
                           onChange={(e) => updateData('agentId', e.target.value)}
                         />
@@ -4601,7 +4601,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Tool Approval Policy</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs"
                           value={String(node.data.approvals || 'auto-approve-readonly')}
                           onChange={(e) => updateData('approvals', e.target.value)}
                         >
@@ -4619,7 +4619,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-rose-300 mb-1">Sandbox Runtime</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs"
                           value={String(node.data.runtime || 'docker')}
                           onChange={(e) => updateData('runtime', e.target.value)}
                         >
@@ -4631,7 +4631,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Execution Mode</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs"
                           value={String(node.data.sandboxType || 'docker-exec')}
                           onChange={(e) => updateData('sandboxType', e.target.value)}
                         >
@@ -4644,7 +4644,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Sandbox Endpoint</label>
                         <input
                           type="text"
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs"
                           value={String(node.data.endpoint || 'http://localhost:3986')}
                           onChange={(e) => updateData('endpoint', e.target.value)}
                         />
@@ -4655,7 +4655,7 @@ export default function RoutingEditor() {
                           type="number"
                           min={1}
                           max={300}
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs"
                           value={Number(node.data.timeoutSec ?? 30)}
                           onChange={(e) => updateData('timeoutSec', parseInt(e.target.value, 10) || 30)}
                         />
@@ -4663,7 +4663,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Network Policy</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs"
                           value={String(node.data.networkPolicy || 'none')}
                           onChange={(e) => updateData('networkPolicy', e.target.value)}
                         >
@@ -4680,7 +4680,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-indigo-300 mb-1">Knowledge Backend</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs"
                           value={String(node.data.backend || 'lightrag')}
                           onChange={(e) => updateData('backend', e.target.value)}
                         >
@@ -4694,7 +4694,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Collection / Corpus URI</label>
                         <input
                           type="text"
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs"
                           value={String(node.data.collectionUri || 'viking://resources/docs')}
                           onChange={(e) => updateData('collectionUri', e.target.value)}
                         />
@@ -4702,7 +4702,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Retrieval Mode</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs"
                           value={String(node.data.retrievalMode || 'hybrid')}
                           onChange={(e) => updateData('retrievalMode', e.target.value)}
                         >
@@ -4719,7 +4719,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-teal-300 mb-1">Cache Mode</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs"
                           value={String(node.data.mode || 'exact')}
                           onChange={(e) => updateData('mode', e.target.value)}
                         >
@@ -4730,7 +4730,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Cache Backend</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs"
                           value={String(node.data.backend || 'sqlite-fts')}
                           onChange={(e) => updateData('backend', e.target.value)}
                         >
@@ -4741,7 +4741,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Scope Isolation</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs"
                           value={String(node.data.scopeIsolation || 'user')}
                           onChange={(e) => updateData('scopeIsolation', e.target.value)}
                         >
@@ -4757,7 +4757,7 @@ export default function RoutingEditor() {
                           min={0.7}
                           max={1.0}
                           step={0.01}
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs"
                           value={Number(node.data.similarityThreshold ?? 0.94)}
                           onChange={(e) => updateData('similarityThreshold', parseFloat(e.target.value) || 0.94)}
                         />
@@ -4769,7 +4769,7 @@ export default function RoutingEditor() {
                           min={60}
                           max={604800}
                           step={60}
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs"
                           value={Number(node.data.ttlSeconds ?? 3600)}
                           onChange={(e) => updateData('ttlSeconds', parseInt(e.target.value, 10) || 3600)}
                         />
@@ -4782,7 +4782,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-violet-300 mb-1">Aggregation Mode</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs"
                           value={String(node.data.strategy || (node.data.mode === 'judge' ? 'parallel-judge' : node.data.mode || 'parallel-judge'))}
                           onChange={(e) => {
                             updateData('strategy', e.target.value);
@@ -4800,7 +4800,7 @@ export default function RoutingEditor() {
                           type="number"
                           min={1}
                           max={5}
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs"
                           value={Number(node.data.minQuorum ?? 2)}
                           onChange={(e) => updateData('minQuorum', parseInt(e.target.value, 10) || 1)}
                         />
@@ -4811,7 +4811,7 @@ export default function RoutingEditor() {
                           type="number"
                           min={2}
                           max={5}
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs"
                           value={Number(node.data.candidateCount ?? 3)}
                           onChange={(e) => updateData('candidateCount', parseInt(e.target.value, 10) || 3)}
                         />
@@ -4827,7 +4827,7 @@ export default function RoutingEditor() {
                           type="number"
                           min={1}
                           max={20}
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs"
                           value={Number(node.data.failureThreshold ?? 3)}
                           onChange={(e) => updateData('failureThreshold', parseInt(e.target.value, 10) || 3)}
                         />
@@ -4838,7 +4838,7 @@ export default function RoutingEditor() {
                           type="number"
                           min={5}
                           max={600}
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs"
                           value={Number(node.data.cooldownSeconds ?? 30)}
                           onChange={(e) => updateData('cooldownSeconds', parseInt(e.target.value, 10) || 30)}
                         />
@@ -4850,7 +4850,7 @@ export default function RoutingEditor() {
                           min={0}
                           max={30000}
                           step={250}
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs"
                           value={Number(node.data.hedgeDelayMs ?? 0)}
                           onChange={(e) => updateData('hedgeDelayMs', parseInt(e.target.value, 10) || 0)}
                         />
@@ -4863,7 +4863,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-emerald-300 mb-1">Architecture</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs"
                           value={String(node.data.architecture || 'sev-snp-h100-cc')}
                           onChange={(e) => updateData('architecture', e.target.value)}
                         >
@@ -4876,7 +4876,7 @@ export default function RoutingEditor() {
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Confidential Policy</label>
                         <select
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs"
                           value={String(node.data.confidentialPolicy || 'require-dual-attestation')}
                           onChange={(e) => updateData('confidentialPolicy', e.target.value)}
                         >
@@ -4889,7 +4889,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs font-semibold text-slate-300 mb-1">KBS / Attestation Broker Endpoint</label>
                         <input
                           type="text"
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs"
                           value={String(node.data.kbsEndpoint || 'https://kbs.internal.corp:8080')}
                           onChange={(e) => updateData('kbsEndpoint', e.target.value)}
                         />
@@ -4898,7 +4898,7 @@ export default function RoutingEditor() {
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Golden Launch Measurement</label>
                         <input
                           type="text"
-                          className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-mono text-xs"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs"
                           value={String(node.data.expectedMeasurement || '')}
                           onChange={(e) => updateData('expectedMeasurement', e.target.value)}
                         />
@@ -4907,7 +4907,7 @@ export default function RoutingEditor() {
                         <label className="text-xs text-slate-300">SPDM 1.2 PCIe Link Verified</label>
                         <input
                           type="checkbox"
-                          className="w-4 h-4 rounded bg-slate-950 border-slate-700"
+                          className="w-4 h-4 rounded-sm bg-slate-950 border-slate-700"
                           checked={node.data.spdmAttested !== false}
                           onChange={(e) => updateData('spdmAttested', e.target.checked)}
                         />
@@ -4916,7 +4916,7 @@ export default function RoutingEditor() {
                         <label className="text-xs text-slate-300">Restricted Memory Injection (VMPL0)</label>
                         <input
                           type="checkbox"
-                          className="w-4 h-4 rounded bg-slate-950 border-slate-700"
+                          className="w-4 h-4 rounded-sm bg-slate-950 border-slate-700"
                           checked={node.data.restrictedInjection !== false}
                           onChange={(e) => updateData('restrictedInjection', e.target.checked)}
                         />
@@ -4928,7 +4928,7 @@ export default function RoutingEditor() {
                     <button
                       type="button"
                       onClick={() => deleteSelectedNode(node.id)}
-                      className="w-full py-2 px-3 bg-red-600/20 hover:bg-red-600/30 text-red-300 border border-red-500/50 rounded text-xs font-semibold flex items-center justify-center gap-2 transition"
+                      className="w-full py-2 px-3 bg-red-600/20 hover:bg-red-600/30 text-red-300 border border-red-500/50 rounded-sm text-xs font-semibold flex items-center justify-center gap-2 transition"
                     >
                       <span>🗑️</span>
                       <span>Delete Selected Node ({String(node.data?.label || node.id)})</span>
@@ -4941,7 +4941,7 @@ export default function RoutingEditor() {
         )}
 
         {applyDiff && confirmAction && (pendingApply || pendingDeploy) && (
-          <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-[60] p-4">
+          <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-60 p-4">
             <div className="bg-gray-800 rounded-xl border border-gray-600 shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
               <div className="flex justify-between items-center p-4 border-b border-gray-700 bg-gray-900">
                 <h3 className="text-lg font-bold text-white flex items-center gap-2">
@@ -4980,7 +4980,7 @@ export default function RoutingEditor() {
                     <h4 className="text-red-300 font-semibold mb-1.5">🗑️ Will be removed</h4>
                     <ul className="flex flex-col gap-1">
                       {applyDiff.removed.map(u => (
-                        <li key={u.id} className="bg-red-950/40 border border-red-800/50 rounded px-2.5 py-1.5 font-mono text-xs text-red-200">
+                        <li key={u.id} className="bg-red-950/40 border border-red-800/50 rounded-sm px-2.5 py-1.5 font-mono text-xs text-red-200">
                           {u.name} <span className="text-red-400">({u.id} · {u.endpoint})</span>
                         </li>
                       ))}
@@ -4992,7 +4992,7 @@ export default function RoutingEditor() {
                     <h4 className="text-emerald-300 font-semibold mb-1.5">➕ Will be added</h4>
                     <ul className="flex flex-col gap-1">
                       {applyDiff.added.map(u => (
-                        <li key={u.id} className="bg-emerald-950/40 border border-emerald-800/50 rounded px-2.5 py-1.5 font-mono text-xs text-emerald-200">
+                        <li key={u.id} className="bg-emerald-950/40 border border-emerald-800/50 rounded-sm px-2.5 py-1.5 font-mono text-xs text-emerald-200">
                           {u.name} <span className="text-emerald-400">({u.id} · {u.endpoint})</span>
                         </li>
                       ))}
@@ -5004,7 +5004,7 @@ export default function RoutingEditor() {
                     <h4 className="text-amber-300 font-semibold mb-1.5">✏️ Will be changed</h4>
                     <ul className="flex flex-col gap-1">
                       {applyDiff.changed.map(c => (
-                        <li key={c.id} className="bg-amber-950/40 border border-amber-800/50 rounded px-2.5 py-1.5 font-mono text-xs text-amber-200">
+                        <li key={c.id} className="bg-amber-950/40 border border-amber-800/50 rounded-sm px-2.5 py-1.5 font-mono text-xs text-amber-200">
                           {c.name} <span className="text-amber-400">({c.id}: {c.fields.join(', ')})</span>
                         </li>
                       ))}
@@ -5026,7 +5026,7 @@ export default function RoutingEditor() {
                         ? 'will be removed'
                         : 'will change'}
                     </h4>
-                    <div className="bg-sky-950/40 border border-sky-800/50 rounded px-2.5 py-1.5 font-mono text-xs text-sky-200">
+                    <div className="bg-sky-950/40 border border-sky-800/50 rounded-sm px-2.5 py-1.5 font-mono text-xs text-sky-200">
                       Fields: {applyDiff.memory.fields.join(', ')}
                       {applyDiff.memory.fields.includes('allowCloudEgress') && (
                         <span className="text-amber-300">
@@ -5062,92 +5062,92 @@ export default function RoutingEditor() {
                     <h4 className="text-purple-300 font-semibold mb-1.5">⚙️ Policies &amp; Topologies Updated</h4>
                     <div className="flex flex-wrap gap-1.5">
                       {applyDiff.confidentialPolicyChanged && (
-                        <span className="bg-purple-950/60 border border-purple-500/50 text-purple-200 text-xs px-2 py-0.5 rounded font-mono">
+                        <span className="bg-purple-950/60 border border-purple-500/50 text-purple-200 text-xs px-2 py-0.5 rounded-sm font-mono">
                           🛡️ Confidential Enclaves
                         </span>
                       )}
                       {applyDiff.quantizationPolicyChanged && (
-                        <span className="bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 text-xs px-2 py-0.5 rounded font-mono">
+                        <span className="bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 text-xs px-2 py-0.5 rounded-sm font-mono">
                           💎 Microscaling Quantization
                         </span>
                       )}
                       {applyDiff.fabricPolicyChanged && (
-                        <span className="bg-blue-950/60 border border-blue-500/50 text-blue-200 text-xs px-2 py-0.5 rounded font-mono">
+                        <span className="bg-blue-950/60 border border-blue-500/50 text-blue-200 text-xs px-2 py-0.5 rounded-sm font-mono">
                           🌐 Clos Rail Fabric
                         </span>
                       )}
                       {applyDiff.crsPolicyChanged && (
-                        <span className="bg-fuchsia-950/60 border border-fuchsia-500/50 text-fuchsia-200 text-xs px-2 py-0.5 rounded font-mono">
+                        <span className="bg-fuchsia-950/60 border border-fuchsia-500/50 text-fuchsia-200 text-xs px-2 py-0.5 rounded-sm font-mono">
                           🧬 Neuro-Symbolic CRS Policy
                         </span>
                       )}
                       {applyDiff.attentionPolicyChanged && (
-                        <span className="bg-amber-950/60 border border-amber-500/50 text-amber-200 text-xs px-2 py-0.5 rounded font-mono">
+                        <span className="bg-amber-950/60 border border-amber-500/50 text-amber-200 text-xs px-2 py-0.5 rounded-sm font-mono">
                           ⚡ FlashAttention-3 / tcgen05 Policy
                         </span>
                       )}
                       {(applyDiff.vectorcraftChanged || applyDiff.artcraftChanged) && (
-                        <span className="bg-pink-950/60 border border-pink-500/50 text-pink-200 text-xs px-2 py-0.5 rounded font-mono">
+                        <span className="bg-pink-950/60 border border-pink-500/50 text-pink-200 text-xs px-2 py-0.5 rounded-sm font-mono">
                           🎨 ArtCraft Suite MCP
                         </span>
                       )}
                       {applyDiff.knowledgeChanged && (
-                        <span className="bg-emerald-950/60 border border-emerald-500/50 text-emerald-200 text-xs px-2 py-0.5 rounded font-mono">
+                        <span className="bg-emerald-950/60 border border-emerald-500/50 text-emerald-200 text-xs px-2 py-0.5 rounded-sm font-mono">
                           📚 Knowledge Base (RAG)
                         </span>
                       )}
                       {applyDiff.cacheChanged && (
-                        <span className="bg-teal-950/60 border border-teal-500/50 text-teal-200 text-xs px-2 py-0.5 rounded font-mono">
+                        <span className="bg-teal-950/60 border border-teal-500/50 text-teal-200 text-xs px-2 py-0.5 rounded-sm font-mono">
                           ⚡ Semantic Cache
                         </span>
                       )}
                       {applyDiff.sandboxChanged && (
-                        <span className="bg-rose-950/60 border border-rose-500/50 text-rose-200 text-xs px-2 py-0.5 rounded font-mono">
+                        <span className="bg-rose-950/60 border border-rose-500/50 text-rose-200 text-xs px-2 py-0.5 rounded-sm font-mono">
                           📦 Execution Sandbox
                         </span>
                       )}
                       {applyDiff.cascadeChanged && (
-                        <span className="bg-violet-950/60 border border-violet-500/50 text-violet-200 text-xs px-2 py-0.5 rounded font-mono">
+                        <span className="bg-violet-950/60 border border-violet-500/50 text-violet-200 text-xs px-2 py-0.5 rounded-sm font-mono">
                           🔀 Speculative Cascade
                         </span>
                       )}
                       {applyDiff.consensusChanged && (
-                        <span className="bg-amber-950/60 border border-amber-500/50 text-amber-200 text-xs px-2 py-0.5 rounded font-mono">
+                        <span className="bg-amber-950/60 border border-amber-500/50 text-amber-200 text-xs px-2 py-0.5 rounded-sm font-mono">
                           ⚖️ Multi-LLM Consensus
                         </span>
                       )}
                       {applyDiff.fallbackChainsChanged && (
-                        <span className="bg-indigo-950/60 border border-indigo-500/50 text-indigo-200 text-xs px-2 py-0.5 rounded font-mono">
+                        <span className="bg-indigo-950/60 border border-indigo-500/50 text-indigo-200 text-xs px-2 py-0.5 rounded-sm font-mono">
                           🔄 Fallback Chains
                         </span>
                       )}
                       {applyDiff.strategyChanged && (
-                        <span className="bg-sky-950/60 border border-sky-500/50 text-sky-200 text-xs px-2 py-0.5 rounded font-mono">
+                        <span className="bg-sky-950/60 border border-sky-500/50 text-sky-200 text-xs px-2 py-0.5 rounded-sm font-mono">
                           🎯 Routing Strategy
                         </span>
                       )}
                       {applyDiff.promptGuardChanged && (
-                        <span className="bg-orange-950/60 border border-orange-500/50 text-orange-200 text-xs px-2 py-0.5 rounded font-mono">
+                        <span className="bg-orange-950/60 border border-orange-500/50 text-orange-200 text-xs px-2 py-0.5 rounded-sm font-mono">
                           🛑 Prompt Injection Guard
                         </span>
                       )}
                       {applyDiff.privacyGuardChanged && (
-                        <span className="bg-fuchsia-950/60 border border-fuchsia-500/50 text-fuchsia-200 text-xs px-2 py-0.5 rounded font-mono">
+                        <span className="bg-fuchsia-950/60 border border-fuchsia-500/50 text-fuchsia-200 text-xs px-2 py-0.5 rounded-sm font-mono">
                           🔒 Privacy / PII Masking
                         </span>
                       )}
                       {applyDiff.switchyardChanged && (
-                        <span className="bg-indigo-950/60 border border-indigo-500/50 text-indigo-200 text-xs px-2 py-0.5 rounded font-mono">
+                        <span className="bg-indigo-950/60 border border-indigo-500/50 text-indigo-200 text-xs px-2 py-0.5 rounded-sm font-mono">
                           🔀 Switchyard Balancer
                         </span>
                       )}
                       {applyDiff.modelGatewayChanged && (
-                        <span className="bg-slate-800 border border-slate-600 text-slate-200 text-xs px-2 py-0.5 rounded font-mono">
+                        <span className="bg-slate-800 border border-slate-600 text-slate-200 text-xs px-2 py-0.5 rounded-sm font-mono">
                           🚪 Model Gateways
                         </span>
                       )}
                       {applyDiff.paperclipChanged && (
-                        <span className="bg-amber-950/60 border border-amber-500/50 text-amber-200 text-xs px-2 py-0.5 rounded font-mono">
+                        <span className="bg-amber-950/60 border border-amber-500/50 text-amber-200 text-xs px-2 py-0.5 rounded-sm font-mono">
                           📎 Paperclip Bridge
                         </span>
                       )}
@@ -5158,13 +5158,13 @@ export default function RoutingEditor() {
               <div className="p-4 border-t border-gray-700 bg-gray-900 flex justify-end gap-2">
                 <button
                   onClick={cancelApplyToRouter}
-                  className="px-4 py-2 text-sm bg-gray-700 hover:bg-gray-600 text-white rounded font-medium transition"
+                  className="px-4 py-2 text-sm bg-gray-700 hover:bg-gray-600 text-white rounded-sm font-medium transition"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={confirmAction === 'deploy' ? confirmDeploy : confirmApplyToRouter}
-                  className={`px-4 py-2 text-sm text-white rounded font-medium transition ${applyDiff.removed.length > 0 ? 'bg-red-600 hover:bg-red-500' : 'bg-emerald-600 hover:bg-emerald-500'}`}
+                  className={`px-4 py-2 text-sm text-white rounded-sm font-medium transition ${applyDiff.removed.length > 0 ? 'bg-red-600 hover:bg-red-500' : 'bg-emerald-600 hover:bg-emerald-500'}`}
                 >
                   {confirmAction === 'deploy' ? 'Deploy to local' : 'Apply to live router'}
                 </button>
@@ -5174,7 +5174,7 @@ export default function RoutingEditor() {
         )}
 
         {isExportModalOpen && compiledConfigs && (
-          <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50 p-4">
+          <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
             <div className="bg-gray-800 rounded-xl border border-gray-600 shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
               <div className="flex justify-between items-center p-4 border-b border-gray-700 bg-gray-900">
                 <div className="flex items-center gap-3">
@@ -5201,7 +5201,7 @@ export default function RoutingEditor() {
                     <button
                       onClick={handleCreateCluster}
                       disabled={isCreatingCluster}
-                      className="px-2.5 py-1 text-xs bg-cyan-600 hover:bg-cyan-500 text-white rounded font-medium flex items-center gap-1.5 transition disabled:opacity-50"
+                      className="px-2.5 py-1 text-xs bg-cyan-600 hover:bg-cyan-500 text-white rounded-sm font-medium flex items-center gap-1.5 transition disabled:opacity-50"
                     >
                       <span>{isCreatingCluster ? '⏳' : '⚡'}</span>
                       <span>{isCreatingCluster ? 'Creating Cluster...' : 'Create k3d Cluster'}</span>
@@ -5309,9 +5309,9 @@ export default function RoutingEditor() {
                   <div>
                     <h4 className="text-yellow-400 font-bold mb-2 flex items-center justify-between">
                       <span>Eluvix Live Config (~/.config/eluvix/config.json)</span>
-                      <span className="text-[10px] bg-yellow-500/20 text-yellow-300 px-2 py-0.5 rounded font-mono">Synced to Runtime</span>
+                      <span className="text-[10px] bg-yellow-500/20 text-yellow-300 px-2 py-0.5 rounded-sm font-mono">Synced to Runtime</span>
                     </h4>
-                    <pre className="bg-gray-950 p-4 rounded text-sm text-gray-300 overflow-x-auto border border-gray-700 font-mono text-xs">
+                    <pre className="bg-gray-950 p-4 rounded-sm text-sm text-gray-300 overflow-x-auto border border-gray-700 font-mono text-xs">
                       {compiledConfigs.eluvixJson}
                     </pre>
                   </div>
@@ -5320,7 +5320,7 @@ export default function RoutingEditor() {
                 {compiledConfigs.bifrostYaml && (
                   <div>
                     <h4 className="text-emerald-400 font-bold mb-2">Bifrost / LiteLLM Gateway (bifrost.yaml)</h4>
-                    <pre className="bg-gray-950 p-4 rounded text-sm text-gray-300 overflow-x-auto border border-gray-700">
+                    <pre className="bg-gray-950 p-4 rounded-sm text-sm text-gray-300 overflow-x-auto border border-gray-700">
                       {compiledConfigs.bifrostYaml}
                     </pre>
                   </div>
@@ -5329,7 +5329,7 @@ export default function RoutingEditor() {
                 {compiledConfigs.agentRouterJson && compiledConfigs.agentRouterJson !== '{}' && (
                   <div>
                     <h4 className="text-yellow-400 font-bold mb-2">Agent Router (routing.json)</h4>
-                    <pre className="bg-gray-950 p-4 rounded text-sm text-gray-300 overflow-x-auto border border-gray-700">
+                    <pre className="bg-gray-950 p-4 rounded-sm text-sm text-gray-300 overflow-x-auto border border-gray-700">
                       {compiledConfigs.agentRouterJson}
                     </pre>
                   </div>
@@ -5338,7 +5338,7 @@ export default function RoutingEditor() {
                 {compiledConfigs.agentGatewayJson && compiledConfigs.agentGatewayJson !== '{}' && (
                   <div>
                     <h4 className="text-green-400 font-bold mb-2">Agent Gateway (gateway.json)</h4>
-                    <pre className="bg-gray-950 p-4 rounded text-sm text-gray-300 overflow-x-auto border border-gray-700">
+                    <pre className="bg-gray-950 p-4 rounded-sm text-sm text-gray-300 overflow-x-auto border border-gray-700">
                       {compiledConfigs.agentGatewayJson}
                     </pre>
                   </div>
@@ -5347,7 +5347,7 @@ export default function RoutingEditor() {
                 {compiledConfigs.privacyGuardSetup && (
                   <div>
                     <h4 className="text-emerald-400 font-bold mb-2">Privacy &amp; PII Guard (privacy.ts)</h4>
-                    <pre className="bg-gray-950 p-4 rounded text-sm text-gray-300 overflow-x-auto border border-gray-700">
+                    <pre className="bg-gray-950 p-4 rounded-sm text-sm text-gray-300 overflow-x-auto border border-gray-700">
                       {compiledConfigs.privacyGuardSetup}
                     </pre>
                   </div>
@@ -5356,7 +5356,7 @@ export default function RoutingEditor() {
                 {compiledConfigs.semanticRouterSetup && (
                   <div>
                     <h4 className="text-orange-400 font-bold mb-2">Semantic Router Setup (index.ts)</h4>
-                    <pre className="bg-gray-950 p-4 rounded text-sm text-gray-300 overflow-x-auto border border-gray-700">
+                    <pre className="bg-gray-950 p-4 rounded-sm text-sm text-gray-300 overflow-x-auto border border-gray-700">
                       {compiledConfigs.semanticRouterSetup}
                     </pre>
                   </div>
@@ -5365,7 +5365,7 @@ export default function RoutingEditor() {
                 {compiledConfigs.observabilitySetup && (
                   <div>
                     <h4 className="text-indigo-400 font-bold mb-2">Braintrust Observability (logger.ts)</h4>
-                    <pre className="bg-gray-950 p-4 rounded text-sm text-gray-300 overflow-x-auto border border-gray-700">
+                    <pre className="bg-gray-950 p-4 rounded-sm text-sm text-gray-300 overflow-x-auto border border-gray-700">
                       {compiledConfigs.observabilitySetup}
                     </pre>
                   </div>
@@ -5375,9 +5375,9 @@ export default function RoutingEditor() {
                   <div>
                     <h4 className="text-cyan-400 font-bold mb-2 flex items-center justify-between">
                       <span>Google Antigravity Agent (Python SDK &amp; agy CLI Config)</span>
-                      <span className="text-[10px] bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded font-mono">Agent Spec</span>
+                      <span className="text-[10px] bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded-sm font-mono">Agent Spec</span>
                     </h4>
-                    <pre className="bg-gray-950 p-4 rounded text-sm text-gray-300 overflow-x-auto border border-gray-700 font-mono text-xs">
+                    <pre className="bg-gray-950 p-4 rounded-sm text-sm text-gray-300 overflow-x-auto border border-gray-700 font-mono text-xs">
                       {compiledConfigs.antigravityConfig}
                     </pre>
                   </div>
@@ -5387,9 +5387,9 @@ export default function RoutingEditor() {
                   <div>
                     <h4 className="text-emerald-400 font-bold mb-2 flex items-center justify-between">
                       <span>OpenAI Codex Agent (Python SDK &amp; codex-config.json)</span>
-                      <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded font-mono">Codex Spec</span>
+                      <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-sm font-mono">Codex Spec</span>
                     </h4>
-                    <pre className="bg-gray-950 p-4 rounded text-sm text-gray-300 overflow-x-auto border border-gray-700 font-mono text-xs">
+                    <pre className="bg-gray-950 p-4 rounded-sm text-sm text-gray-300 overflow-x-auto border border-gray-700 font-mono text-xs">
                       {compiledConfigs.codexConfig}
                     </pre>
                   </div>
@@ -5399,9 +5399,9 @@ export default function RoutingEditor() {
                   <div>
                     <h4 className="text-amber-400 font-bold mb-2 flex items-center justify-between">
                       <span>Claude Code CLI &amp; Agent (config.json &amp; Command Line)</span>
-                      <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded font-mono">Claude Code Spec</span>
+                      <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-sm font-mono">Claude Code Spec</span>
                     </h4>
-                    <pre className="bg-gray-950 p-4 rounded text-sm text-gray-300 overflow-x-auto border border-gray-700 font-mono text-xs">
+                    <pre className="bg-gray-950 p-4 rounded-sm text-sm text-gray-300 overflow-x-auto border border-gray-700 font-mono text-xs">
                       {compiledConfigs.claudeCodeConfig}
                     </pre>
                   </div>
@@ -5411,9 +5411,9 @@ export default function RoutingEditor() {
                   <div>
                     <h4 className="text-emerald-400 font-bold mb-2 flex items-center justify-between">
                       <span>Disaggregated Serving RDMA Launch Scripts (vLLM NIXL &amp; SGLang Mooncake)</span>
-                      <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded font-mono">RDMA Manifest</span>
+                      <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-sm font-mono">RDMA Manifest</span>
                     </h4>
-                    <pre className="bg-gray-950 p-4 rounded text-sm text-emerald-200 overflow-x-auto border border-emerald-900/60 font-mono text-xs whitespace-pre-wrap">
+                    <pre className="bg-gray-950 p-4 rounded-sm text-sm text-emerald-200 overflow-x-auto border border-emerald-900/60 font-mono text-xs whitespace-pre-wrap">
                       {compiledConfigs.disaggregatedSetup}
                     </pre>
                   </div>
@@ -5423,9 +5423,9 @@ export default function RoutingEditor() {
                   <div>
                     <h4 className="text-purple-400 font-bold mb-2 flex items-center justify-between">
                       <span>Confidential Computing &amp; KBS Attestation (confidential.ts)</span>
-                      <span className="text-[10px] bg-purple-500/20 text-purple-300 px-2 py-0.5 rounded font-mono">TEE / RATS Spec</span>
+                      <span className="text-[10px] bg-purple-500/20 text-purple-300 px-2 py-0.5 rounded-sm font-mono">TEE / RATS Spec</span>
                     </h4>
-                    <pre className="bg-gray-950 p-4 rounded text-sm text-purple-200 overflow-x-auto border border-purple-900/60 font-mono text-xs whitespace-pre-wrap">
+                    <pre className="bg-gray-950 p-4 rounded-sm text-sm text-purple-200 overflow-x-auto border border-purple-900/60 font-mono text-xs whitespace-pre-wrap">
                       {compiledConfigs.confidentialSetup}
                     </pre>
                   </div>
@@ -5435,9 +5435,9 @@ export default function RoutingEditor() {
                   <div>
                     <h4 className="text-fuchsia-400 font-bold mb-2 flex items-center justify-between">
                       <span>Neuro-Symbolic CRS Slicer &amp; Sanitizer Verifier (crs-verify.sh)</span>
-                      <span className="text-[10px] bg-fuchsia-500/20 text-fuchsia-300 px-2 py-0.5 rounded font-mono">ASan + Def-Use Spec</span>
+                      <span className="text-[10px] bg-fuchsia-500/20 text-fuchsia-300 px-2 py-0.5 rounded-sm font-mono">ASan + Def-Use Spec</span>
                     </h4>
-                    <pre className="bg-gray-950 p-4 rounded text-sm text-fuchsia-200 overflow-x-auto border border-fuchsia-900/60 font-mono text-xs whitespace-pre-wrap">
+                    <pre className="bg-gray-950 p-4 rounded-sm text-sm text-fuchsia-200 overflow-x-auto border border-fuchsia-900/60 font-mono text-xs whitespace-pre-wrap">
                       {compiledConfigs.crsSetup}
                     </pre>
                   </div>
@@ -5447,9 +5447,9 @@ export default function RoutingEditor() {
                   <div>
                     <h4 className="text-pink-400 font-bold mb-2 flex items-center justify-between">
                       <span>VectorCraft Art MCP Server Setup &amp; Batch Smoke Test (vectorcraft-mcp-setup.sh)</span>
-                      <span className="text-[10px] bg-pink-500/20 text-pink-300 px-2 py-0.5 rounded font-mono">JSON-RPC 2.0 MCP</span>
+                      <span className="text-[10px] bg-pink-500/20 text-pink-300 px-2 py-0.5 rounded-sm font-mono">JSON-RPC 2.0 MCP</span>
                     </h4>
-                    <pre className="bg-gray-950 p-4 rounded text-sm text-pink-200 overflow-x-auto border border-pink-900/60 font-mono text-xs whitespace-pre-wrap">
+                    <pre className="bg-gray-950 p-4 rounded-sm text-sm text-pink-200 overflow-x-auto border border-pink-900/60 font-mono text-xs whitespace-pre-wrap">
                       {compiledConfigs.vectorcraftSetup}
                     </pre>
                   </div>
@@ -5459,9 +5459,9 @@ export default function RoutingEditor() {
                   <div>
                     <h4 className="text-orange-400 font-bold mb-2 flex items-center justify-between">
                       <span>RamaLama OCI Container &amp; Rootless Podman Quadlet (ramalama-quadlet.sh)</span>
-                      <span className="text-[10px] bg-orange-500/20 text-orange-300 px-2 py-0.5 rounded font-mono">Podman Quadlet / OCI</span>
+                      <span className="text-[10px] bg-orange-500/20 text-orange-300 px-2 py-0.5 rounded-sm font-mono">Podman Quadlet / OCI</span>
                     </h4>
-                    <pre className="bg-gray-950 p-4 rounded text-sm text-orange-200 overflow-x-auto border border-orange-900/60 font-mono text-xs whitespace-pre-wrap">
+                    <pre className="bg-gray-950 p-4 rounded-sm text-sm text-orange-200 overflow-x-auto border border-orange-900/60 font-mono text-xs whitespace-pre-wrap">
                       {compiledConfigs.ramalamaSetup}
                     </pre>
                   </div>
@@ -5471,9 +5471,9 @@ export default function RoutingEditor() {
                   <div>
                     <h4 className="text-fuchsia-400 font-bold mb-2 flex items-center justify-between">
                       <span>ComfyUI Diffusion Engine, VRAM Coordinator &amp; Reverse Loopback (comfyui-launch.sh)</span>
-                      <span className="text-[10px] bg-fuchsia-500/20 text-fuchsia-300 px-2 py-0.5 rounded font-mono">ComfyUI :8188 + Loopback :3588</span>
+                      <span className="text-[10px] bg-fuchsia-500/20 text-fuchsia-300 px-2 py-0.5 rounded-sm font-mono">ComfyUI :8188 + Loopback :3588</span>
                     </h4>
-                    <pre className="bg-gray-950 p-4 rounded text-sm text-fuchsia-200 overflow-x-auto border border-fuchsia-900/60 font-mono text-xs whitespace-pre-wrap">
+                    <pre className="bg-gray-950 p-4 rounded-sm text-sm text-fuchsia-200 overflow-x-auto border border-fuchsia-900/60 font-mono text-xs whitespace-pre-wrap">
                       {compiledConfigs.comfyuiSetup}
                     </pre>
                   </div>
@@ -5483,9 +5483,9 @@ export default function RoutingEditor() {
                   <div>
                     <h4 className="text-cyan-400 font-bold mb-2 flex items-center justify-between">
                       <span>Sovereign Headless Audio STT + TTS Stack (audio-voice-launch.sh)</span>
-                      <span className="text-[10px] bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded font-mono">Whisper :8005 + Kokoro :8880</span>
+                      <span className="text-[10px] bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded-sm font-mono">Whisper :8005 + Kokoro :8880</span>
                     </h4>
-                    <pre className="bg-gray-950 p-4 rounded text-sm text-cyan-200 overflow-x-auto border border-cyan-900/60 font-mono text-xs whitespace-pre-wrap">
+                    <pre className="bg-gray-950 p-4 rounded-sm text-sm text-cyan-200 overflow-x-auto border border-cyan-900/60 font-mono text-xs whitespace-pre-wrap">
                       {compiledConfigs.audioSetup}
                     </pre>
                   </div>
@@ -5503,14 +5503,14 @@ export default function RoutingEditor() {
                 <div className="flex gap-3">
                   <button
                     onClick={() => setIsExportModalOpen(false)}
-                    className="px-4 py-2 border border-gray-600 hover:bg-gray-800 text-white rounded font-medium"
+                    className="px-4 py-2 border border-gray-600 hover:bg-gray-800 text-white rounded-sm font-medium"
                     disabled={isDeploying}
                   >
                     Close
                   </button>
                   <button
                     onClick={handleDeploy}
-                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-medium disabled:opacity-50 text-sm flex items-center gap-1.5 shadow-lg shadow-emerald-950/50"
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-sm font-medium disabled:opacity-50 text-sm flex items-center gap-1.5 shadow-lg shadow-emerald-950/50"
                     title={nodes.length === 0 ? 'Add at least one node to the canvas before deploying' : `Submit and deploy configuration to ${selectedTier.toUpperCase()}`}
                     disabled={isDeploying || isCreatingCluster || nodes.length === 0}
                   >

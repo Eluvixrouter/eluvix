@@ -63,7 +63,7 @@ export default function SandboxNode({ id, data }: { id: string; data: any }) {
             <div className="text-[10px] text-gray-400 font-mono">Docker / Daytona / E2B</div>
           </div>
         </div>
-        <span className="text-[10px] bg-teal-500/20 text-teal-300 px-1.5 py-0.5 rounded font-mono uppercase">
+        <span className="text-[10px] bg-teal-500/20 text-teal-300 px-1.5 py-0.5 rounded-sm font-mono uppercase">
           {runtime}
         </span>
       </div>
@@ -73,7 +73,7 @@ export default function SandboxNode({ id, data }: { id: string; data: any }) {
           <div>
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Runtime Engine</label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-teal-500 rounded p-1.5 text-white text-[11px] outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-teal-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden"
               value={runtime}
               onChange={(e) => {
                 const next = e.target.value;
@@ -89,7 +89,7 @@ export default function SandboxNode({ id, data }: { id: string; data: any }) {
           <div>
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Network Egress</label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-teal-500 rounded p-1.5 text-white text-[11px] outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-teal-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden"
               value={networkPolicy}
               onChange={(e) => {
                 setNetworkPolicy(e.target.value);
@@ -107,7 +107,7 @@ export default function SandboxNode({ id, data }: { id: string; data: any }) {
           <label className="block text-[10px] font-semibold text-gray-400 mb-1">Sandbox Endpoint</label>
           <input
             type="text"
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-teal-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-teal-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
             value={endpoint}
             onChange={(e) => {
               setEndpoint(e.target.value);
@@ -121,7 +121,7 @@ export default function SandboxNode({ id, data }: { id: string; data: any }) {
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Base Image</label>
             <input
               type="text"
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-teal-500 rounded p-1.5 text-white text-[10px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-teal-500 rounded-sm p-1.5 text-white text-[10px] font-mono outline-hidden"
               value={image}
               onChange={(e) => {
                 setImage(e.target.value);
@@ -133,7 +133,7 @@ export default function SandboxNode({ id, data }: { id: string; data: any }) {
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Timeout (s)</label>
             <input
               type="number"
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-teal-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-teal-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
               value={timeoutSec}
               onChange={(e) => {
                 const v = Math.max(1, parseInt(e.target.value || '30', 10));
@@ -146,7 +146,7 @@ export default function SandboxNode({ id, data }: { id: string; data: any }) {
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">RAM (MB)</label>
             <input
               type="number"
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-teal-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-teal-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
               value={memoryLimitMb}
               onChange={(e) => {
                 const v = Math.max(64, parseInt(e.target.value || '512', 10));

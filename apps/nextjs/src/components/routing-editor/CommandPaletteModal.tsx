@@ -419,7 +419,7 @@ export default function CommandPaletteModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-start justify-center pt-[12vh] px-4"
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-start justify-center pt-[12vh] px-4"
       onClick={onClose}
     >
       <div
@@ -436,9 +436,9 @@ export default function CommandPaletteModal({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search nodes (Gemini 4 Carbon, ComfyUI, RamaLama...), layouts, or actions..."
-            className="flex-1 bg-transparent text-sm text-white placeholder-slate-500 outline-none"
+            className="flex-1 bg-transparent text-sm text-white placeholder-slate-500 outline-hidden"
           />
-          <kbd className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-400">
+          <kbd className="text-[10px] font-mono px-2 py-0.5 rounded-sm bg-slate-800 border border-slate-700 text-slate-400">
             ESC
           </kbd>
         </div>
@@ -489,7 +489,7 @@ export default function CommandPaletteModal({
                         </span>
                       )}
                       {item.shortcut && (
-                        <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-slate-400">
+                        <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded-sm bg-slate-950 border border-slate-700 text-slate-400">
                           {item.shortcut}
                         </kbd>
                       )}
