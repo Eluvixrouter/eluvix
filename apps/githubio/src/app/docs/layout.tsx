@@ -36,7 +36,7 @@ export default function DocsLayout({
               <li>
                 <Link href="/docs/releases" className="text-slate-400 hover:text-sky-400 transition-colors flex items-center justify-between">
                   <span>Release Notes</span>
-                  <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">v1.0.14</span>
+                  <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded-sm bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">v1.0.14</span>
                 </Link>
               </li>
             </ul>
@@ -63,13 +63,13 @@ export default function DocsLayout({
               <li>
                 <Link href="/docs/harnesses" className="text-slate-400 hover:text-sky-400 transition-colors flex items-center justify-between">
                   <span>Agent Harnesses &amp; Runtimes</span>
-                  <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">New</span>
+                  <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded-sm bg-sky-500/20 text-sky-400 border border-sky-500/30">New</span>
                 </Link>
               </li>
               <li>
                 <Link href="/docs/memory" className="text-slate-400 hover:text-sky-400 transition-colors flex items-center justify-between">
                   <span>Memory &amp; Context Engine</span>
-                  <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-400 border border-purple-500/30">New</span>
+                  <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded-sm bg-purple-500/20 text-purple-400 border border-purple-500/30">New</span>
                 </Link>
               </li>
               <li>
@@ -101,25 +101,25 @@ export default function DocsLayout({
               <li>
                 <Link href="/docs/clos-fabric" className="text-slate-400 hover:text-sky-400 transition-colors flex items-center justify-between">
                   <span>Rail-Optimized Clos &amp; SRv6</span>
-                  <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">New</span>
+                  <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded-sm bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">New</span>
                 </Link>
               </li>
               <li>
                 <Link href="/docs/quantization" className="text-slate-400 hover:text-sky-400 transition-colors flex items-center justify-between">
                   <span>NVFP4 &amp; Hadamard W4A4</span>
-                  <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30">New</span>
+                  <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded-sm bg-amber-500/20 text-amber-400 border border-amber-500/30">New</span>
                 </Link>
               </li>
               <li>
                 <Link href="/docs/confidential-computing" className="text-slate-400 hover:text-sky-400 transition-colors flex items-center justify-between">
                   <span>Confidential Silicon (TEE)</span>
-                  <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">New</span>
+                  <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded-sm bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">New</span>
                 </Link>
               </li>
               <li>
                 <Link href="/docs/neuro-symbolic-crs" className="text-slate-400 hover:text-sky-400 transition-colors flex items-center justify-between">
                   <span>Neuro-Symbolic CRS Slicer</span>
-                  <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-400 border border-fuchsia-500/30">New</span>
+                  <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded-sm bg-fuchsia-500/20 text-fuchsia-400 border border-fuchsia-500/30">New</span>
                 </Link>
               </li>
               <li>

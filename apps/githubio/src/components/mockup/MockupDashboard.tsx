@@ -51,7 +51,7 @@ export function MockupDashboard() {
     <div className="space-y-6">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 rounded-xl border border-sky-500/50 bg-slate-900/95 px-4 py-2.5 text-xs font-semibold text-sky-300 shadow-xl backdrop-blur">
+        <div className="fixed bottom-6 right-6 z-50 rounded-xl border border-sky-500/50 bg-slate-900/95 px-4 py-2.5 text-xs font-semibold text-sky-300 shadow-xl backdrop-blur-sm">
           ✓ {toastMessage}
         </div>
       )}
@@ -79,9 +79,9 @@ export function MockupDashboard() {
             <button
               type="button"
               onClick={() => { setFallbackStrategy('priority'); showToast('Switched to Priority Fallback mode'); }}
-              className={`px-2.5 py-1 rounded text-xs font-semibold transition ${
+              className={`px-2.5 py-1 rounded-sm text-xs font-semibold transition ${
                 fallbackStrategy === 'priority'
-                  ? 'bg-sky-500 text-slate-950 shadow-sm'
+                  ? 'bg-sky-500 text-slate-950 shadow-xs'
                   : 'bg-slate-800 text-slate-400 hover:text-white'
               }`}
             >
@@ -90,9 +90,9 @@ export function MockupDashboard() {
             <button
               type="button"
               onClick={() => { setFallbackStrategy('round-robin'); showToast('Switched to Round-Robin mode'); }}
-              className={`px-2.5 py-1 rounded text-xs font-semibold transition ${
+              className={`px-2.5 py-1 rounded-sm text-xs font-semibold transition ${
                 fallbackStrategy === 'round-robin'
-                  ? 'bg-sky-500 text-slate-950 shadow-sm'
+                  ? 'bg-sky-500 text-slate-950 shadow-xs'
                   : 'bg-slate-800 text-slate-400 hover:text-white'
               }`}
             >
@@ -114,7 +114,7 @@ export function MockupDashboard() {
           <div>
             <h2 className="text-sm font-bold text-white flex items-center gap-2">
               <span>🔌 Upstream Engines &amp; Local Gateways</span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-sm bg-slate-800 text-slate-300">
                 Sorted by Execution Priority
               </span>
             </h2>
@@ -153,15 +153,15 @@ export function MockupDashboard() {
                     <div className="space-y-1">
                       <div className="flex items-center gap-2.5">
                         <span className="font-bold text-sm text-white">{u.name}</span>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded font-semibold bg-slate-800 text-slate-300 uppercase">
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-sm font-semibold bg-slate-800 text-slate-300 uppercase">
                           {u.type}
                         </span>
                         {isZeroCost ? (
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-sm font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                             $0.00 / 1k (Local)
                           </span>
                         ) : (
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-sm font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
                             ${u.costPer1k.toFixed(5)} / 1k (Cloud)
                           </span>
                         )}
@@ -180,7 +180,7 @@ export function MockupDashboard() {
                         type="button"
                         onClick={() => handlePing(u.id)}
                         disabled={isPinging}
-                        className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition"
+                        className="px-2.5 py-1 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition"
                       >
                         {isPinging ? 'Pinging...' : 'Test Health'}
                       </button>
@@ -191,7 +191,7 @@ export function MockupDashboard() {
                           type="number"
                           value={u.priority}
                           onChange={(e) => handlePriorityChange(u.id, parseInt(e.target.value) || 0)}
-                          className="w-12 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-center text-xs font-bold text-white focus:outline-none focus:border-sky-500"
+                          className="w-12 rounded-sm border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-center text-xs font-bold text-white focus:outline-hidden focus:border-sky-500"
                         />
                       </div>
 
@@ -202,7 +202,7 @@ export function MockupDashboard() {
                           onChange={() => handleToggleUpstream(u.id)}
                           className="sr-only peer"
                         />
-                        <div className="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-sky-500" />
+                        <div className="w-9 h-5 bg-slate-800 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-sky-500" />
                       </label>
                     </div>
                   </div>
@@ -213,7 +213,7 @@ export function MockupDashboard() {
                     {u.models.map((m) => (
                       <span
                         key={m}
-                        className="rounded px-2 py-0.5 text-[11px] font-mono bg-slate-900/90 text-slate-300 border border-slate-800"
+                        className="rounded-sm px-2 py-0.5 text-[11px] font-mono bg-slate-900/90 text-slate-300 border border-slate-800"
                       >
                         {m}
                       </span>
@@ -231,7 +231,7 @@ export function MockupDashboard() {
           <div>
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <span>🐳 Local Docker Microservices</span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-sm bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                 Docker Daemon Connected
               </span>
             </h3>
@@ -250,7 +250,7 @@ export function MockupDashboard() {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-white">{svc.service}</span>
                 <span
-                  className={`text-[10px] font-mono px-2 py-0.5 rounded font-semibold ${
+                  className={`text-[10px] font-mono px-2 py-0.5 rounded-sm font-semibold ${
                     svc.running
                       ? 'bg-emerald-500/20 text-emerald-400'
                       : 'bg-slate-800 text-slate-400'
@@ -268,7 +268,7 @@ export function MockupDashboard() {
               <button
                 type="button"
                 onClick={() => handleToggleDocker(svc.name)}
-                className={`w-full py-1 rounded text-xs font-semibold transition ${
+                className={`w-full py-1 rounded-sm text-xs font-semibold transition ${
                   svc.running
                     ? 'bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20'
                     : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20'

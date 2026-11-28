@@ -111,7 +111,7 @@ ELUVIX_FALLBACK_STRATEGY=priority`,
           <div>
             <h2 className="text-sm font-bold text-white flex items-center gap-2">
               <span>⚙️ Zero-Config Client Setup</span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 font-bold border border-emerald-500/20">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-sm bg-emerald-500/10 text-emerald-400 font-bold border border-emerald-500/20">
                 Drop-in OpenAI Compatibility
               </span>
             </h2>
@@ -125,7 +125,7 @@ ELUVIX_FALLBACK_STRATEGY=priority`,
             <button
               type="button"
               onClick={() => setProtocol('http')}
-              className={`px-2.5 py-1 rounded text-xs font-semibold font-mono transition ${
+              className={`px-2.5 py-1 rounded-sm text-xs font-semibold font-mono transition ${
                 protocol === 'http'
                   ? 'bg-sky-500 text-slate-950 font-bold'
                   : 'bg-slate-800 text-slate-400 hover:text-white'
@@ -136,7 +136,7 @@ ELUVIX_FALLBACK_STRATEGY=priority`,
             <button
               type="button"
               onClick={() => setProtocol('https')}
-              className={`px-2.5 py-1 rounded text-xs font-semibold font-mono transition ${
+              className={`px-2.5 py-1 rounded-sm text-xs font-semibold font-mono transition ${
                 protocol === 'https'
                   ? 'bg-sky-500 text-slate-950 font-bold'
                   : 'bg-slate-800 text-slate-400 hover:text-white'
@@ -163,7 +163,7 @@ ELUVIX_FALLBACK_STRATEGY=priority`,
               onClick={() => setActiveTab(client.id as ClientTab)}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
                 activeTab === client.id
-                  ? 'bg-sky-500 text-slate-950 font-bold shadow-sm'
+                  ? 'bg-sky-500 text-slate-950 font-bold shadow-xs'
                   : 'bg-slate-950/60 border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
               }`}
             >
@@ -179,7 +179,7 @@ ELUVIX_FALLBACK_STRATEGY=priority`,
           <div>
             <div className="text-xs font-bold text-white flex items-center gap-2">
               <span>{currentSnippet.title}</span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-sky-400">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-sm bg-slate-800 text-sky-400">
                 {currentSnippet.filename}
               </span>
             </div>

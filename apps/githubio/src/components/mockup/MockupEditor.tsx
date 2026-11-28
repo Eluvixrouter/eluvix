@@ -153,7 +153,7 @@ export function MockupEditor() {
     >
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="absolute top-16 right-6 z-50 rounded-xl border border-sky-500/50 bg-slate-900/95 px-4 py-2.5 text-xs font-semibold text-sky-300 shadow-2xl backdrop-blur animate-in fade-in">
+        <div className="absolute top-16 right-6 z-50 rounded-xl border border-sky-500/50 bg-slate-900/95 px-4 py-2.5 text-xs font-semibold text-sky-300 shadow-2xl backdrop-blur-sm animate-in fade-in">
           ✓ {toastMessage}
         </div>
       )}
@@ -197,10 +197,10 @@ export function MockupEditor() {
         <div className="flex items-center gap-2.5">
           <span className="text-slate-400 font-mono text-[11px]">Layout:</span>
           <span className="font-bold text-white text-xs">{currentLayout.name}</span>
-          <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-800 text-sky-400">
+          <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-sm bg-slate-800 text-sky-400">
             {currentLayout.id}.json
           </span>
-          <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-400 font-bold">
+          <span className="text-[9px] font-mono px-1.5 py-0.2 rounded-sm bg-emerald-500/20 text-emerald-400 font-bold">
             ACTIVE
           </span>
         </div>
@@ -233,7 +233,7 @@ export function MockupEditor() {
           <button
             type="button"
             onClick={() => showToast('Applied execution graph to live Switchyard daemon')}
-            className="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold shadow-sm transition"
+            className="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold shadow-xs transition"
           >
             🚀 Apply to Switchyard
           </button>
@@ -265,7 +265,7 @@ export function MockupEditor() {
           <div>
             <div className="flex items-center justify-between mb-1.5 text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">
               <span>🛡️ Guardrails &amp; Filters</span>
-              <span className="text-[9px] bg-emerald-500/20 text-emerald-300 px-1 py-0.2 rounded font-mono">Security</span>
+              <span className="text-[9px] bg-emerald-500/20 text-emerald-300 px-1 py-0.2 rounded-sm font-mono">Security</span>
             </div>
 
             <div className="space-y-1.5">
@@ -317,7 +317,7 @@ export function MockupEditor() {
           <div>
             <div className="flex items-center justify-between mb-1.5 text-[11px] font-semibold text-yellow-400 uppercase tracking-wider">
               <span>Local LLM Engines</span>
-              <span className="text-[9px] bg-yellow-500/20 text-yellow-300 px-1 py-0.2 rounded font-mono">Self-Hosted</span>
+              <span className="text-[9px] bg-yellow-500/20 text-yellow-300 px-1 py-0.2 rounded-sm font-mono">Self-Hosted</span>
             </div>
 
             <div className="space-y-1.5">
@@ -411,7 +411,7 @@ export function MockupEditor() {
           <div>
             <div className="flex items-center justify-between mb-1.5 text-[11px] font-semibold text-cyan-400 uppercase tracking-wider">
               <span>Autonomous Agents</span>
-              <span className="text-[9px] bg-cyan-500/20 text-cyan-300 px-1 py-0.2 rounded font-mono">Agentic</span>
+              <span className="text-[9px] bg-cyan-500/20 text-cyan-300 px-1 py-0.2 rounded-sm font-mono">Agentic</span>
             </div>
 
             <div className="space-y-1.5">
@@ -463,7 +463,7 @@ export function MockupEditor() {
           <div>
             <div className="flex items-center justify-between mb-1.5 text-[11px] font-semibold text-sky-400 uppercase tracking-wider">
               <span>Gateways &amp; Sinks</span>
-              <span className="text-[9px] bg-sky-500/20 text-sky-300 px-1 py-0.2 rounded font-mono">Infra</span>
+              <span className="text-[9px] bg-sky-500/20 text-sky-300 px-1 py-0.2 rounded-sm font-mono">Infra</span>
             </div>
 
             <div className="space-y-1.5">
@@ -537,11 +537,11 @@ export function MockupEditor() {
           }}
         >
           {/* Zoom & Canvas Controls */}
-          <div className="absolute bottom-4 left-4 z-20 flex items-center gap-1.5 bg-slate-900/90 border border-slate-800 p-1.5 rounded-xl text-xs font-mono backdrop-blur shadow-lg">
+          <div className="absolute bottom-4 left-4 z-20 flex items-center gap-1.5 bg-slate-900/90 border border-slate-800 p-1.5 rounded-xl text-xs font-mono backdrop-blur-sm shadow-lg">
             <button
               type="button"
               onClick={() => setZoom((z) => Math.max(0.4, z - 0.1))}
-              className="w-7 h-7 flex items-center justify-center rounded hover:bg-slate-850 text-slate-300 font-bold"
+              className="w-7 h-7 flex items-center justify-center rounded-sm hover:bg-slate-850 text-slate-300 font-bold"
             >
               -
             </button>
@@ -549,14 +549,14 @@ export function MockupEditor() {
             <button
               type="button"
               onClick={() => setZoom((z) => Math.min(1.4, z + 0.1))}
-              className="w-7 h-7 flex items-center justify-center rounded hover:bg-slate-850 text-slate-300 font-bold"
+              className="w-7 h-7 flex items-center justify-center rounded-sm hover:bg-slate-850 text-slate-300 font-bold"
             >
               +
             </button>
             <button
               type="button"
               onClick={() => { setZoom(0.85); setPan({ x: 30, y: 30 }); }}
-              className="px-2 py-1 rounded hover:bg-slate-850 text-slate-400 hover:text-white text-[10px]"
+              className="px-2 py-1 rounded-sm hover:bg-slate-850 text-slate-400 hover:text-white text-[10px]"
             >
               Reset
             </button>
@@ -649,7 +649,7 @@ export function MockupEditor() {
                             <div className="text-[9px] text-gray-400 font-mono">Zero-Knowledge Token Sanitizer</div>
                           </div>
                         </div>
-                        <span className="text-[9px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded font-mono font-bold">
+                        <span className="text-[9px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded-sm font-mono font-bold">
                           ANONYMIZE
                         </span>
                       </div>
@@ -657,11 +657,11 @@ export function MockupEditor() {
                         <div className="grid grid-cols-2 gap-2 text-[10px]">
                           <div>
                             <span className="text-gray-400 font-mono">Action:</span>
-                            <div className="p-1 rounded bg-gray-950 text-white font-mono mt-0.5">🎭 Redact In-Flight</div>
+                            <div className="p-1 rounded-sm bg-gray-950 text-white font-mono mt-0.5">🎭 Redact In-Flight</div>
                           </div>
                           <div>
                             <span className="text-gray-400 font-mono">Style:</span>
-                            <div className="p-1 rounded bg-gray-950 text-emerald-400 font-mono mt-0.5">🏷️ [TOKEN]</div>
+                            <div className="p-1 rounded-sm bg-gray-950 text-emerald-400 font-mono mt-0.5">🏷️ [TOKEN]</div>
                           </div>
                         </div>
                         <div className="grid grid-cols-3 gap-1 pt-1.5 border-t border-gray-800 text-[9px] font-mono text-gray-400">
@@ -686,7 +686,7 @@ export function MockupEditor() {
                             <div className="text-[9px] text-gray-400 font-mono">Embedding Injection Filter</div>
                           </div>
                         </div>
-                        <span className="text-[9px] bg-orange-500/20 text-orange-300 px-1.5 py-0.2 rounded font-mono font-bold">
+                        <span className="text-[9px] bg-orange-500/20 text-orange-300 px-1.5 py-0.2 rounded-sm font-mono font-bold">
                           0.85
                         </span>
                       </div>
@@ -710,24 +710,24 @@ export function MockupEditor() {
                             <div className="text-[9px] text-gray-400 font-mono">Cost &amp; Complexity Arbiter</div>
                           </div>
                         </div>
-                        <span className="text-[9px] bg-blue-500/20 text-blue-300 px-1.5 py-0.2 rounded font-mono font-bold">
+                        <span className="text-[9px] bg-blue-500/20 text-blue-300 px-1.5 py-0.2 rounded-sm font-mono font-bold">
                           CASCADE
                         </span>
                       </div>
                       <div className="text-xs space-y-1 font-mono text-[10px]">
-                        <div className="p-1 rounded bg-emerald-950/40 text-emerald-400 border border-emerald-500/30 flex justify-between">
+                        <div className="p-1 rounded-sm bg-emerald-950/40 text-emerald-400 border border-emerald-500/30 flex justify-between">
                           <span>Tier 1: Local Fast (Lemonade)</span>
                           <strong>$0.00</strong>
                         </div>
-                        <div className="p-1 rounded bg-yellow-950/40 text-yellow-400 border border-yellow-500/30 flex justify-between">
+                        <div className="p-1 rounded-sm bg-yellow-950/40 text-yellow-400 border border-yellow-500/30 flex justify-between">
                           <span>Tier 2: Local Reasoning (Ollama)</span>
                           <strong>$0.00</strong>
                         </div>
-                        <div className="p-1 rounded bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 flex justify-between">
+                        <div className="p-1 rounded-sm bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 flex justify-between">
                           <span>Tier 3: Google Antigravity AGY</span>
                           <strong>$0.00</strong>
                         </div>
-                        <div className="p-1 rounded bg-amber-950/40 text-amber-400 border border-amber-500/30 flex justify-between">
+                        <div className="p-1 rounded-sm bg-amber-950/40 text-amber-400 border border-amber-500/30 flex justify-between">
                           <span>Tier 4: Claude Code Frontier</span>
                           <strong>Frontier</strong>
                         </div>
@@ -745,7 +745,7 @@ export function MockupEditor() {
                             <div className="text-[9px] text-gray-400 font-mono">{node.data?.endpoint || ':13305'}</div>
                           </div>
                         </div>
-                        <span className="text-[9px] bg-yellow-500/20 text-yellow-300 px-1 py-0.2 rounded font-mono font-bold">
+                        <span className="text-[9px] bg-yellow-500/20 text-yellow-300 px-1 py-0.2 rounded-sm font-mono font-bold">
                           PRIORITY {node.data?.priority || 30}
                         </span>
                       </div>
@@ -766,7 +766,7 @@ export function MockupEditor() {
                             <div className="text-[9px] text-gray-400 font-mono">{node.data?.endpoint || ':11434'}</div>
                           </div>
                         </div>
-                        <span className="text-[9px] bg-purple-500/20 text-purple-300 px-1 py-0.2 rounded font-mono font-bold">
+                        <span className="text-[9px] bg-purple-500/20 text-purple-300 px-1 py-0.2 rounded-sm font-mono font-bold">
                           PRIORITY {node.data?.priority || 25}
                         </span>
                       </div>
@@ -787,7 +787,7 @@ export function MockupEditor() {
                             <div className="text-[9px] text-gray-400 font-mono">{node.data?.endpoint || ':8080'}</div>
                           </div>
                         </div>
-                        <span className="text-[9px] bg-orange-500/20 text-orange-300 px-1 py-0.2 rounded font-mono font-bold">
+                        <span className="text-[9px] bg-orange-500/20 text-orange-300 px-1 py-0.2 rounded-sm font-mono font-bold">
                           PODMAN / OCI
                         </span>
                       </div>
@@ -808,7 +808,7 @@ export function MockupEditor() {
                             <div className="text-[9px] text-gray-400 font-mono">{node.data?.endpoint || ':8188'}</div>
                           </div>
                         </div>
-                        <span className="text-[9px] bg-fuchsia-500/20 text-fuchsia-300 px-1 py-0.2 rounded font-mono font-bold">
+                        <span className="text-[9px] bg-fuchsia-500/20 text-fuchsia-300 px-1 py-0.2 rounded-sm font-mono font-bold">
                           DIFFUSION DAG
                         </span>
                       </div>
@@ -829,7 +829,7 @@ export function MockupEditor() {
                             <div className="text-[9px] text-gray-400 font-mono">:8005 Speaches • :8880 Kokoro</div>
                           </div>
                         </div>
-                        <span className="text-[9px] bg-teal-500/20 text-teal-300 px-1 py-0.2 rounded font-mono font-bold">
+                        <span className="text-[9px] bg-teal-500/20 text-teal-300 px-1 py-0.2 rounded-sm font-mono font-bold">
                           STT + TTS
                         </span>
                       </div>
@@ -850,7 +850,7 @@ export function MockupEditor() {
                             <div className="text-[9px] text-gray-400 font-mono">Buffer-Verify Gate (0.78)</div>
                           </div>
                         </div>
-                        <span className="text-[9px] bg-indigo-500/20 text-indigo-300 px-1 py-0.2 rounded font-mono font-bold">
+                        <span className="text-[9px] bg-indigo-500/20 text-indigo-300 px-1 py-0.2 rounded-sm font-mono font-bold">
                           CASCADE
                         </span>
                       </div>
@@ -871,7 +871,7 @@ export function MockupEditor() {
                             <div className="text-[9px] text-gray-400 font-mono">{node.data?.endpoint || ':8000'}</div>
                           </div>
                         </div>
-                        <span className="text-[9px] bg-cyan-500/20 text-cyan-300 px-1 py-0.2 rounded font-mono font-bold">
+                        <span className="text-[9px] bg-cyan-500/20 text-cyan-300 px-1 py-0.2 rounded-sm font-mono font-bold">
                           PAGED ATTN
                         </span>
                       </div>
@@ -892,7 +892,7 @@ export function MockupEditor() {
                             <div className="text-[9px] text-gray-400 font-mono">Autonomous Coding Suite</div>
                           </div>
                         </div>
-                        <span className="text-[9px] bg-cyan-500/20 text-cyan-300 px-1.5 py-0.2 rounded font-mono font-bold">
+                        <span className="text-[9px] bg-cyan-500/20 text-cyan-300 px-1.5 py-0.2 rounded-sm font-mono font-bold">
                           AGY CLI
                         </span>
                       </div>
@@ -914,7 +914,7 @@ export function MockupEditor() {
                             <div className="text-[9px] text-gray-400 font-mono">Terminal Pair-Programmer</div>
                           </div>
                         </div>
-                        <span className="text-[9px] bg-amber-500/20 text-amber-300 px-1.5 py-0.2 rounded font-mono font-bold">
+                        <span className="text-[9px] bg-amber-500/20 text-amber-300 px-1.5 py-0.2 rounded-sm font-mono font-bold">
                           FRONTIER
                         </span>
                       </div>
@@ -936,7 +936,7 @@ export function MockupEditor() {
                             <div className="text-[9px] text-gray-400 font-mono">SQLite Exporter</div>
                           </div>
                         </div>
-                        <span className="text-[9px] bg-slate-800 text-slate-300 px-1 py-0.2 rounded font-mono font-bold">
+                        <span className="text-[9px] bg-slate-800 text-slate-300 px-1 py-0.2 rounded-sm font-mono font-bold">
                           AUDIT
                         </span>
                       </div>
@@ -957,7 +957,7 @@ export function MockupEditor() {
                             <div className="text-[9px] text-gray-400 font-mono">Agent Org Switchyard</div>
                           </div>
                         </div>
-                        <span className="text-[9px] bg-violet-500/20 text-violet-300 px-1.5 py-0.2 rounded font-mono font-bold">
+                        <span className="text-[9px] bg-violet-500/20 text-violet-300 px-1.5 py-0.2 rounded-sm font-mono font-bold">
                           {node.data?.requireSignedContext ? 'HMAC' : 'BRIDGE'}
                         </span>
                       </div>
@@ -996,14 +996,14 @@ export function MockupEditor() {
 
       {/* 4. Layout Browser Modal (All 12 Real Production Templates) */}
       {isBrowserOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4 animate-in fade-in">
           <div className="w-full max-w-4xl max-h-[85vh] rounded-2xl border border-slate-800 bg-slate-900 flex flex-col overflow-hidden shadow-2xl">
             {/* Modal Header */}
             <div className="p-5 border-b border-slate-800 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
                   <span>📁 Layout &amp; Topology Template Browser</span>
-                  <span className="text-xs font-mono px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 font-bold">
+                  <span className="text-xs font-mono px-2 py-0.5 rounded-sm bg-sky-500/20 text-sky-400 font-bold">
                     {EXAMPLE_LAYOUTS.length} Templates Available
                   </span>
                 </h3>
@@ -1054,7 +1054,7 @@ export function MockupEditor() {
                 value={browserSearch}
                 onChange={(e) => setBrowserSearch(e.target.value)}
                 placeholder="Search templates by name, tags..."
-                className="w-full sm:w-64 rounded-xl border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+                className="w-full sm:w-64 rounded-xl border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-sky-500"
               />
             </div>
 
@@ -1075,7 +1075,7 @@ export function MockupEditor() {
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-1.5">
                         <span className="font-bold text-sm text-white">{tmpl.name}</span>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded uppercase font-semibold bg-slate-800 text-slate-300">
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-sm uppercase font-semibold bg-slate-800 text-slate-300">
                           {tmpl.category}
                         </span>
                       </div>
@@ -1088,7 +1088,7 @@ export function MockupEditor() {
                         {tmpl.tags?.map((t) => (
                           <span
                             key={t}
-                            className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-900 border border-slate-800 text-slate-400"
+                            className="text-[10px] font-mono px-1.5 py-0.2 rounded-sm bg-slate-900 border border-slate-800 text-slate-400"
                           >
                             #{t}
                           </span>
@@ -1107,7 +1107,7 @@ export function MockupEditor() {
                         className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                           isActive
                             ? 'bg-slate-800 text-sky-400 cursor-default'
-                            : 'bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-sm'
+                            : 'bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-xs'
                         }`}
                       >
                         {isActive ? 'Currently Active' : 'Open Layout ➔'}

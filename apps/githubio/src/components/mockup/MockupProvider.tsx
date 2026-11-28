@@ -79,7 +79,7 @@ export function MockupProvider() {
             <div>
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
                 <span>⛏️ Live Distributed Compute Jobs</span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400">
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-sm bg-emerald-500/10 text-emerald-400">
                   P2P Mesh Connected
                 </span>
               </h3>
@@ -137,7 +137,7 @@ export function MockupProvider() {
                   onClick={() => setPricingMode('market')}
                   className={`py-1.5 rounded-lg font-semibold transition ${
                     pricingMode === 'market'
-                      ? 'bg-sky-500 text-slate-950 shadow-sm'
+                      ? 'bg-sky-500 text-slate-950 shadow-xs'
                       : 'bg-slate-950 border border-slate-800 text-slate-400 hover:text-white'
                   }`}
                 >
@@ -148,7 +148,7 @@ export function MockupProvider() {
                   onClick={() => setPricingMode('floor')}
                   className={`py-1.5 rounded-lg font-semibold transition ${
                     pricingMode === 'floor'
-                      ? 'bg-sky-500 text-slate-950 shadow-sm'
+                      ? 'bg-sky-500 text-slate-950 shadow-xs'
                       : 'bg-slate-950 border border-slate-800 text-slate-400 hover:text-white'
                   }`}
                 >
@@ -196,7 +196,7 @@ export function MockupProvider() {
                   type="checkbox"
                   checked={pauseOnUser}
                   onChange={(e) => setPauseOnUser(e.target.checked)}
-                  className="rounded text-sky-500"
+                  className="rounded-sm text-sky-500"
                 />
               </div>
               <p className="text-[11px] text-slate-400">

@@ -28,7 +28,7 @@ export function DataFlowDiagram() {
             onClick={() => setActiveTab('privacy')}
             className={`px-3 py-1.5 rounded-md transition-all ${
               activeTab === 'privacy'
-                ? 'bg-sky-500 text-slate-950 font-bold shadow'
+                ? 'bg-sky-500 text-slate-950 font-bold shadow-sm'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -38,7 +38,7 @@ export function DataFlowDiagram() {
             onClick={() => setActiveTab('routing')}
             className={`px-3 py-1.5 rounded-md transition-all ${
               activeTab === 'routing'
-                ? 'bg-sky-500 text-slate-950 font-bold shadow'
+                ? 'bg-sky-500 text-slate-950 font-bold shadow-sm'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -48,7 +48,7 @@ export function DataFlowDiagram() {
             onClick={() => setActiveTab('savings')}
             className={`px-3 py-1.5 rounded-md transition-all ${
               activeTab === 'savings'
-                ? 'bg-sky-500 text-slate-950 font-bold shadow'
+                ? 'bg-sky-500 text-slate-950 font-bold shadow-sm'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -81,13 +81,13 @@ export function DataFlowDiagram() {
               2. Eluvix Sovereign Guard
             </div>
             <div className="space-y-2 mb-3">
-              <div className="text-xs font-mono bg-slate-900/90 border border-sky-500/30 rounded p-2 text-sky-300">
+              <div className="text-xs font-mono bg-slate-900/90 border border-sky-500/30 rounded-sm p-2 text-sky-300">
                 ✓ PII Mask: <span className="text-emerald-400 font-bold">[REDACTED_API_KEY]</span>
               </div>
-              <div className="text-xs font-mono bg-slate-900/90 border border-sky-500/30 rounded p-2 text-sky-300">
+              <div className="text-xs font-mono bg-slate-900/90 border border-sky-500/30 rounded-sm p-2 text-sky-300">
                 ✓ SHA-256 Hash: <span className="text-emerald-400 font-bold">[HASH:8f3c...]</span>
               </div>
-              <div className="text-xs font-mono bg-slate-900/90 border border-sky-500/30 rounded p-2 text-sky-300">
+              <div className="text-xs font-mono bg-slate-900/90 border border-sky-500/30 rounded-sm p-2 text-sky-300">
                 ✓ Semantic Guard: <span className="text-amber-400 font-bold">Jailbreak Stripped</span>
               </div>
             </div>
@@ -126,11 +126,11 @@ export function DataFlowDiagram() {
             <div className="font-bold text-sky-300 text-sm">Switchyard Complexity Classifier</div>
             <div className="text-xs text-slate-300 mt-1">Tokens, Code Blocks, Schema &amp; Vision</div>
             <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-sky-500/20 text-xs">
-              <div className="bg-slate-900/80 p-2 rounded border border-slate-800">
+              <div className="bg-slate-900/80 p-2 rounded-sm border border-slate-800">
                 <span className="text-emerald-400 font-bold">Tier 1 (&lt;1,500 tok)</span>
                 <div className="text-[10px] text-slate-400">Routes to Local GPU</div>
               </div>
-              <div className="bg-slate-900/80 p-2 rounded border border-slate-800">
+              <div className="bg-slate-900/80 p-2 rounded-sm border border-slate-800">
                 <span className="text-sky-400 font-bold">Tier 2+ (Complex)</span>
                 <div className="text-[10px] text-slate-400">Escalates to Frontier</div>
               </div>

@@ -92,7 +92,7 @@ export function MockupObservability() {
           <div>
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <span>📋 In-Flight Execution Traces</span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-sm bg-emerald-500/10 text-emerald-400">
                 SQLite Telemetry Active
               </span>
             </h3>
@@ -107,13 +107,13 @@ export function MockupObservability() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search traces (model, client)..."
-              className="w-full sm:w-56 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+              className="w-full sm:w-56 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-sky-500"
             />
 
             <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-xs text-slate-300 focus:outline-none focus:border-sky-500"
+              className="rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-xs text-slate-300 focus:outline-hidden focus:border-sky-500"
             >
               <option value="all">All Status</option>
               <option value="200">200 OK</option>
@@ -156,7 +156,7 @@ export function MockupObservability() {
                   <td className="py-2.5 px-3 text-emerald-400 font-semibold">{trace.savings}</td>
                   <td className="py-2.5 px-3">
                     <span
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                      className={`px-1.5 py-0.5 rounded-sm text-[10px] font-semibold ${
                         trace.status === '200 OK'
                           ? 'bg-emerald-500/10 text-emerald-400'
                           : trace.status === 'Sanitized'
@@ -176,7 +176,7 @@ export function MockupObservability() {
 
       {/* Selected Trace Details Drawer / Modal */}
       {selectedTrace && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in">
           <div className="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div>
@@ -193,27 +193,27 @@ export function MockupObservability() {
             </div>
 
             <div className="space-y-3 text-xs font-mono">
-              <div className="flex items-center justify-between p-2 rounded bg-slate-950 border border-slate-800">
+              <div className="flex items-center justify-between p-2 rounded-sm bg-slate-950 border border-slate-800">
                 <span className="text-slate-400">Model Executed:</span>
                 <span className="text-white font-bold">{selectedTrace.model}</span>
               </div>
-              <div className="flex items-center justify-between p-2 rounded bg-slate-950 border border-slate-800">
+              <div className="flex items-center justify-between p-2 rounded-sm bg-slate-950 border border-slate-800">
                 <span className="text-slate-400">Upstream Route:</span>
                 <span className="text-sky-400 font-bold">{selectedTrace.upstream}</span>
               </div>
-              <div className="flex items-center justify-between p-2 rounded bg-slate-950 border border-slate-800">
+              <div className="flex items-center justify-between p-2 rounded-sm bg-slate-950 border border-slate-800">
                 <span className="text-slate-400">Execution Latency:</span>
                 <span className="text-emerald-400 font-bold">{selectedTrace.durationMs}ms</span>
               </div>
-              <div className="flex items-center justify-between p-2 rounded bg-slate-950 border border-slate-800">
+              <div className="flex items-center justify-between p-2 rounded-sm bg-slate-950 border border-slate-800">
                 <span className="text-slate-400">Tokens Processed:</span>
                 <span className="text-white">{selectedTrace.tokens} tokens</span>
               </div>
-              <div className="flex items-center justify-between p-2 rounded bg-slate-950 border border-slate-800">
+              <div className="flex items-center justify-between p-2 rounded-sm bg-slate-950 border border-slate-800">
                 <span className="text-slate-400">Eluvix Local Cost:</span>
                 <span className="text-emerald-400 font-bold">{selectedTrace.cost}</span>
               </div>
-              <div className="flex items-center justify-between p-2 rounded bg-slate-950 border border-slate-800">
+              <div className="flex items-center justify-between p-2 rounded-sm bg-slate-950 border border-slate-800">
                 <span className="text-slate-400">Commercial Cloud Baseline:</span>
                 <span className="text-slate-400">{selectedTrace.savings} saved</span>
               </div>

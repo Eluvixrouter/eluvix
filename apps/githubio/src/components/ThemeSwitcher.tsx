@@ -113,7 +113,7 @@ export function ThemeSwitcher() {
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/90 hover:bg-slate-800/90 px-2.5 py-1.5 text-xs font-medium text-slate-200 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+        className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/90 hover:bg-slate-800/90 px-2.5 py-1.5 text-xs font-medium text-slate-200 shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-sky-500/50"
         aria-label="Change theme"
         aria-expanded={isOpen}
       >
@@ -171,7 +171,7 @@ export function ThemeSwitcher() {
             <div>
               <div className="flex items-center gap-1.5 font-bold text-xs text-white">
                 <span>🎨 Visual Palette Switcher</span>
-                <span className="rounded bg-sky-500/20 px-1.5 py-0.2 text-[10px] font-mono text-sky-400">
+                <span className="rounded-sm bg-sky-500/20 px-1.5 py-0.2 text-[10px] font-mono text-sky-400">
                   {ALL_THEMES.length}
                 </span>
               </div>
@@ -197,7 +197,7 @@ export function ThemeSwitcher() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search themes (e.g. OLED, Gruvbox, Light)..."
-              className="w-full rounded-lg border border-slate-800 bg-slate-900/90 px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+              className="w-full rounded-lg border border-slate-800 bg-slate-900/90 px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:border-sky-500 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
             />
             {searchQuery && (
               <button
@@ -221,7 +221,7 @@ export function ThemeSwitcher() {
                   onClick={() => setActiveCategory(tab.key)}
                   className={`px-2 py-0.5 rounded-md whitespace-nowrap font-medium transition-all ${
                     isSelected
-                      ? 'bg-sky-500 text-slate-950 font-bold shadow-sm'
+                      ? 'bg-sky-500 text-slate-950 font-bold shadow-xs'
                       : 'bg-slate-900/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800'
                   }`}
                 >
@@ -247,24 +247,24 @@ export function ThemeSwitcher() {
                     onClick={() => handleSelectTheme(theme)}
                     className={`w-full flex items-start gap-2.5 p-2 rounded-xl text-left transition-all border ${
                       isSelected
-                        ? 'border-sky-500/80 bg-sky-500/10 shadow-sm'
+                        ? 'border-sky-500/80 bg-sky-500/10 shadow-xs'
                         : 'border-transparent hover:border-slate-800 hover:bg-slate-900/60'
                     }`}
                   >
                     {/* Visual Color Triad Swatches */}
                     <div className="flex -space-x-1 shrink-0 mt-0.5">
                       <span
-                        className="w-4 h-4 rounded-full border border-black/30 shadow-sm"
+                        className="w-4 h-4 rounded-full border border-black/30 shadow-xs"
                         style={{ backgroundColor: theme.colors.bg }}
                         title={`Background: ${theme.colors.bg}`}
                       />
                       <span
-                        className="w-4 h-4 rounded-full border border-black/30 shadow-sm"
+                        className="w-4 h-4 rounded-full border border-black/30 shadow-xs"
                         style={{ backgroundColor: theme.colors.cardBg }}
                         title={`Surface: ${theme.colors.cardBg}`}
                       />
                       <span
-                        className="w-4 h-4 rounded-full border border-black/30 shadow-sm"
+                        className="w-4 h-4 rounded-full border border-black/30 shadow-xs"
                         style={{ backgroundColor: theme.colors.accent }}
                         title={`Accent: ${theme.colors.accent}`}
                       />
@@ -279,7 +279,7 @@ export function ThemeSwitcher() {
                           {theme.name}
                         </span>
                         
-                        <span className="shrink-0 text-[9px] uppercase px-1.5 py-0.5 rounded font-mono font-semibold bg-slate-800/80 text-slate-400">
+                        <span className="shrink-0 text-[9px] uppercase px-1.5 py-0.5 rounded-sm font-mono font-semibold bg-slate-800/80 text-slate-400">
                           {theme.isDark ? 'Dark' : 'Light'}
                         </span>
                       </div>
