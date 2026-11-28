@@ -154,7 +154,7 @@ export default function SaveAsModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
+    <div className="fixed inset-0 bg-black/75 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
       <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col">
         {/* Header */}
         <div className="flex justify-between items-center px-6 py-4 border-b border-slate-800 bg-slate-950/60">
@@ -186,7 +186,7 @@ export default function SaveAsModal({
             </label>
             <input
               type="text"
-              className="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-lg p-2.5 text-white text-sm outline-none transition"
+              className="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-lg p-2.5 text-white text-sm outline-hidden transition"
               placeholder="e.g. My Private Airgapped Stack"
               value={name}
               onChange={(e) => handleNameChange(e.target.value)}
@@ -206,7 +206,7 @@ export default function SaveAsModal({
             </div>
             <input
               type="text"
-              className={`w-full bg-slate-950 border rounded-lg p-2.5 text-white text-sm font-mono outline-none transition ${
+              className={`w-full bg-slate-950 border rounded-lg p-2.5 text-white text-sm font-mono outline-hidden transition ${
                 slugExists && !overwrite
                   ? 'border-amber-500/70 focus:border-amber-500'
                   : 'border-slate-700 focus:border-sky-500'
@@ -221,7 +221,7 @@ export default function SaveAsModal({
                 <input
                   type="checkbox"
                   id="overwrite-checkbox"
-                  className="w-4 h-4 accent-amber-500 rounded cursor-pointer"
+                  className="w-4 h-4 accent-amber-500 rounded-sm cursor-pointer"
                   checked={overwrite}
                   onChange={(e) => setOverwrite(e.target.checked)}
                 />
@@ -237,7 +237,7 @@ export default function SaveAsModal({
               Description <span className="text-slate-500 font-normal">(optional)</span>
             </label>
             <textarea
-              className="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-lg p-2.5 text-white text-xs outline-none transition resize-none h-18"
+              className="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-lg p-2.5 text-white text-xs outline-hidden transition resize-none h-18"
               placeholder="Describe this routing pipeline's purpose and upstreams..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -250,7 +250,7 @@ export default function SaveAsModal({
                 Category
               </label>
               <select
-                className="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-lg p-2.5 text-white text-xs outline-none transition cursor-pointer"
+                className="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-lg p-2.5 text-white text-xs outline-hidden transition cursor-pointer"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
               >
@@ -270,7 +270,7 @@ export default function SaveAsModal({
               </label>
               <input
                 type="text"
-                className="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-lg p-2.5 text-white text-xs outline-none transition"
+                className="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-lg p-2.5 text-white text-xs outline-hidden transition"
                 placeholder="production, offline, coding"
                 value={tagsInput}
                 onChange={(e) => setTagsInput(e.target.value)}
@@ -291,7 +291,7 @@ export default function SaveAsModal({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-5 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-xs font-bold transition shadow flex items-center gap-1.5 disabled:opacity-50"
+              className="px-5 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-xs font-bold transition shadow-sm flex items-center gap-1.5 disabled:opacity-50"
             >
               <span>💾</span>
               <span>{isSubmitting ? 'Saving...' : 'Save Layout'}</span>

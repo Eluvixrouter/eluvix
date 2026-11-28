@@ -565,7 +565,7 @@ print(response.choices[0].message.content)
                 onClick={() => setProtocol('https')}
                 className={`text-xs px-3 py-1.5 rounded-md font-medium transition flex items-center gap-1.5 ${
                   protocol === 'https'
-                    ? 'bg-sky-500 text-slate-950 font-bold shadow'
+                    ? 'bg-sky-500 text-slate-950 font-bold shadow-sm'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -575,7 +575,7 @@ print(response.choices[0].message.content)
                 onClick={() => setProtocol('http')}
                 className={`text-xs px-3 py-1.5 rounded-md font-medium transition flex items-center gap-1.5 ${
                   protocol === 'http'
-                    ? 'bg-emerald-500 text-slate-950 font-bold shadow'
+                    ? 'bg-emerald-500 text-slate-950 font-bold shadow-sm'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -595,7 +595,7 @@ print(response.choices[0].message.content)
               </div>
               <button
                 onClick={() => copyToClipboard(currentBaseUrl, 'baseUrl')}
-                className="mt-3 text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 py-1 px-2.5 rounded transition self-start"
+                className="mt-3 text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 py-1 px-2.5 rounded-sm transition self-start"
               >
                 {copiedKey === 'baseUrl' ? '✓ Copied!' : '📋 Copy URL'}
               </button>
@@ -619,7 +619,7 @@ print(response.choices[0].message.content)
               </div>
               <button
                 onClick={() => copyToClipboard(apiKey, 'apiKey')}
-                className="mt-3 text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 py-1 px-2.5 rounded transition self-start"
+                className="mt-3 text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 py-1 px-2.5 rounded-sm transition self-start"
               >
                 {copiedKey === 'apiKey' ? '✓ Copied!' : '📋 Copy Key'}
               </button>
@@ -637,7 +637,7 @@ print(response.choices[0].message.content)
               <button
                 onClick={handleRefreshUpstreams}
                 disabled={refreshing}
-                className="mt-3 text-xs bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-medium py-1 px-3 rounded transition self-start flex items-center gap-1.5"
+                className="mt-3 text-xs bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-medium py-1 px-3 rounded-sm transition self-start flex items-center gap-1.5"
               >
                 <span className={refreshing ? 'animate-spin' : ''}>🔄</span>
                 {refreshing ? 'Scanning Upstreams...' : 'Scan Upstreams'}
@@ -666,25 +666,25 @@ print(response.choices[0].message.content)
               <span className="text-xs text-slate-400">Presets:</span>
               <button
                 onClick={() => selectPreset('all')}
-                className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded transition"
+                className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-sm transition"
               >
                 All
               </button>
               <button
                 onClick={() => selectPreset('recommended')}
-                className="text-xs bg-indigo-950 hover:bg-indigo-900 text-indigo-300 border border-indigo-700/50 px-2.5 py-1 rounded transition font-medium"
+                className="text-xs bg-indigo-950 hover:bg-indigo-900 text-indigo-300 border border-indigo-700/50 px-2.5 py-1 rounded-sm transition font-medium"
               >
                 Recommended
               </button>
               <button
                 onClick={() => selectPreset('code')}
-                className="text-xs bg-emerald-950 hover:bg-emerald-900 text-emerald-300 border border-emerald-700/50 px-2.5 py-1 rounded transition font-medium"
+                className="text-xs bg-emerald-950 hover:bg-emerald-900 text-emerald-300 border border-emerald-700/50 px-2.5 py-1 rounded-sm transition font-medium"
               >
                 Coding
               </button>
               <button
                 onClick={() => selectPreset('none')}
-                className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-400 px-2.5 py-1 rounded transition"
+                className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-400 px-2.5 py-1 rounded-sm transition"
               >
                 Deselect
               </button>
@@ -697,7 +697,7 @@ print(response.choices[0].message.content)
               placeholder="Search detected models..."
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-sky-500 font-sans"
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-hidden focus:border-sky-500 font-sans"
             />
           </div>
 
@@ -728,24 +728,24 @@ print(response.choices[0].message.content)
                           type="checkbox"
                           checked={isChecked}
                           onChange={() => toggleModel(m.id)}
-                          className="rounded border-slate-700 text-sky-500 focus:ring-sky-500 h-4 w-4 bg-slate-900 cursor-pointer"
+                          className="rounded-sm border-slate-700 text-sky-500 focus:ring-sky-500 h-4 w-4 bg-slate-900 cursor-pointer"
                         />
                       </td>
                       <td className="p-2.5 font-mono text-slate-200 font-medium">
                         <div className="flex items-center gap-2">
                           <span>{m.id}</span>
                           {m.id === 'auto' && (
-                            <span className="bg-sky-950 text-sky-400 border border-sky-800 text-[10px] px-1.5 py-0.5 rounded font-bold">
+                            <span className="bg-sky-950 text-sky-400 border border-sky-800 text-[10px] px-1.5 py-0.5 rounded-sm font-bold">
                               Dynamic Router
                             </span>
                           )}
                           {m.isFrontier && m.id !== 'auto' && (
-                            <span className="bg-purple-950 text-purple-400 border border-purple-800 text-[10px] px-1.5 py-0.5 rounded">
+                            <span className="bg-purple-950 text-purple-400 border border-purple-800 text-[10px] px-1.5 py-0.5 rounded-sm">
                               Frontier
                             </span>
                           )}
                           {m.isCode && m.id !== 'auto' && (
-                            <span className="bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px] px-1.5 py-0.5 rounded">
+                            <span className="bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px] px-1.5 py-0.5 rounded-sm">
                               Coding
                             </span>
                           )}
@@ -763,7 +763,7 @@ print(response.choices[0].message.content)
                               [m.id]: { ...lim, context: val },
                             }));
                           }}
-                          className="w-24 bg-slate-900 border border-slate-800 rounded px-2 py-1 text-slate-200 font-mono text-xs focus:outline-none focus:border-sky-500"
+                          className="w-24 bg-slate-900 border border-slate-800 rounded-sm px-2 py-1 text-slate-200 font-mono text-xs focus:outline-hidden focus:border-sky-500"
                         />
                       </td>
                       <td className="p-2.5">
@@ -777,7 +777,7 @@ print(response.choices[0].message.content)
                               [m.id]: { ...lim, output: val },
                             }));
                           }}
-                          className="w-20 bg-slate-900 border border-slate-800 rounded px-2 py-1 text-slate-200 font-mono text-xs focus:outline-none focus:border-sky-500"
+                          className="w-20 bg-slate-900 border border-slate-800 rounded-sm px-2 py-1 text-slate-200 font-mono text-xs focus:outline-hidden focus:border-sky-500"
                         />
                       </td>
                     </tr>
@@ -818,7 +818,7 @@ print(response.choices[0].message.content)
               >
                 <span>{tab.label}</span>
                 {tab.badge && (
-                  <span className="bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px] px-1 rounded font-bold">
+                  <span className="bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px] px-1 rounded-sm font-bold">
                     ✓ {tab.badge}
                   </span>
                 )}
@@ -848,7 +848,7 @@ print(response.choices[0].message.content)
                     <button
                       onClick={() => handleApplyToClient('opencode')}
                       disabled={applyState.opencode?.loading}
-                      className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs px-3.5 py-1.5 rounded-lg shadow transition flex items-center gap-1.5"
+                      className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs px-3.5 py-1.5 rounded-lg shadow-sm transition flex items-center gap-1.5"
                     >
                       <span>🚀</span>
                       {applyState.opencode?.loading ? 'Applying...' : 'Apply to Local Config'}
@@ -908,7 +908,7 @@ print(response.choices[0].message.content)
                     <button
                       onClick={() => handleApplyToClient('continue')}
                       disabled={applyState.continue?.loading}
-                      className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs px-3.5 py-1.5 rounded-lg shadow transition flex items-center gap-1.5"
+                      className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs px-3.5 py-1.5 rounded-lg shadow-sm transition flex items-center gap-1.5"
                     >
                       <span>🚀</span>
                       {applyState.continue?.loading ? 'Applying...' : 'Apply to Local Config'}
@@ -964,7 +964,7 @@ print(response.choices[0].message.content)
                     <div className="font-mono text-xs text-sky-400 mt-1 select-all">{currentBaseUrl}</div>
                     <button
                       onClick={() => copyToClipboard(currentBaseUrl, 'cursorBase')}
-                      className="mt-3 text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1 rounded transition"
+                      className="mt-3 text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1 rounded-sm transition"
                     >
                       {copiedKey === 'cursorBase' ? '✓ Copied!' : '📋 Copy Base URL'}
                     </button>
@@ -975,7 +975,7 @@ print(response.choices[0].message.content)
                     <div className="font-mono text-xs text-emerald-400 mt-1 select-all">{apiKey}</div>
                     <button
                       onClick={() => copyToClipboard(apiKey, 'cursorKey')}
-                      className="mt-3 text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1 rounded transition"
+                      className="mt-3 text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1 rounded-sm transition"
                     >
                       {copiedKey === 'cursorKey' ? '✓ Copied!' : '📋 Copy API Key'}
                     </button>
@@ -989,7 +989,7 @@ print(response.choices[0].message.content)
                       <button
                         key={m.id}
                         onClick={() => copyToClipboard(m.id, `cursorModel-${m.id}`)}
-                        className="bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs px-2.5 py-1 rounded font-mono transition"
+                        className="bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs px-2.5 py-1 rounded-sm font-mono transition"
                       >
                         {copiedKey === `cursorModel-${m.id}` ? '✓ Copied' : m.id}
                       </button>
@@ -1126,7 +1126,7 @@ print(response.choices[0].message.content)
                       <div className="flex gap-2">
                         <button
                           onClick={() => copyToClipboard(newlyMintedKey.key, 'mintedKey')}
-                          className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-2.5 py-1 rounded"
+                          className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-2.5 py-1 rounded-sm"
                         >
                           {copiedKey === 'mintedKey' ? '✓ Copied!' : '📋 Copy Key'}
                         </button>
@@ -1138,7 +1138,7 @@ print(response.choices[0].message.content)
                         </button>
                       </div>
                     </div>
-                    <div className="font-mono text-xs text-emerald-200 bg-slate-950 border border-emerald-900 rounded px-3 py-2 select-all break-all">
+                    <div className="font-mono text-xs text-emerald-200 bg-slate-950 border border-emerald-900 rounded-sm px-3 py-2 select-all break-all">
                       {newlyMintedKey.key}
                     </div>
                   </div>
@@ -1181,7 +1181,7 @@ print(response.choices[0].message.content)
                                 {(k.scopes || ['chat']).map((s) => (
                                   <span
                                     key={s}
-                                    className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[10px]"
+                                    className="px-1.5 py-0.5 rounded-sm bg-slate-800 text-slate-300 font-mono text-[10px]"
                                   >
                                     {s}
                                   </span>
@@ -1217,7 +1217,7 @@ print(response.choices[0].message.content)
                             <td className="p-2.5 text-right">
                               <button
                                 onClick={() => handleRevokeKey(k.id)}
-                                className="text-rose-400 hover:text-rose-300 border border-rose-900/60 bg-rose-950/40 px-2 py-1 rounded text-[11px]"
+                                className="text-rose-400 hover:text-rose-300 border border-rose-900/60 bg-rose-950/40 px-2 py-1 rounded-sm text-[11px]"
                               >
                                 Revoke
                               </button>
@@ -1244,7 +1244,7 @@ print(response.choices[0].message.content)
                         type="text"
                         value={keyLabel}
                         onChange={(e) => setKeyLabel(e.target.value)}
-                        className="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white"
+                        className="w-full bg-slate-900 border border-slate-700 rounded-sm px-2.5 py-1.5 text-xs text-white"
                         placeholder="Paperclip ACME Harness"
                       />
                     </div>
@@ -1256,7 +1256,7 @@ print(response.choices[0].message.content)
                         type="text"
                         value={keyCompanyIds}
                         onChange={(e) => setKeyCompanyIds(e.target.value)}
-                        className="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white font-mono"
+                        className="w-full bg-slate-900 border border-slate-700 rounded-sm px-2.5 py-1.5 text-xs text-white font-mono"
                         placeholder="cmp-acme, cmp-labs"
                       />
                     </div>
@@ -1267,7 +1267,7 @@ print(response.choices[0].message.content)
                       <select
                         value={keyMaxTier}
                         onChange={(e) => setKeyMaxTier(e.target.value)}
-                        className="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white"
+                        className="w-full bg-slate-900 border border-slate-700 rounded-sm px-2.5 py-1.5 text-xs text-white"
                       >
                         <option value="">No Tier Ceiling</option>
                         <option value="fast-local">fast-local (Tier 1)</option>
@@ -1286,7 +1286,7 @@ print(response.choices[0].message.content)
                         min="0"
                         value={keyMaxCostPer1k}
                         onChange={(e) => setKeyMaxCostPer1k(e.target.value)}
-                        className="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white font-mono"
+                        className="w-full bg-slate-900 border border-slate-700 rounded-sm px-2.5 py-1.5 text-xs text-white font-mono"
                         placeholder="0.015"
                       />
                     </div>
@@ -1298,7 +1298,7 @@ print(response.choices[0].message.content)
                           min="1"
                           value={keyRpm}
                           onChange={(e) => setKeyRpm(e.target.value)}
-                          className="w-1/2 bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white font-mono"
+                          className="w-1/2 bg-slate-900 border border-slate-700 rounded-sm px-2.5 py-1.5 text-xs text-white font-mono"
                           placeholder="RPM"
                         />
                         <input
@@ -1307,7 +1307,7 @@ print(response.choices[0].message.content)
                           min="0"
                           value={keyDailySpend}
                           onChange={(e) => setKeyDailySpend(e.target.value)}
-                          className="w-1/2 bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white font-mono"
+                          className="w-1/2 bg-slate-900 border border-slate-700 rounded-sm px-2.5 py-1.5 text-xs text-white font-mono"
                           placeholder="$/day"
                         />
                       </div>
@@ -1320,7 +1320,7 @@ print(response.choices[0].message.content)
                         type="text"
                         value={keyHmacSecret}
                         onChange={(e) => setKeyHmacSecret(e.target.value)}
-                        className="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white font-mono"
+                        className="w-full bg-slate-900 border border-slate-700 rounded-sm px-2.5 py-1.5 text-xs text-white font-mono"
                         placeholder="env:PAPERCLIP_ELUVIX_HMAC_SECRET"
                       />
                     </div>
@@ -1333,7 +1333,7 @@ print(response.choices[0].message.content)
                         (s) => (
                           <label
                             key={s}
-                            className="flex items-center gap-1.5 bg-slate-900 border border-slate-800 px-2 py-1 rounded text-[11px] text-slate-300 cursor-pointer"
+                            className="flex items-center gap-1.5 bg-slate-900 border border-slate-800 px-2 py-1 rounded-sm text-[11px] text-slate-300 cursor-pointer"
                           >
                             <input
                               type="checkbox"

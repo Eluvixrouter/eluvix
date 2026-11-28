@@ -476,7 +476,7 @@ export default function Home() {
               <div className="text-slate-400 text-xs font-semibold uppercase tracking-wider mb-1">Avg Latency</div>
               <div className="text-3xl font-extrabold text-white">{analytics.avgLatency} <span className="text-lg text-slate-500">ms</span></div>
             </div>
-            <div className="bg-slate-900 border border-emerald-900/30 rounded-xl p-4 flex flex-col items-center justify-center shadow-lg bg-gradient-to-br from-slate-900 to-emerald-950/20">
+            <div className="bg-slate-900 border border-emerald-900/30 rounded-xl p-4 flex flex-col items-center justify-center shadow-lg bg-linear-to-br from-slate-900 to-emerald-950/20">
               <div className="text-emerald-500/70 text-xs font-semibold uppercase tracking-wider mb-1">Est. Savings</div>
               <div className="text-3xl font-extrabold text-emerald-400">${analytics.estimatedSavings}</div>
             </div>
@@ -496,7 +496,7 @@ export default function Home() {
         )}
 
         {/* Node Routing Editor Feature Banner */}
-        <div className="mt-6 border border-indigo-500/30 rounded-xl p-5 bg-gradient-to-r from-indigo-950/60 via-slate-900 to-slate-900 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shadow-xl">
+        <div className="mt-6 border border-indigo-500/30 rounded-xl p-5 bg-linear-to-r from-indigo-950/60 via-slate-900 to-slate-900 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shadow-xl">
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xl">🔀</span>
@@ -518,7 +518,7 @@ export default function Home() {
         </div>
 
         {/* Sell GPU Time Provider Banner */}
-        <div className="mt-6 border border-amber-500/30 rounded-xl p-5 bg-gradient-to-r from-amber-950/40 via-slate-900 to-slate-900 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shadow-xl">
+        <div className="mt-6 border border-amber-500/30 rounded-xl p-5 bg-linear-to-r from-amber-950/40 via-slate-900 to-slate-900 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shadow-xl">
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xl">⚡</span>
@@ -540,7 +540,7 @@ export default function Home() {
         </div>
 
         {/* Docker Container Orchestration Hub */}
-        <div className="mt-6 border border-cyan-500/30 rounded-xl p-5 bg-gradient-to-r from-cyan-950/40 via-slate-900 to-slate-900 shadow-xl">
+        <div className="mt-6 border border-cyan-500/30 rounded-xl p-5 bg-linear-to-r from-cyan-950/40 via-slate-900 to-slate-900 shadow-xl">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-800 pb-4 mb-4">
             <div className="flex items-center gap-3">
               <span className="text-2xl">🐳</span>
@@ -651,7 +651,7 @@ export default function Home() {
           </div>
 
           {dockerActionMessage && (
-            <div className="mb-4 text-xs font-mono px-3 py-2 rounded bg-slate-950 border border-cyan-500/40 text-cyan-300">
+            <div className="mb-4 text-xs font-mono px-3 py-2 rounded-sm bg-slate-950 border border-cyan-500/40 text-cyan-300">
               {dockerActionMessage}
             </div>
           )}
@@ -679,19 +679,19 @@ export default function Home() {
                             type="checkbox"
                             checked={isSelected}
                             onChange={() => toggleDockerServiceSelection(srv.name)}
-                            className="accent-cyan-400 rounded"
+                            className="accent-cyan-400 rounded-sm"
                           />
                           <span className="text-xs font-bold font-mono text-slate-100">{srv.name}</span>
                         </label>
                         <div className="flex items-center gap-1.5">
                           {srv.category && (
-                            <span className="text-[9px] uppercase font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                            <span className="text-[9px] uppercase font-mono px-1.5 py-0.5 rounded-sm bg-slate-800 text-slate-300">
                               {srv.category}
                             </span>
                           )}
                           <span
                             className={`w-2 h-2 rounded-full ${
-                              srv.running ? 'bg-emerald-400 shadow-sm shadow-emerald-400' : 'bg-slate-600'
+                              srv.running ? 'bg-emerald-400 shadow-xs shadow-emerald-400' : 'bg-slate-600'
                             }`}
                           ></span>
                         </div>
@@ -699,7 +699,7 @@ export default function Home() {
                       <div className="flex items-center justify-between mt-1">
                         <span className="text-[10px] font-mono text-slate-400">:{srv.port}</span>
                         {srv.requiredByTopology && (
-                          <span className="text-[9px] font-mono text-cyan-300 bg-cyan-500/10 px-1.5 py-0.2 rounded">
+                          <span className="text-[9px] font-mono text-cyan-300 bg-cyan-500/10 px-1.5 py-0.2 rounded-sm">
                             in topology
                           </span>
                         )}
@@ -710,7 +710,7 @@ export default function Home() {
                     </div>
                     <div className="mt-2.5 pt-2 border-t border-slate-800/80 flex items-center justify-between text-[10px]">
                       <span
-                        className={`px-1.5 py-0.5 rounded font-mono ${
+                        className={`px-1.5 py-0.5 rounded-sm font-mono ${
                           srv.running
                             ? 'bg-emerald-500/20 text-emerald-300'
                             : srv.status === 'exited'
@@ -726,7 +726,7 @@ export default function Home() {
                             srv.running ? handleDockerDown([srv.name]) : handleDockerUp([srv.name])
                           }
                           disabled={dockerLoading}
-                          className={`px-2 py-0.5 rounded font-mono font-semibold transition ${
+                          className={`px-2 py-0.5 rounded-sm font-mono font-semibold transition ${
                             srv.running
                               ? 'bg-red-950/70 hover:bg-red-900 text-red-200 border border-red-700/50'
                               : 'bg-emerald-950/70 hover:bg-emerald-900 text-emerald-200 border border-emerald-700/50'
@@ -750,7 +750,7 @@ export default function Home() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mt-6">
           {/* Left Column: Billama Card */}
           <div className="lg:col-span-1 flex flex-col gap-6">
-            <div className="border border-blue-500/50 rounded-xl p-6 bg-gradient-to-br from-blue-950/80 via-indigo-950/40 to-slate-900 shadow-xl relative overflow-hidden">
+            <div className="border border-blue-500/50 rounded-xl p-6 bg-linear-to-br from-blue-950/80 via-indigo-950/40 to-slate-900 shadow-xl relative overflow-hidden">
               <span className="absolute top-4 right-4 bg-blue-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
                 Recommended
               </span>
@@ -768,7 +768,7 @@ export default function Home() {
                   value={billamaKey}
                   onChange={(e) => setBillamaKey(e.target.value)}
                   placeholder={billamaKeyConfigured ? '•••••••• configured — leave blank to keep the stored key' : 'sk-bl-...'}
-                  className="w-full px-3 py-2 bg-slate-950/90 border border-blue-500/40 rounded-lg text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-400 transition"
+                  className="w-full px-3 py-2 bg-slate-950/90 border border-blue-500/40 rounded-lg text-sm text-slate-100 placeholder-slate-500 focus:outline-hidden focus:border-blue-400 transition"
                 />
                 <button
                   onClick={handleSaveConfig}
@@ -783,7 +783,7 @@ export default function Home() {
             </div>
 
             {/* OpenViking & Context Memory Engine Card */}
-            <div className="border border-fuchsia-500/40 rounded-xl p-6 bg-gradient-to-br from-fuchsia-950/50 via-slate-900 to-slate-900 shadow-xl">
+            <div className="border border-fuchsia-500/40 rounded-xl p-6 bg-linear-to-br from-fuchsia-950/50 via-slate-900 to-slate-900 shadow-xl">
               <div className="flex items-center justify-between mb-2">
                 <h2 className="text-lg font-bold text-fuchsia-200 flex items-center gap-2">
                   <span>🧠</span> OpenViking &amp; Context Memory
@@ -807,7 +807,7 @@ export default function Home() {
                         }
                       })
                     }
-                    className="rounded border-fuchsia-500 bg-slate-950 text-fuchsia-500"
+                    className="rounded-sm border-fuchsia-500 bg-slate-950 text-fuchsia-500"
                   />
                   <span className="font-semibold">{config.memory?.enabled ? 'Active' : 'Disabled'}</span>
                 </label>
@@ -842,7 +842,7 @@ export default function Home() {
                           }
                         });
                       }}
-                      className="w-full px-2.5 py-1.5 bg-slate-950 border border-fuchsia-500/40 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-fuchsia-400"
+                      className="w-full px-2.5 py-1.5 bg-slate-950 border border-fuchsia-500/40 rounded-lg text-xs text-slate-100 focus:outline-hidden focus:border-fuchsia-400"
                     >
                       <option value="openviking">OpenViking (:1933)</option>
                       <option value="builtin">Built-in SQLite FTS5</option>
@@ -868,7 +868,7 @@ export default function Home() {
                           }
                         })
                       }
-                      className="w-full px-2.5 py-1.5 bg-slate-950 border border-fuchsia-500/40 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-fuchsia-400"
+                      className="w-full px-2.5 py-1.5 bg-slate-950 border border-fuchsia-500/40 rounded-lg text-xs text-slate-100 focus:outline-hidden focus:border-fuchsia-400"
                     >
                       <option value="L0">L0 (Abstract ~100t)</option>
                       <option value="L1">L1 (Overview ~500t)</option>
@@ -896,7 +896,7 @@ export default function Home() {
                         })
                       }
                       placeholder="http://localhost:1933"
-                      className="w-full px-3 py-1.5 bg-slate-950 border border-fuchsia-500/40 rounded-lg text-xs font-mono text-fuchsia-200 focus:outline-none focus:border-fuchsia-400"
+                      className="w-full px-3 py-1.5 bg-slate-950 border border-fuchsia-500/40 rounded-lg text-xs font-mono text-fuchsia-200 focus:outline-hidden focus:border-fuchsia-400"
                     />
                   </div>
                 )}
@@ -963,13 +963,13 @@ OPENAI_API_KEY="sk-eluvix-local"`}
                           type="text"
                           value={upstream.name}
                           onChange={(e) => handleUpdateName(index, e.target.value)}
-                          className="bg-transparent font-semibold text-sm text-slate-200 border-b border-transparent hover:border-slate-600 focus:border-sky-400 focus:outline-none transition py-0.5 px-1"
+                          className="bg-transparent font-semibold text-sm text-slate-200 border-b border-transparent hover:border-slate-600 focus:border-sky-400 focus:outline-hidden transition py-0.5 px-1"
                           title="Click to rename upstream"
                         />
                         <select
                           value={upstream.type}
                           onChange={(e) => handleUpdateType(index, e.target.value as UpstreamConfig['type'])}
-                          className="bg-slate-900 text-xs text-sky-400 border border-slate-700 rounded px-2 py-1 focus:outline-none"
+                          className="bg-slate-900 text-xs text-sky-400 border border-slate-700 rounded-sm px-2 py-1 focus:outline-hidden"
                         >
                           <option value="vllm">vLLM</option>
                           <option value="vllm-sr">vLLM-sr</option>
@@ -993,12 +993,12 @@ OPENAI_API_KEY="sk-eluvix-local"`}
                             type="number"
                             value={upstream.priority}
                             onChange={(e) => handleUpdatePriority(index, parseInt(e.target.value) || 0)}
-                            className="w-14 bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-center text-xs text-slate-200 focus:outline-none focus:border-sky-400"
+                            className="w-14 bg-slate-900 border border-slate-700 rounded-sm px-2 py-0.5 text-center text-xs text-slate-200 focus:outline-hidden focus:border-sky-400"
                           />
                         </div>
                         <button
                           onClick={() => handleRemoveUpstream(index)}
-                          className="text-slate-500 hover:text-red-400 text-xs px-2 py-1 rounded transition"
+                          className="text-slate-500 hover:text-red-400 text-xs px-2 py-1 rounded-sm transition"
                           title="Remove upstream"
                         >
                           ✕
@@ -1020,7 +1020,7 @@ OPENAI_API_KEY="sk-eluvix-local"`}
                           value={upstream.endpoint}
                           onChange={(e) => handleUpdateEndpoint(index, e.target.value)}
                           placeholder="http://localhost:8000"
-                          className="w-full bg-slate-900 border border-slate-700 focus:border-sky-400 text-sky-300 font-mono text-xs px-3 py-2 rounded-lg focus:outline-none shadow-inner transition"
+                          className="w-full bg-slate-900 border border-slate-700 focus:border-sky-400 text-sky-300 font-mono text-xs px-3 py-2 rounded-lg focus:outline-hidden shadow-inner transition"
                         />
                       </div>
                     </div>
@@ -1038,7 +1038,7 @@ OPENAI_API_KEY="sk-eluvix-local"`}
                         value={upstream.apiKey || ''}
                         onChange={(e) => handleUpdateApiKey(index, e.target.value)}
                         placeholder="sk-... or token (optional)"
-                        className="w-full bg-slate-900 border border-slate-700 focus:border-sky-400 text-slate-200 font-mono text-xs px-3 py-2 rounded-lg focus:outline-none shadow-inner transition"
+                        className="w-full bg-slate-900 border border-slate-700 focus:border-sky-400 text-slate-200 font-mono text-xs px-3 py-2 rounded-lg focus:outline-hidden shadow-inner transition"
                       />
                     </div>
 
@@ -1062,7 +1062,7 @@ OPENAI_API_KEY="sk-eluvix-local"`}
                               };
                               setConfig({ ...config, upstreams: updated });
                             }}
-                            className="w-full bg-slate-900 border border-amber-500/40 rounded px-2 py-1 text-xs text-amber-200 focus:outline-none"
+                            className="w-full bg-slate-900 border border-amber-500/40 rounded-sm px-2 py-1 text-xs text-amber-200 focus:outline-hidden"
                           >
                             <option value="trueforge">TrueForge (:8790)</option>
                             <option value="opencode">OpenCode (:4096)</option>
@@ -1090,7 +1090,7 @@ OPENAI_API_KEY="sk-eluvix-local"`}
                               };
                               setConfig({ ...config, upstreams: updated });
                             }}
-                            className="w-full bg-slate-900 border border-amber-500/40 rounded px-2 py-1 text-xs font-mono text-amber-200 focus:outline-none"
+                            className="w-full bg-slate-900 border border-amber-500/40 rounded-sm px-2 py-1 text-xs font-mono text-amber-200 focus:outline-hidden"
                           />
                         </div>
                         <div>
@@ -1111,7 +1111,7 @@ OPENAI_API_KEY="sk-eluvix-local"`}
                               };
                               setConfig({ ...config, upstreams: updated });
                             }}
-                            className="w-full bg-slate-900 border border-amber-500/40 rounded px-2 py-1 text-xs text-amber-200 focus:outline-none"
+                            className="w-full bg-slate-900 border border-amber-500/40 rounded-sm px-2 py-1 text-xs text-amber-200 focus:outline-hidden"
                           >
                             <option value="auto-approve-readonly">Auto-Approve Read-Only</option>
                             <option value="read-only">Read-Only Tools</option>
@@ -1132,7 +1132,7 @@ OPENAI_API_KEY="sk-eluvix-local"`}
                           type="button"
                           onClick={() => handleDetectModels(index)}
                           disabled={detectingMap[upstream.id]}
-                          className="text-[11px] px-2.5 py-0.5 rounded bg-sky-950 border border-sky-600/50 hover:border-sky-400 text-sky-300 font-medium transition flex items-center gap-1 disabled:opacity-50"
+                          className="text-[11px] px-2.5 py-0.5 rounded-sm bg-sky-950 border border-sky-600/50 hover:border-sky-400 text-sky-300 font-medium transition flex items-center gap-1 disabled:opacity-50"
                         >
                           <span>{detectingMap[upstream.id] ? '⏳ Detecting...' : '🔍 Detect Models'}</span>
                         </button>
@@ -1142,13 +1142,13 @@ OPENAI_API_KEY="sk-eluvix-local"`}
                         value={upstream.models.join(', ')}
                         onChange={(e) => handleUpdateModels(index, e.target.value)}
                         placeholder="meta-llama/Llama-3-8b, *"
-                        className="w-full bg-slate-900 border border-slate-700 focus:border-sky-400 text-slate-200 font-mono text-xs px-3 py-1.5 rounded-lg focus:outline-none transition"
+                        className="w-full bg-slate-900 border border-slate-700 focus:border-sky-400 text-slate-200 font-mono text-xs px-3 py-1.5 rounded-lg focus:outline-hidden transition"
                       />
 
                       {/* Detection Feedback */}
                       {detectResults[upstream.id] && (
                         <div
-                          className={`text-[11px] px-2.5 py-1 rounded flex items-center justify-between ${
+                          className={`text-[11px] px-2.5 py-1 rounded-sm flex items-center justify-between ${
                             detectResults[upstream.id].isError
                               ? 'bg-amber-950/40 border border-amber-800/60 text-amber-300'
                               : 'bg-emerald-950/40 border border-emerald-800/60 text-emerald-300'
@@ -1156,7 +1156,7 @@ OPENAI_API_KEY="sk-eluvix-local"`}
                         >
                           <span className="truncate mr-2">{detectResults[upstream.id].message}</span>
                           {detectResults[upstream.id].count > 0 && (
-                            <span className="font-mono text-[10px] bg-emerald-900/60 px-1.5 py-0.2 rounded text-emerald-200 shrink-0">
+                            <span className="font-mono text-[10px] bg-emerald-900/60 px-1.5 py-0.2 rounded-sm text-emerald-200 shrink-0">
                               {detectResults[upstream.id].count} active
                             </span>
                           )}

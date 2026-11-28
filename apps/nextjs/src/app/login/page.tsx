@@ -113,7 +113,7 @@ function LoginForm() {
               onChange={(e) => setUsername(e.target.value)}
               placeholder="e.g. alice (or leave blank for admin)"
               autoFocus
-              className="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition"
+              className="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-slate-600 outline-hidden transition"
             />
           </div>
         )}
@@ -129,11 +129,11 @@ function LoginForm() {
             placeholder="••••••••••••"
             required
             autoFocus={!isLdap}
-            className="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition"
+            className="w-full bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-slate-600 outline-hidden transition"
           />
           {!isLdap ? (
             <p className="text-[11px] text-slate-500 mt-1.5">
-              Configured in <code className="text-sky-400 bg-sky-500/10 px-1 py-0.5 rounded font-mono">~/.config/eluvix/auth.json</code> or <code className="text-sky-400 bg-sky-500/10 px-1 py-0.5 rounded font-mono">ADMIN_PASSWORD</code>
+              Configured in <code className="text-sky-400 bg-sky-500/10 px-1 py-0.5 rounded-sm font-mono">~/.config/eluvix/auth.json</code> or <code className="text-sky-400 bg-sky-500/10 px-1 py-0.5 rounded-sm font-mono">ADMIN_PASSWORD</code>
             </p>
           ) : (
             <p className="text-[11px] text-slate-500 mt-1.5">

@@ -125,7 +125,7 @@ export default function NeuroSymbolicCrsNode({ id, data }: { id: string; data: a
             </div>
           </div>
         </div>
-        <span className="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold uppercase bg-purple-500/20 text-purple-300 border border-purple-500/40">
+        <span className="text-[9px] px-1.5 py-0.5 rounded-sm font-mono font-bold uppercase bg-purple-500/20 text-purple-300 border border-purple-500/40">
           0% FP VERIFIED
         </span>
       </div>
@@ -137,7 +137,7 @@ export default function NeuroSymbolicCrsNode({ id, data }: { id: string; data: a
               CRS Verification Policy
             </label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded p-1.5 text-white text-[10px] outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded-sm p-1.5 text-white text-[10px] outline-hidden"
               value={crsPolicy}
               onChange={(e) => {
                 const next = e.target.value;
@@ -155,7 +155,7 @@ export default function NeuroSymbolicCrsNode({ id, data }: { id: string; data: a
               Backward Slicer Engine
             </label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded p-1.5 text-white text-[10px] outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded-sm p-1.5 text-white text-[10px] outline-hidden"
               value={slicerMode}
               onChange={(e) => {
                 const next = e.target.value;
@@ -177,7 +177,7 @@ export default function NeuroSymbolicCrsNode({ id, data }: { id: string; data: a
             </label>
             <input
               type="text"
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded p-1.5 text-white text-[10px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded-sm p-1.5 text-white text-[10px] font-mono outline-hidden"
               value={targetSink}
               onChange={(e) => {
                 const next = e.target.value;
@@ -194,7 +194,7 @@ export default function NeuroSymbolicCrsNode({ id, data }: { id: string; data: a
               type="number"
               min={1}
               max={3600}
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded p-1.5 text-white text-[10px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded-sm p-1.5 text-white text-[10px] font-mono outline-hidden"
               value={stallThresholdSeconds}
               onChange={(e) => {
                 const next = Math.max(1, parseInt(e.target.value, 10) || 120);
@@ -208,7 +208,7 @@ export default function NeuroSymbolicCrsNode({ id, data }: { id: string; data: a
               Bit-Vector Width
             </label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded p-1.5 text-white text-[10px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded-sm p-1.5 text-white text-[10px] font-mono outline-hidden"
               value={defaultBitWidth}
               onChange={(e) => {
                 const next = parseInt(e.target.value, 10) || 16;
@@ -230,7 +230,7 @@ export default function NeuroSymbolicCrsNode({ id, data }: { id: string; data: a
               Sanitizer Shadow Arch
             </label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded p-1.5 text-white text-[10px] outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded-sm p-1.5 text-white text-[10px] outline-hidden"
               value={sanitizerArch}
               onChange={(e) => {
                 const next = e.target.value;
@@ -248,7 +248,7 @@ export default function NeuroSymbolicCrsNode({ id, data }: { id: string; data: a
               Shadow Poison Trap
             </label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded p-1.5 text-white text-[10px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded-sm p-1.5 text-white text-[10px] font-mono outline-hidden"
               value={sampleShadowByte}
               onChange={(e) => {
                 const next = e.target.value;
@@ -264,10 +264,10 @@ export default function NeuroSymbolicCrsNode({ id, data }: { id: string; data: a
           </div>
         </div>
 
-        <div className="rounded bg-gray-950/90 border border-purple-500/30 p-2 font-mono text-[10px] space-y-1">
+        <div className="rounded-sm bg-gray-950/90 border border-purple-500/30 p-2 font-mono text-[10px] space-y-1">
           <div className="flex items-center justify-between text-purple-300 font-bold">
             <span>ANALYTICAL SHADOW &amp; BV MATH</span>
-            <span className="text-[9px] px-1 rounded bg-purple-500/20 text-purple-300">EXACT</span>
+            <span className="text-[9px] px-1 rounded-sm bg-purple-500/20 text-purple-300">EXACT</span>
           </div>
           <div className="flex justify-between text-gray-400">
             <span>ShadowAddr ((addr &gt;&gt; 3) + Off):</span>

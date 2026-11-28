@@ -111,11 +111,11 @@ export default function PaperclipBridgeNode({ id, data }: { id: string; data: an
   };
 
   return (
-    <div className="w-80 rounded-xl border border-amber-500/40 bg-zinc-900/95 p-3 text-xs text-zinc-100 shadow-lg backdrop-blur">
-      <Handle type="target" position={Position.Left} className="!bg-amber-400" />
+    <div className="w-80 rounded-xl border border-amber-500/40 bg-zinc-900/95 p-3 text-xs text-zinc-100 shadow-lg backdrop-blur-sm">
+      <Handle type="target" position={Position.Left} className="bg-amber-400!" />
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-amber-500/20 text-[11px] font-bold text-amber-300">
+          <span className="inline-flex h-5 w-5 items-center justify-center rounded-sm bg-amber-500/20 text-[11px] font-bold text-amber-300">
             PC
           </span>
           <div>
@@ -145,13 +145,13 @@ export default function PaperclipBridgeNode({ id, data }: { id: string; data: an
             <label className="block text-[10px] text-zinc-400">Paperclip URL</label>
             <div className="flex items-center gap-1.5">
               {probeState.ok === true && (
-                <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-medium text-emerald-300">
+                <span className="rounded-sm bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-medium text-emerald-300">
                   Live {probeState.latencyMs != null ? `${probeState.latencyMs}ms` : ''}
                 </span>
               )}
               {probeState.ok === false && (
                 <span
-                  className="max-w-[110px] truncate rounded bg-rose-500/20 px-1.5 py-0.5 text-[9px] font-medium text-rose-300"
+                  className="max-w-[110px] truncate rounded-sm bg-rose-500/20 px-1.5 py-0.5 text-[9px] font-medium text-rose-300"
                   title={probeState.error}
                 >
                   {probeState.error || 'Offline'}
@@ -161,7 +161,7 @@ export default function PaperclipBridgeNode({ id, data }: { id: string; data: an
                 type="button"
                 onClick={runHealthProbe}
                 disabled={probeState.checking}
-                className="rounded border border-zinc-700 bg-zinc-950 px-1.5 py-0.5 text-[9px] text-zinc-200 hover:border-amber-400/60"
+                className="rounded-sm border border-zinc-700 bg-zinc-950 px-1.5 py-0.5 text-[9px] text-zinc-200 hover:border-amber-400/60"
               >
                 {probeState.checking ? 'Probing…' : 'Probe'}
               </button>
@@ -174,7 +174,7 @@ export default function PaperclipBridgeNode({ id, data }: { id: string; data: an
               setPaperclipBaseUrl(e.target.value);
               commit({ paperclipBaseUrl: e.target.value });
             }}
-            className="mt-0.5 w-full rounded border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px]"
+            className="mt-0.5 w-full rounded-sm border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px]"
           />
         </div>
 
@@ -188,7 +188,7 @@ export default function PaperclipBridgeNode({ id, data }: { id: string; data: an
                 setTrustHeadersFrom(v);
                 commit({ trustHeadersFrom: v });
               }}
-              className="mt-0.5 w-full rounded border border-zinc-700 bg-zinc-950 px-1.5 py-1 text-[11px]"
+              className="mt-0.5 w-full rounded-sm border border-zinc-700 bg-zinc-950 px-1.5 py-1 text-[11px]"
             >
               <option value="scoped-key">Scoped elx_ Key</option>
               <option value="loopback">Loopback Host</option>
@@ -209,7 +209,7 @@ export default function PaperclipBridgeNode({ id, data }: { id: string; data: an
                   },
                 });
               }}
-              className="mt-0.5 w-full rounded border border-zinc-700 bg-zinc-950 px-1.5 py-1 text-[11px]"
+              className="mt-0.5 w-full rounded-sm border border-zinc-700 bg-zinc-950 px-1.5 py-1 text-[11px]"
             >
               {TIER_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -247,7 +247,7 @@ export default function PaperclipBridgeNode({ id, data }: { id: string; data: an
                 setBudgetAction(v);
                 commit({ budgetPressure: { thresholdPct: budgetThresholdPct, action: v } });
               }}
-              className="mt-0.5 w-full rounded border border-zinc-700 bg-zinc-950 px-1.5 py-1 text-[11px]"
+              className="mt-0.5 w-full rounded-sm border border-zinc-700 bg-zinc-950 px-1.5 py-1 text-[11px]"
             >
               <option value="cascade-cheaper">Cascade Cheaper</option>
               <option value="local-only">Force Local</option>
@@ -298,11 +298,11 @@ export default function PaperclipBridgeNode({ id, data }: { id: string; data: an
             <div className="flex items-center gap-1.5">
               <label className="block text-[10px] text-zinc-400">HMAC Secret (Optional)</label>
               {/^(env|file|bao|vault|keychain):/i.test(hmacSecret.trim()) ? (
-                <span className="rounded bg-emerald-500/20 px-1 py-0.2 text-[9px] font-medium text-emerald-300">
+                <span className="rounded-sm bg-emerald-500/20 px-1 py-0.2 text-[9px] font-medium text-emerald-300">
                   SecretRef
                 </span>
               ) : (data as any)?.hmacSecretConfigured && !hmacSecret.trim() ? (
-                <span className="rounded bg-amber-500/20 px-1 py-0.2 text-[9px] font-medium text-amber-300">
+                <span className="rounded-sm bg-amber-500/20 px-1 py-0.2 text-[9px] font-medium text-amber-300">
                   Stored
                 </span>
               ) : null}
@@ -332,12 +332,12 @@ export default function PaperclipBridgeNode({ id, data }: { id: string; data: an
               setHmacSecret(val);
               commit({ hmacSecret: val.trim() ? val.trim() : undefined });
             }}
-            className="mt-0.5 w-full rounded border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px]"
+            className="mt-0.5 w-full rounded-sm border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px]"
           />
         </div>
       </div>
 
-      <Handle type="source" position={Position.Right} className="!bg-amber-400" />
+      <Handle type="source" position={Position.Right} className="bg-amber-400!" />
     </div>
   );
 }

@@ -69,7 +69,7 @@ export default function MemoryNode({ id, data }: { id: string; data: any }) {
             <div className="text-[10px] text-gray-400 font-mono">OpenViking / Graphiti / LightRAG / Mem0 / Claude-Mem</div>
           </div>
         </div>
-        <span className="text-[10px] bg-purple-500/20 text-purple-300 px-1.5 py-0.5 rounded font-mono uppercase">
+        <span className="text-[10px] bg-purple-500/20 text-purple-300 px-1.5 py-0.5 rounded-sm font-mono uppercase">
           {provider}
         </span>
       </div>
@@ -79,7 +79,7 @@ export default function MemoryNode({ id, data }: { id: string; data: any }) {
           <div>
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Provider</label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded p-1.5 text-white text-[11px] outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden"
               value={provider}
               onChange={(e) => {
                 const next = e.target.value;
@@ -124,7 +124,7 @@ export default function MemoryNode({ id, data }: { id: string; data: any }) {
           <div>
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Tier Depth</label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded p-1.5 text-white text-[11px] outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden"
               value={readingLevel}
               onChange={(e) => {
                 setReadingLevel(e.target.value);
@@ -143,7 +143,7 @@ export default function MemoryNode({ id, data }: { id: string; data: any }) {
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Endpoint URL</label>
             <input
               type="text"
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
               value={endpoint}
               onChange={(e) => {
                 setEndpoint(e.target.value);
@@ -164,7 +164,7 @@ export default function MemoryNode({ id, data }: { id: string; data: any }) {
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Recall Budget (tok)</label>
             <input
               type="number"
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
               value={recallBudgetTokens}
               onChange={(e) => {
                 const v = Math.max(100, parseInt(e.target.value || '600', 10));
@@ -176,7 +176,7 @@ export default function MemoryNode({ id, data }: { id: string; data: any }) {
           <div>
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Cloud Egress Guard</label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded p-1.5 text-white text-[11px] outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden"
               value={allowCloudEgress ? 'allow' : cloudMode}
               onChange={(e) => {
                 const v = e.target.value;
@@ -197,7 +197,7 @@ export default function MemoryNode({ id, data }: { id: string; data: any }) {
           </div>
         </div>
 
-        <label className="flex items-center gap-1.5 cursor-pointer text-[11px] bg-gray-950/80 p-2 rounded border border-gray-800">
+        <label className="flex items-center gap-1.5 cursor-pointer text-[11px] bg-gray-950/80 p-2 rounded-sm border border-gray-800">
           <input
             type="checkbox"
             checked={writeBack}

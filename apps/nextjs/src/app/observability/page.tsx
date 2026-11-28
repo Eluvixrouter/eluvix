@@ -316,7 +316,7 @@ export default function ObservabilityPage() {
             <button
               onClick={handleSendTestPing}
               disabled={testPingLoading}
-              className="bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-bold text-xs px-3 py-1.5 rounded-lg shadow transition flex items-center gap-1.5"
+              className="bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-bold text-xs px-3 py-1.5 rounded-lg shadow-sm transition flex items-center gap-1.5"
             >
               <span className={testPingLoading ? 'animate-spin' : ''}>⚡</span>
               <span>{testPingLoading ? 'Pinging...' : 'Send Test Ping'}</span>
@@ -338,13 +338,13 @@ export default function ObservabilityPage() {
             </Link>
             <Link
               href="/editor"
-              className="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs px-3 py-1.5 rounded-lg shadow transition flex items-center gap-1"
+              className="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs px-3 py-1.5 rounded-lg shadow-sm transition flex items-center gap-1"
             >
               <span>🔀</span> Editor
             </Link>
             <Link
               href="/playground"
-              className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs px-3 py-1.5 rounded-lg shadow transition flex items-center gap-1"
+              className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs px-3 py-1.5 rounded-lg shadow-sm transition flex items-center gap-1"
             >
               <span>🧪</span> Playground
             </Link>
@@ -393,7 +393,7 @@ export default function ObservabilityPage() {
               </div>
               <div className="mt-1">
                 <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-sm ${
                     summary.avgLatencyMs < 500
                       ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
                       : summary.avgLatencyMs < 2000
@@ -477,7 +477,7 @@ export default function ObservabilityPage() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-indigo-400 uppercase tracking-wider">Disaggregated Latency &amp; Goodput</span>
-                <span className="bg-indigo-950 text-indigo-300 text-[10px] px-2 py-0.5 rounded border border-indigo-800 font-mono font-semibold">
+                <span className="bg-indigo-950 text-indigo-300 text-[10px] px-2 py-0.5 rounded-sm border border-indigo-800 font-mono font-semibold">
                   RDMA / RoCEv2 Aware
                 </span>
               </div>
@@ -495,7 +495,7 @@ export default function ObservabilityPage() {
             <div className="bg-slate-950/80 border border-slate-800 rounded-lg p-4">
               <div className="flex justify-between items-center text-xs text-slate-400">
                 <span>Time to First Token (TTFT)</span>
-                <span className="bg-sky-950 text-sky-400 text-[10px] px-1.5 py-0.5 rounded border border-sky-800">Prefill</span>
+                <span className="bg-sky-950 text-sky-400 text-[10px] px-1.5 py-0.5 rounded-sm border border-sky-800">Prefill</span>
               </div>
               <div className="mt-2 text-2xl font-bold text-sky-400 font-mono">
                 {summary.p50TtftMs ?? 0} <span className="text-xs text-slate-400 font-normal">ms (p50)</span>
@@ -509,7 +509,7 @@ export default function ObservabilityPage() {
             <div className="bg-slate-950/80 border border-slate-800 rounded-lg p-4">
               <div className="flex justify-between items-center text-xs text-slate-400">
                 <span>Inter-Token Latency (ITL)</span>
-                <span className="bg-emerald-950 text-emerald-400 text-[10px] px-1.5 py-0.5 rounded border border-emerald-800">Decode</span>
+                <span className="bg-emerald-950 text-emerald-400 text-[10px] px-1.5 py-0.5 rounded-sm border border-emerald-800">Decode</span>
               </div>
               <div className="mt-2 text-2xl font-bold text-emerald-400 font-mono">
                 {summary.p50ItlMs ?? 0} <span className="text-xs text-slate-400 font-normal">ms/tok (p50)</span>
@@ -578,7 +578,7 @@ export default function ObservabilityPage() {
                       {node.name}
                     </span>
                     <span
-                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1 ${
+                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded-sm flex items-center gap-1 ${
                         node.status === 'online'
                           ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
                           : node.status === 'degraded'
@@ -737,7 +737,7 @@ export default function ObservabilityPage() {
                       <td className="p-2.5 font-mono text-slate-300">{run.issueId || '—'}</td>
                       <td className="p-2.5 font-mono text-slate-300">{run.agentId || '—'}</td>
                       <td className="p-2.5">
-                        <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 text-[10px]">
+                        <span className="px-1.5 py-0.5 rounded-sm bg-slate-800 text-slate-200 text-[10px]">
                           {run.priority || 'default'}
                         </span>
                       </td>
@@ -773,7 +773,7 @@ export default function ObservabilityPage() {
                   <button
                     key={mode}
                     onClick={() => setStatusFilter(mode)}
-                    className={`px-2.5 py-1 rounded font-medium transition capitalize ${
+                    className={`px-2.5 py-1 rounded-sm font-medium transition capitalize ${
                       statusFilter === mode
                         ? 'bg-sky-500 text-slate-950 font-bold'
                         : 'text-slate-400 hover:text-slate-200'
@@ -811,7 +811,7 @@ export default function ObservabilityPage() {
               placeholder="Search logs by model, upstream ID, status..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-sky-500 font-sans"
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-hidden focus:border-sky-500 font-sans"
             />
           </div>
 
@@ -846,7 +846,7 @@ export default function ObservabilityPage() {
                       <tr key={log.id} className="hover:bg-slate-900/60 transition">
                         <td className="p-3">
                           <span
-                            className={`font-mono text-[11px] font-bold px-1.5 py-0.5 rounded ${
+                            className={`font-mono text-[11px] font-bold px-1.5 py-0.5 rounded-sm ${
                               isSuccess
                                 ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
                                 : 'bg-rose-950 text-rose-400 border border-rose-800'
@@ -862,7 +862,7 @@ export default function ObservabilityPage() {
                           <div className="flex items-center gap-1.5">
                             <span>{log.model}</span>
                             {log.model === 'auto' && (
-                              <span className="bg-sky-950 text-sky-400 border border-sky-800 text-[10px] px-1 py-0.2 rounded font-bold">
+                              <span className="bg-sky-950 text-sky-400 border border-sky-800 text-[10px] px-1 py-0.2 rounded-sm font-bold">
                                 auto
                               </span>
                             )}
@@ -920,13 +920,13 @@ export default function ObservabilityPage() {
 
         {/* Modal for Log Inspection */}
         {selectedLog && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
             <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-lg w-full p-6 shadow-2xl relative">
               <div className="flex justify-between items-center pb-3 border-b border-slate-800">
                 <h3 className="font-bold text-white text-sm flex items-center gap-2">
                   <span>Log Inspector #{selectedLog.id}</span>
                   <span
-                    className={`text-xs px-2 py-0.5 rounded font-mono ${
+                    className={`text-xs px-2 py-0.5 rounded-sm font-mono ${
                       selectedLog.status === 200
                         ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
                         : 'bg-rose-950 text-rose-400 border border-rose-800'

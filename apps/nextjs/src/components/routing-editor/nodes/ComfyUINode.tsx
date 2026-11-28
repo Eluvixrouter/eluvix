@@ -276,7 +276,7 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
   const cliCommandPreview = `python main.py --listen 127.0.0.1 --port ${portNum} --${vramMode}${reserveFlag}`;
 
   return (
-    <div className="bg-fuchsia-950/85 border-2 border-fuchsia-500/80 rounded-lg p-4 shadow-xl w-80 text-white backdrop-blur-sm relative">
+    <div className="bg-fuchsia-950/85 border-2 border-fuchsia-500/80 rounded-lg p-4 shadow-xl w-80 text-white backdrop-blur-xs relative">
       <Handle
         type="target"
         position={Position.Left}
@@ -297,7 +297,7 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
           </div>
         </div>
         <span
-          className={`text-[10px] px-1.5 py-0.5 rounded font-mono uppercase ${
+          className={`text-[10px] px-1.5 py-0.5 rounded-sm font-mono uppercase ${
             status === 'online'
               ? 'bg-emerald-900/70 text-emerald-300 border border-emerald-600/50'
               : status === 'cached'
@@ -326,7 +326,7 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
           <div className="flex gap-1.5">
             <input
               type="text"
-              className="nodrag flex-1 bg-gray-950 border border-gray-800 rounded p-1.5 text-white font-mono text-[11px] focus:outline-none focus:border-fuchsia-400 transition-colors"
+              className="nodrag flex-1 bg-gray-950 border border-gray-800 rounded-sm p-1.5 text-white font-mono text-[11px] focus:outline-hidden focus:border-fuchsia-400 transition-colors"
               value={endpoint}
               onChange={(e) => {
                 setEndpoint(e.target.value);
@@ -337,7 +337,7 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
             <button
               type="button"
               onClick={() => probeModels(endpoint)}
-              className="nodrag px-2 py-1 bg-fuchsia-900/60 hover:bg-fuchsia-800/80 border border-fuchsia-600/50 rounded text-[11px] text-fuchsia-200 transition-colors"
+              className="nodrag px-2 py-1 bg-fuchsia-900/60 hover:bg-fuchsia-800/80 border border-fuchsia-600/50 rounded-sm text-[11px] text-fuchsia-200 transition-colors"
               title="Query ComfyUI /models/checkpoints and /models/diffusion_models"
             >
               ↻
@@ -351,7 +351,7 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
             Workflow DAG Preset
           </label>
           <select
-            className="nodrag w-full bg-gray-950 border border-gray-800 rounded p-1.5 text-fuchsia-200 font-mono text-[11px] focus:outline-none focus:border-fuchsia-400"
+            className="nodrag w-full bg-gray-950 border border-gray-800 rounded-sm p-1.5 text-fuchsia-200 font-mono text-[11px] focus:outline-hidden focus:border-fuchsia-400"
             value={workflowPreset}
             onChange={(e) => {
               const nextPreset = e.target.value as WorkflowPreset;
@@ -384,7 +384,7 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
             )}
           </div>
           <select
-            className="nodrag w-full bg-gray-950 border border-gray-800 rounded p-1.5 text-fuchsia-200 font-mono text-[11px] focus:outline-none focus:border-fuchsia-400"
+            className="nodrag w-full bg-gray-950 border border-gray-800 rounded-sm p-1.5 text-fuchsia-200 font-mono text-[11px] focus:outline-hidden focus:border-fuchsia-400"
             value={selectedModel}
             onChange={(e) => handleModelSelect(e.target.value)}
           >
@@ -403,7 +403,7 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
 
         {/* Expandable Discovered Checkpoint Catalog */}
         {expanded && details.length > 0 && (
-          <div className="nodrag max-h-32 overflow-y-auto bg-gray-950/90 border border-fuchsia-900/60 rounded p-1.5 space-y-1">
+          <div className="nodrag max-h-32 overflow-y-auto bg-gray-950/90 border border-fuchsia-900/60 rounded-sm p-1.5 space-y-1">
             {details.map((d) => {
               const isSelected = selectedModel === d.id;
               return (
@@ -411,7 +411,7 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
                   key={d.id}
                   type="button"
                   onClick={() => handleModelSelect(d.id)}
-                  className={`w-full text-left p-1.5 rounded border transition-colors flex flex-col gap-0.5 ${
+                  className={`w-full text-left p-1.5 rounded-sm border transition-colors flex flex-col gap-0.5 ${
                     isSelected
                       ? 'bg-fuchsia-900/50 border-fuchsia-500/70'
                       : 'bg-gray-900/60 border-gray-800 hover:border-fuchsia-700/50'
@@ -422,7 +422,7 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
                       {d.id}
                     </span>
                     {d.recipe && (
-                      <span className="text-[9px] px-1 py-0.2 rounded bg-fuchsia-950 text-fuchsia-300 border border-fuchsia-700/40 font-mono shrink-0">
+                      <span className="text-[9px] px-1 py-0.2 rounded-sm bg-fuchsia-950 text-fuchsia-300 border border-fuchsia-700/40 font-mono shrink-0">
                         {d.recipe}
                       </span>
                     )}
@@ -434,7 +434,7 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
         )}
 
         {/* Diffusion Sampler, GPU VRAM Coordinator & Loopback Drawer */}
-        <div className="bg-gray-950/80 border border-fuchsia-900/50 rounded p-2 space-y-2">
+        <div className="bg-gray-950/80 border border-fuchsia-900/50 rounded-sm p-2 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-fuchsia-300 flex items-center gap-1">
               <span>🎛️</span> Sampler, VRAM &amp; Loopback
@@ -452,7 +452,7 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
             <div>
               <label className="text-[10px] text-gray-400 block mb-0.5">Sampler</label>
               <select
-                className="nodrag w-full bg-gray-900 border border-gray-800 rounded p-1 text-[10px] font-mono text-fuchsia-200"
+                className="nodrag w-full bg-gray-900 border border-gray-800 rounded-sm p-1 text-[10px] font-mono text-fuchsia-200"
                 value={samplerName}
                 onChange={(e) => {
                   setSamplerName(e.target.value);
@@ -470,7 +470,7 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
             <div>
               <label className="text-[10px] text-gray-400 block mb-0.5">VRAM Policy</label>
               <select
-                className="nodrag w-full bg-gray-900 border border-gray-800 rounded p-1 text-[10px] font-mono text-fuchsia-200"
+                className="nodrag w-full bg-gray-900 border border-gray-800 rounded-sm p-1 text-[10px] font-mono text-fuchsia-200"
                 value={vramMode}
                 onChange={(e) => {
                   const val = e.target.value as VramMode;
@@ -496,7 +496,7 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
                     type="number"
                     min={1}
                     max={100}
-                    className="nodrag w-full bg-gray-900 border border-gray-800 rounded p-1 text-[10px] font-mono text-white"
+                    className="nodrag w-full bg-gray-900 border border-gray-800 rounded-sm p-1 text-[10px] font-mono text-white"
                     value={steps}
                     onChange={(e) => {
                       const v = Math.max(1, Math.min(100, Number(e.target.value) || 20));
@@ -512,7 +512,7 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
                     step={0.5}
                     min={1}
                     max={30}
-                    className="nodrag w-full bg-gray-900 border border-gray-800 rounded p-1 text-[10px] font-mono text-white"
+                    className="nodrag w-full bg-gray-900 border border-gray-800 rounded-sm p-1 text-[10px] font-mono text-white"
                     value={cfg}
                     onChange={(e) => {
                       const v = Math.max(1, Math.min(30, Number(e.target.value) || 3.5));
@@ -524,7 +524,7 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
                 <div>
                   <label className="text-[10px] text-gray-400 block mb-0.5">Scheduler</label>
                   <select
-                    className="nodrag w-full bg-gray-900 border border-gray-800 rounded p-1 text-[10px] font-mono text-fuchsia-200"
+                    className="nodrag w-full bg-gray-900 border border-gray-800 rounded-sm p-1 text-[10px] font-mono text-fuchsia-200"
                     value={scheduler}
                     onChange={(e) => {
                       setScheduler(e.target.value);
@@ -543,7 +543,7 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
                 <div>
                   <label className="text-[10px] text-gray-400 block mb-0.5">Resolution</label>
                   <select
-                    className="nodrag w-full bg-gray-900 border border-gray-800 rounded p-1 text-[10px] font-mono text-fuchsia-200"
+                    className="nodrag w-full bg-gray-900 border border-gray-800 rounded-sm p-1 text-[10px] font-mono text-fuchsia-200"
                     value={`${width}x${height}`}
                     onChange={(e) => {
                       const [w, h] = e.target.value.split('x').map(Number);
@@ -567,7 +567,7 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
                     type="number"
                     min={0}
                     max={64}
-                    className="nodrag w-full bg-gray-900 border border-gray-800 rounded p-1 text-[10px] font-mono text-white"
+                    className="nodrag w-full bg-gray-900 border border-gray-800 rounded-sm p-1 text-[10px] font-mono text-white"
                     value={reserveVramGb}
                     onChange={(e) => {
                       const v = Math.max(0, Math.min(64, Number(e.target.value) || 0));
@@ -583,7 +583,7 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
                   ArtCraft Suite Post-Process Handoff (Pillar 3)
                 </label>
                 <select
-                  className="nodrag w-full bg-gray-900 border border-gray-800 rounded p-1 text-[10px] font-mono text-fuchsia-200"
+                  className="nodrag w-full bg-gray-900 border border-gray-800 rounded-sm p-1 text-[10px] font-mono text-fuchsia-200"
                   value={postProcessArtCraftApp}
                   onChange={(e) => {
                     setPostProcessArtCraftApp(e.target.value);
@@ -605,7 +605,7 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
                 </label>
                 <input
                   type="text"
-                  className="nodrag w-full bg-gray-900 border border-gray-800 rounded p-1 text-[10px] font-mono text-white"
+                  className="nodrag w-full bg-gray-900 border border-gray-800 rounded-sm p-1 text-[10px] font-mono text-white"
                   value={loopbackEluvixUrl}
                   onChange={(e) => {
                     setLoopbackEluvixUrl(e.target.value);
@@ -628,7 +628,7 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
                 <span>Expose comfyui-mcp to Connected Agent Harnesses</span>
               </label>
 
-              <div className="bg-black/60 rounded p-1.5 border border-gray-800">
+              <div className="bg-black/60 rounded-sm p-1.5 border border-gray-800">
                 <div className="text-[9px] text-gray-400 mb-0.5 font-mono">Launch Command:</div>
                 <div className="text-[9px] text-fuchsia-300 font-mono break-all select-all">
                   {cliCommandPreview}
@@ -639,12 +639,12 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
 
           {/* Active Pillar Badges */}
           <div className="flex flex-wrap gap-1 pt-0.5">
-            <span className="text-[9px] bg-fuchsia-950/80 text-fuchsia-300 border border-fuchsia-700/50 px-1.5 py-0.2 rounded font-mono">
+            <span className="text-[9px] bg-fuchsia-950/80 text-fuchsia-300 border border-fuchsia-700/50 px-1.5 py-0.2 rounded-sm font-mono">
               🖼️ /v1/images
             </span>
             {status === 'online' && (
               <span
-                className="text-[9px] bg-emerald-950/80 text-emerald-300 border border-emerald-700/50 px-1.5 py-0.2 rounded font-mono"
+                className="text-[9px] bg-emerald-950/80 text-emerald-300 border border-emerald-700/50 px-1.5 py-0.2 rounded-sm font-mono"
                 title="Live ComfyUI Queue (Running / Pending)"
               >
                 ⏳ Q {queueRunning}/{queuePending}
@@ -652,7 +652,7 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
             )}
             {vramFreeGb !== null && (
               <span
-                className="text-[9px] bg-sky-950/80 text-sky-300 border border-sky-700/50 px-1.5 py-0.2 rounded font-mono"
+                className="text-[9px] bg-sky-950/80 text-sky-300 border border-sky-700/50 px-1.5 py-0.2 rounded-sm font-mono"
                 title={
                   vramTotalGb !== null
                     ? `Free GPU VRAM: ${vramFreeGb} GB / ${vramTotalGb} GB`
@@ -663,17 +663,17 @@ export default function ComfyUINode({ id, data }: { id: string; data: any }) {
               </span>
             )}
             {reserveVramGb > 0 && (
-              <span className="text-[9px] bg-cyan-950/70 text-cyan-300 border border-cyan-700/50 px-1.5 py-0.2 rounded font-mono">
+              <span className="text-[9px] bg-cyan-950/70 text-cyan-300 border border-cyan-700/50 px-1.5 py-0.2 rounded-sm font-mono">
                 ⚡ --reserve-vram {reserveVramGb}G
               </span>
             )}
             {postProcessArtCraftApp && (
-              <span className="text-[9px] bg-amber-950/70 text-amber-300 border border-amber-700/50 px-1.5 py-0.2 rounded font-mono">
+              <span className="text-[9px] bg-amber-950/70 text-amber-300 border border-amber-700/50 px-1.5 py-0.2 rounded-sm font-mono">
                 🎨 → {postProcessArtCraftApp}
               </span>
             )}
             {data?.comfyui?.promptEnhancerUpstreamId && (
-              <span className="text-[9px] bg-emerald-950/70 text-emerald-300 border border-emerald-700/50 px-1.5 py-0.2 rounded font-mono">
+              <span className="text-[9px] bg-emerald-950/70 text-emerald-300 border border-emerald-700/50 px-1.5 py-0.2 rounded-sm font-mono">
                 🧠 LLM Prompt Enhancer
               </span>
             )}

@@ -77,7 +77,7 @@ export default function SpeculativeCascadeNode({ id, data }: { id: string; data:
             </div>
           </div>
         </div>
-        <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded font-mono uppercase">
+        <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-sm font-mono uppercase">
           Cascade
         </span>
       </div>
@@ -119,7 +119,7 @@ export default function SpeculativeCascadeNode({ id, data }: { id: string; data:
                 setMaxDraftLatencyMs(v);
                 syncData({ maxDraftLatencyMs: v });
               }}
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
             />
           </div>
           <div>
@@ -133,7 +133,7 @@ export default function SpeculativeCascadeNode({ id, data }: { id: string; data:
                 setShadowSampleRate(v);
                 syncData({ shadowSampleRate: v });
               }}
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-amber-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-amber-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
             >
               <option value="0">Off (0%)</option>
               <option value="0.05">5% Sample</option>
@@ -153,7 +153,7 @@ export default function SpeculativeCascadeNode({ id, data }: { id: string; data:
                 setValidateJsonSchema(e.target.checked);
                 syncData({ validateJsonSchema: e.target.checked });
               }}
-              className="nodrag rounded bg-gray-950 border-gray-700 accent-emerald-500"
+              className="nodrag rounded-sm bg-gray-950 border-gray-700 accent-emerald-500"
             />
             <span>JSON Schema Gate</span>
           </label>
@@ -165,14 +165,14 @@ export default function SpeculativeCascadeNode({ id, data }: { id: string; data:
                 setValidateCodeFences(e.target.checked);
                 syncData({ validateCodeFences: e.target.checked });
               }}
-              className="nodrag rounded bg-gray-950 border-gray-700 accent-emerald-500"
+              className="nodrag rounded-sm bg-gray-950 border-gray-700 accent-emerald-500"
             />
             <span>Code Fence Gate</span>
           </label>
         </div>
 
         <div className="pt-1.5 border-t border-gray-800 space-y-1.5 font-mono text-[10px]">
-          <div className="relative flex items-center justify-between px-2 py-1 rounded bg-emerald-950/40 border border-emerald-700/40 text-emerald-300">
+          <div className="relative flex items-center justify-between px-2 py-1 rounded-sm bg-emerald-950/40 border border-emerald-700/40 text-emerald-300">
             <span>#draft ($0 Local Buffer)</span>
             <Handle
               type="source"
@@ -182,7 +182,7 @@ export default function SpeculativeCascadeNode({ id, data }: { id: string; data:
               title="#draft ($0 Local Fast Model)"
             />
           </div>
-          <div className="relative flex items-center justify-between px-2 py-1 rounded bg-sky-950/40 border border-sky-700/40 text-sky-300">
+          <div className="relative flex items-center justify-between px-2 py-1 rounded-sm bg-sky-950/40 border border-sky-700/40 text-sky-300">
             <span>#verifier (Frontier Escalate)</span>
             <Handle
               type="source"
@@ -192,7 +192,7 @@ export default function SpeculativeCascadeNode({ id, data }: { id: string; data:
               title="#verifier (Frontier Verifier)"
             />
           </div>
-          <div className="relative flex items-center justify-between px-2 py-1 rounded bg-amber-950/40 border border-amber-700/40 text-amber-300">
+          <div className="relative flex items-center justify-between px-2 py-1 rounded-sm bg-amber-950/40 border border-amber-700/40 text-amber-300">
             <span>#shadow-student (DPO/SFT)</span>
             <Handle
               type="source"

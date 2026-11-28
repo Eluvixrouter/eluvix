@@ -37,7 +37,7 @@ export default function RootLayout({
             </Link>
 
             <nav className="hidden md:flex items-center gap-5 text-sm font-medium text-slate-300">
-              <Link href="/app" className="text-sky-400 font-bold hover:text-sky-300 transition-colors flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-500/20 shadow-sm">
+              <Link href="/app" className="text-sky-400 font-bold hover:text-sky-300 transition-colors flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-500/20 shadow-xs">
                 <span>⚡</span> Live App Demo
               </Link>
               <Link href="/docs/getting-started" className="hover:text-sky-400 transition-colors">Documentation</Link>
@@ -90,10 +90,10 @@ export default function RootLayout({
                   The sovereign tokenomics mitigation and privacy-first AI routing gateway. Defends individuals and agent fleets against runaway cloud token costs and intrusive data harvesting.
                 </p>
                 <div className="flex items-center gap-2 pt-2">
-                  <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                     Sovereign Local-First
                   </span>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/20">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/20">
                     MIT Licensed
                   </span>
                 </div>

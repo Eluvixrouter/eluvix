@@ -376,7 +376,7 @@ export default function HarnessWorkbench({
     <div
       className={
         variant === 'modal'
-          ? 'fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4'
+          ? 'fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4'
           : 'flex flex-col h-full w-full bg-slate-950 text-slate-100'
       }
     >
@@ -397,7 +397,7 @@ export default function HarnessWorkbench({
             >
               <span>🗂️</span>
               <span className="hidden sm:inline">Conversations</span>
-              <span className="bg-indigo-500/20 text-indigo-300 px-1.5 py-0.2 rounded text-[10px] font-mono">
+              <span className="bg-indigo-500/20 text-indigo-300 px-1.5 py-0.2 rounded-sm text-[10px] font-mono">
                 {sessions.length}
               </span>
             </button>
@@ -407,7 +407,7 @@ export default function HarnessWorkbench({
               <div>
                 <div className="text-xs font-bold text-indigo-300 flex items-center gap-1.5">
                   <span>{activeCatalog.name}</span>
-                  <span className="text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-1.5 py-0.5 rounded font-mono">
+                  <span className="text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-1.5 py-0.5 rounded-sm font-mono">
                     {activeCatalog.badge}
                   </span>
                 </div>
@@ -425,7 +425,7 @@ export default function HarnessWorkbench({
               <select
                 value={selectedKind}
                 onChange={e => handleSelectHarnessKind(e.target.value)}
-                className="bg-slate-950 border border-slate-700 focus:border-indigo-500 rounded-lg px-2.5 py-1 text-xs text-indigo-300 font-mono outline-none"
+                className="bg-slate-950 border border-slate-700 focus:border-indigo-500 rounded-lg px-2.5 py-1 text-xs text-indigo-300 font-mono outline-hidden"
               >
                 {HARNESS_CATALOG.map(h => (
                   <option key={h.kind} value={h.kind}>
@@ -440,7 +440,7 @@ export default function HarnessWorkbench({
               <select
                 value={agentId}
                 onChange={e => setAgentId(e.target.value)}
-                className="bg-slate-950 border border-slate-700 focus:border-indigo-500 rounded-lg px-2.5 py-1 text-xs text-emerald-300 font-mono outline-none"
+                className="bg-slate-950 border border-slate-700 focus:border-indigo-500 rounded-lg px-2.5 py-1 text-xs text-emerald-300 font-mono outline-hidden"
               >
                 {activeCatalog.personas.map(p => (
                   <option key={p.id} value={p.id}>
@@ -467,7 +467,7 @@ export default function HarnessWorkbench({
               <>
                 <Link
                   href={popOutUrl}
-                  className="text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1 shadow"
+                  className="text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1 shadow-sm"
                 >
                   <span>↗</span>
                   <span>Deep Studio (/harness)</span>
@@ -494,7 +494,7 @@ export default function HarnessWorkbench({
               <div className="p-3 border-b border-slate-800 space-y-2.5">
                 <button
                   onClick={startNewSession}
-                  className="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold py-2 px-3 rounded-lg transition flex items-center justify-center gap-1.5 shadow"
+                  className="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold py-2 px-3 rounded-lg transition flex items-center justify-center gap-1.5 shadow-sm"
                 >
                   <span>+</span>
                   <span>New {activeCatalog.kind} Session</span>
@@ -505,7 +505,7 @@ export default function HarnessWorkbench({
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                   placeholder="Search conversations..."
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 outline-none"
+                  className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 outline-hidden"
                 />
 
                 {/* Harness Filter Pills */}
@@ -555,12 +555,12 @@ export default function HarnessWorkbench({
                         </button>
                       </div>
                       <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono">
-                        <span className="bg-slate-800 text-indigo-300 px-1.5 py-0.5 rounded">
+                        <span className="bg-slate-800 text-indigo-300 px-1.5 py-0.5 rounded-sm">
                           {s.harness_kind || 'opencode'}/{s.agent_id || 'build'}
                         </span>
                         <div className="flex items-center gap-1.5">
                           {s.last_tier && (
-                            <span className="bg-emerald-950 text-emerald-300 border border-emerald-700/40 px-1 rounded">
+                            <span className="bg-emerald-950 text-emerald-300 border border-emerald-700/40 px-1 rounded-sm">
                               T{s.last_tier}
                             </span>
                           )}
@@ -586,7 +586,7 @@ export default function HarnessWorkbench({
                     <button
                       key={tool}
                       onClick={() => toggleTool(tool)}
-                      className={`text-[10px] font-mono px-2 py-0.5 rounded border transition ${
+                      className={`text-[10px] font-mono px-2 py-0.5 rounded-sm border transition ${
                         enabled
                           ? 'bg-emerald-950/70 border-emerald-500/50 text-emerald-300'
                           : 'bg-slate-900 border-slate-800 text-slate-500 line-through'
@@ -679,7 +679,7 @@ export default function HarnessWorkbench({
                             >
                               <div className="flex items-center justify-between text-emerald-300 font-semibold">
                                 <span>{tc.function?.name || 'tool'}</span>
-                                <span className="text-[10px] bg-emerald-500/10 border border-emerald-500/30 px-1.5 py-0.2 rounded">
+                                <span className="text-[10px] bg-emerald-500/10 border border-emerald-500/30 px-1.5 py-0.2 rounded-sm">
                                   auto-approved
                                 </span>
                               </div>
@@ -697,27 +697,27 @@ export default function HarnessWorkbench({
                       {msgTrace && (
                         <div className="mt-2.5 pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
                           {msgTrace.harness && (
-                            <span className="bg-indigo-950 text-indigo-300 border border-indigo-700/40 px-1.5 py-0.5 rounded">
+                            <span className="bg-indigo-950 text-indigo-300 border border-indigo-700/40 px-1.5 py-0.5 rounded-sm">
                               ⚙️ {msgTrace.harness}
                             </span>
                           )}
                           {msgTrace.switchyardTier && (
-                            <span className="bg-sky-950 text-sky-300 border border-sky-700/40 px-1.5 py-0.5 rounded">
+                            <span className="bg-sky-950 text-sky-300 border border-sky-700/40 px-1.5 py-0.5 rounded-sm">
                               ⚡ Tier {msgTrace.switchyardTier}
                             </span>
                           )}
                           {msgTrace.prefixHash && (
-                            <span className="bg-purple-950 text-purple-300 border border-purple-700/40 px-1.5 py-0.5 rounded">
+                            <span className="bg-purple-950 text-purple-300 border border-purple-700/40 px-1.5 py-0.5 rounded-sm">
                               🔑 {msgTrace.prefixHash}
                             </span>
                           )}
                           {Number(msgTrace.guardRedactions) > 0 && (
-                            <span className="bg-amber-950 text-amber-300 border border-amber-600/40 px-1.5 py-0.5 rounded">
+                            <span className="bg-amber-950 text-amber-300 border border-amber-600/40 px-1.5 py-0.5 rounded-sm">
                               🛡️ {msgTrace.guardRedactions} PII Redacted
                             </span>
                           )}
                           {Number(msgTrace.guardInjections) > 0 && (
-                            <span className="bg-rose-950 text-rose-300 border border-rose-600/40 px-1.5 py-0.5 rounded">
+                            <span className="bg-rose-950 text-rose-300 border border-rose-600/40 px-1.5 py-0.5 rounded-sm">
                               ⚡ {msgTrace.guardInjections} Injection Neutralized
                             </span>
                           )}
@@ -746,12 +746,12 @@ export default function HarnessWorkbench({
                   onChange={e => setInput(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && sendMessage()}
                   placeholder={`Prompt ${activeCatalog.name} (${agentId})...`}
-                  className="flex-1 bg-slate-950 border border-slate-700 focus:border-indigo-500 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 outline-none"
+                  className="flex-1 bg-slate-950 border border-slate-700 focus:border-indigo-500 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 outline-hidden"
                 />
                 <button
                   onClick={() => sendMessage()}
                   disabled={loading}
-                  className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-bold text-xs px-5 py-2.5 rounded-xl transition shadow"
+                  className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-bold text-xs px-5 py-2.5 rounded-xl transition shadow-sm"
                 >
                   Send
                 </button>
@@ -807,7 +807,7 @@ export default function HarnessWorkbench({
                     type="text"
                     value={endpoint}
                     onChange={e => setEndpoint(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-slate-200 outline-none"
+                    className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-slate-200 outline-hidden"
                   />
                 </div>
                 <div>
@@ -816,7 +816,7 @@ export default function HarnessWorkbench({
                     type="text"
                     value={mcpServerUri}
                     onChange={e => setMcpServerUri(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-slate-200 outline-none"
+                    className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-slate-200 outline-hidden"
                   />
                 </div>
                 <div>
@@ -824,7 +824,7 @@ export default function HarnessWorkbench({
                   <select
                     value={approvalPolicy}
                     onChange={e => setApprovalPolicy(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-200 outline-none"
+                    className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-200 outline-hidden"
                   >
                     <option value="auto-approve-readonly">Read-Only Auto-Approve</option>
                     <option value="read-only">Read-Only (Strict)</option>

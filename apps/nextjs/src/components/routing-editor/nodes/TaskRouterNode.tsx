@@ -89,7 +89,7 @@ export default function TaskRouterNode({ id, data }: { id: string; data: any }) 
             <div className="text-[10px] text-gray-400 font-mono">Semantic Intent Dispatcher</div>
           </div>
         </div>
-        <span className="text-[10px] bg-yellow-500/20 text-yellow-300 px-1.5 py-0.5 rounded font-mono">
+        <span className="text-[10px] bg-yellow-500/20 text-yellow-300 px-1.5 py-0.5 rounded-sm font-mono">
           {routes.length} INTENTS
         </span>
       </div>
@@ -99,7 +99,7 @@ export default function TaskRouterNode({ id, data }: { id: string; data: any }) 
           <div>
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Classifier Engine</label>
             <select 
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-yellow-500 rounded p-1.5 text-white text-[11px] outline-none transition cursor-pointer"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-yellow-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden transition cursor-pointer"
               value={engine}
               onChange={handleEngineChange}
             >
@@ -111,7 +111,7 @@ export default function TaskRouterNode({ id, data }: { id: string; data: any }) 
           <div>
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Routing Mode</label>
             <select 
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-yellow-500 rounded p-1.5 text-white text-[11px] outline-none transition cursor-pointer"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-yellow-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden transition cursor-pointer"
               value={preference}
               onChange={handlePreferenceChange}
             >
@@ -146,7 +146,7 @@ export default function TaskRouterNode({ id, data }: { id: string; data: any }) 
             {routes.map((route) => (
               <div
                 key={route.id}
-                className="relative flex items-center justify-between p-1.5 rounded bg-gray-950 border border-gray-800 hover:border-gray-700 transition"
+                className="relative flex items-center justify-between p-1.5 rounded-sm bg-gray-950 border border-gray-800 hover:border-gray-700 transition"
               >
                 <div className="flex items-center gap-1.5">
                   <span>{route.icon}</span>
@@ -166,19 +166,19 @@ export default function TaskRouterNode({ id, data }: { id: string; data: any }) 
 
         {/* Quick Badges Strip */}
         <div className="pt-2 border-t border-gray-800 grid grid-cols-2 gap-1.5 text-[9px] font-mono text-gray-400">
-          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded border border-gray-800">
+          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded-sm border border-gray-800">
             <span>⚙️</span>
             <span>Engine: {engine}</span>
           </div>
-          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded border border-gray-800">
+          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded-sm border border-gray-800">
             <span>🎯</span>
             <span>Conf: {confidenceThreshold}</span>
           </div>
-          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded border border-gray-800">
+          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded-sm border border-gray-800">
             <span>🧭</span>
             <span>Pref: {preference}</span>
           </div>
-          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded border border-gray-800">
+          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded-sm border border-gray-800">
             <span>🔀</span>
             <span>Routes: {routes.length}</span>
           </div>

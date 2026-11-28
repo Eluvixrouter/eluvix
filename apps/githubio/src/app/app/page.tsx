@@ -51,7 +51,7 @@ export default function AppMockupPage() {
   return (
     <div className="container mx-auto px-4 md:px-6 py-6 space-y-6">
       {/* Top Simulator Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between p-4 rounded-2xl border border-sky-500/30 bg-gradient-to-r from-sky-950/40 via-slate-900/60 to-slate-950/80 shadow-[0_0_30px_rgba(56,189,248,0.1)] gap-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between p-4 rounded-2xl border border-sky-500/30 bg-linear-to-r from-sky-950/40 via-slate-900/60 to-slate-950/80 shadow-[0_0_30px_rgba(56,189,248,0.1)] gap-4">
         <div className="flex items-center gap-3">
           <span className="text-2xl">⚡</span>
           <div>
@@ -102,7 +102,7 @@ export default function AppMockupPage() {
               <span>{tab.icon}</span>
               <span>{tab.label}</span>
               {tab.badge && (
-                <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded font-semibold ${
+                <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded-sm font-semibold ${
                   isSelected
                     ? 'bg-slate-950 text-sky-300'
                     : 'bg-slate-800 text-slate-400'

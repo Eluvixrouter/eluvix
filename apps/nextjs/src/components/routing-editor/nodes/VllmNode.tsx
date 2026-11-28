@@ -234,7 +234,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
           <button
             onClick={() => detectModels(endpoint)}
             title="Rescan vLLM models"
-            className="nodrag p-1 text-gray-400 hover:text-cyan-400 hover:bg-gray-800 rounded transition"
+            className="nodrag p-1 text-gray-400 hover:text-cyan-400 hover:bg-gray-800 rounded-sm transition"
           >
             <svg className={`w-3.5 h-3.5 ${status === 'checking' ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -252,21 +252,21 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
               <button
                 type="button"
                 onClick={() => { setEndpoint('http://localhost:8000'); detectModels('http://localhost:8000'); }}
-                className="nodrag text-[9px] px-1 py-0.2 rounded bg-gray-800 hover:bg-cyan-900/50 text-cyan-300 font-mono"
+                className="nodrag text-[9px] px-1 py-0.2 rounded-sm bg-gray-800 hover:bg-cyan-900/50 text-cyan-300 font-mono"
               >
                 :8000
               </button>
               <button
                 type="button"
                 onClick={() => { setEndpoint('http://localhost:8001'); detectModels('http://localhost:8001'); }}
-                className="nodrag text-[9px] px-1 py-0.2 rounded bg-gray-800 hover:bg-cyan-900/50 text-cyan-300 font-mono"
+                className="nodrag text-[9px] px-1 py-0.2 rounded-sm bg-gray-800 hover:bg-cyan-900/50 text-cyan-300 font-mono"
               >
                 :8001
               </button>
             </div>
           </div>
           <input
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-cyan-500 rounded p-1.5 text-white font-mono text-[11px] outline-none transition"
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-cyan-500 rounded-sm p-1.5 text-white font-mono text-[11px] outline-hidden transition"
             value={endpoint}
             onChange={handleEndpointChange}
             placeholder="http://localhost:8000"
@@ -284,7 +284,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
 
           {models.length > 0 ? (
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-cyan-500 rounded p-1.5 text-white text-xs outline-none transition cursor-pointer"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-cyan-500 rounded-sm p-1.5 text-white text-xs outline-hidden transition cursor-pointer"
               value={selectedModel}
               onChange={handleModelSelect}
             >
@@ -300,7 +300,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
               })}
             </select>
           ) : (
-            <div className="p-2 rounded bg-gray-950 border border-gray-800 text-[11px] text-gray-400 flex items-center justify-between">
+            <div className="p-2 rounded-sm bg-gray-950 border border-gray-800 text-[11px] text-gray-400 flex items-center justify-between">
               <span>{status === 'checking' ? 'Querying vLLM /v1/models...' : 'No models detected on port 8000'}</span>
               <button
                 onClick={() => detectModels(endpoint)}
@@ -314,7 +314,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
 
         {/* Discovered Models List / Chips */}
         {models.length > 0 && (
-          <div className="bg-gray-950/80 rounded border border-gray-800 p-2">
+          <div className="bg-gray-950/80 rounded-sm border border-gray-800 p-2">
             <div className="flex justify-between items-center mb-1.5">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">Discovered Models</span>
               <button
@@ -333,12 +333,12 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
                     setSelectedModel(m);
                     syncData({ selectedModel: m });
                   }}
-                  className={`nodrag text-[10px] p-1 rounded flex items-center justify-between cursor-pointer transition ${
+                  className={`nodrag text-[10px] p-1 rounded-sm flex items-center justify-between cursor-pointer transition ${
                     selectedModel === m ? 'bg-cyan-500/20 border border-cyan-500 text-cyan-200' : 'bg-gray-900/60 hover:bg-gray-800 text-gray-300'
                   }`}
                 >
                   <span className="font-mono truncate max-w-[200px]" title={m}>{m}</span>
-                  <span className="text-[9px] bg-cyan-950 text-cyan-400 border border-cyan-800/60 px-1 rounded">
+                  <span className="text-[9px] bg-cyan-950 text-cyan-400 border border-cyan-800/60 px-1 rounded-sm">
                     vLLM
                   </span>
                 </div>
@@ -348,7 +348,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
         )}
 
         {/* Disaggregated Serving & RDMA KV-Transfer Panel */}
-        <div className="bg-gray-950/80 rounded border border-gray-800 p-2 space-y-2">
+        <div className="bg-gray-950/80 rounded-sm border border-gray-800 p-2 space-y-2">
           <div className="flex justify-between items-center">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-cyan-400 flex items-center gap-1">
               <span>⚡</span> RDMA & Disaggregation
@@ -367,7 +367,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
               <div>
                 <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Serving Role</label>
                 <select
-                  className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-500 rounded p-1 text-white text-[11px] outline-none"
+                  className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-500 rounded-sm p-1 text-white text-[11px] outline-hidden"
                   value={disaggregationRole}
                   onChange={(e) => {
                     const next = e.target.value as any;
@@ -399,7 +399,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
                     <div>
                       <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">KV Connector</label>
                       <select
-                        className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-500 rounded p-1 text-white text-[10px] outline-none font-mono"
+                        className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-500 rounded-sm p-1 text-white text-[10px] outline-hidden font-mono"
                         value={kvConnector}
                         onChange={(e) => {
                           const next = e.target.value as any;
@@ -424,7 +424,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
                     <div>
                       <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">KV Cache Dtype</label>
                       <select
-                        className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-500 rounded p-1 text-white text-[10px] outline-none font-mono"
+                        className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-500 rounded-sm p-1 text-white text-[10px] outline-hidden font-mono"
                         value={kvCacheDtype}
                         onChange={(e) => {
                           const next = e.target.value as any;
@@ -454,7 +454,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
                     <div>
                       <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Tensor Parallel (TP)</label>
                       <select
-                        className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-500 rounded p-1 text-white text-[10px] outline-none font-mono"
+                        className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-500 rounded-sm p-1 text-white text-[10px] outline-hidden font-mono"
                         value={tensorParallelSize}
                         onChange={(e) => {
                           const v = parseInt(e.target.value, 10);
@@ -482,7 +482,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
                       <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">RoCEv2 / IB Device</label>
                       <input
                         type="text"
-                        className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-500 rounded p-1 text-white font-mono text-[10px] outline-none"
+                        className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-500 rounded-sm p-1 text-white font-mono text-[10px] outline-hidden"
                         value={rdmaDevice}
                         onChange={(e) => {
                           const next = e.target.value;
@@ -508,7 +508,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
                       <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Decode Endpoint (Node B)</label>
                       <input
                         type="text"
-                        className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-500 rounded p-1 text-white font-mono text-[10px] outline-none"
+                        className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-500 rounded-sm p-1 text-white font-mono text-[10px] outline-hidden"
                         value={decodeEndpoint}
                         onChange={(e) => {
                           const next = e.target.value;
@@ -552,7 +552,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
         </div>
 
         {/* Capabilities */}
-        <div className="flex justify-between items-center bg-gray-900/60 p-2 rounded border border-gray-800">
+        <div className="flex justify-between items-center bg-gray-900/60 p-2 rounded-sm border border-gray-800">
           <label className="text-[11px] font-semibold text-gray-400">Vision Capable (Multimodal)</label>
           <input
             type="checkbox"
@@ -566,7 +566,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
         </div>
 
         {/* Confidential TEE Enclave */}
-        <div className="bg-gray-900/60 p-2 rounded border border-gray-800 space-y-1.5">
+        <div className="bg-gray-900/60 p-2 rounded-sm border border-gray-800 space-y-1.5">
           <div className="flex justify-between items-center">
             <label className="text-[11px] font-semibold text-emerald-400 flex items-center gap-1">
               <span>🔐</span> Confidential TEE Enclave
@@ -589,7 +589,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
           </div>
           {confidentialEnabled && (
             <select
-              className="nodrag w-full bg-gray-950 border border-emerald-700/60 rounded p-1 text-emerald-300 text-[10px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-emerald-700/60 rounded-sm p-1 text-emerald-300 text-[10px] font-mono outline-hidden"
               value={confidentialArch}
               onChange={(e) => {
                 const next = e.target.value;
@@ -609,7 +609,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
         </div>
 
         {/* Sub-4-Bit Microscaling & Hadamard Rotation (NVFP4 / MXFP4) */}
-        <div className="bg-gray-900/60 p-2 rounded border border-gray-800 space-y-1.5">
+        <div className="bg-gray-900/60 p-2 rounded-sm border border-gray-800 space-y-1.5">
           <div className="flex justify-between items-center">
             <label className="text-[10px] font-semibold text-amber-400 flex items-center gap-1">
               <span>🧮</span> Precision &amp; Microscaling
@@ -620,7 +620,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-amber-500 rounded p-1 text-white text-[10px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-amber-500 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
               value={quantFormat}
               onChange={(e) => {
                 const next = e.target.value;
@@ -642,7 +642,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
               <option value="bf16">BF16 (16-bit)</option>
             </select>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-amber-500 rounded p-1 text-white text-[10px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-amber-500 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
               value={outlierMitigation}
               onChange={(e) => {
                 const next = e.target.value;
@@ -666,7 +666,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
         </div>
 
         {/* Rail-Optimized Clos Fabric (BGP EVPN / SRv6 uSID / DLB + OOO-DDP) */}
-        <div className="bg-gray-900/60 p-2 rounded border border-gray-800 space-y-1.5">
+        <div className="bg-gray-900/60 p-2 rounded-sm border border-gray-800 space-y-1.5">
           <div className="flex justify-between items-center">
             <label className="text-[10px] font-semibold text-indigo-400 flex items-center gap-1">
               <span>🕸️</span> Clos Fabric &amp; RoCEv2 Routing
@@ -682,7 +682,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
             </span>
           </div>
           <select
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded p-1 text-white text-[10px] font-mono outline-none"
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
             value={fabricTopology}
             onChange={(e) => {
               const next = e.target.value;
@@ -709,7 +709,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
           </select>
           {fabricTopology === 'rail-srv6-usid' && (
             <input
-              className="nodrag w-full bg-gray-950 border border-indigo-700/60 rounded p-1 text-indigo-200 text-[10px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-indigo-700/60 rounded-sm p-1 text-indigo-200 text-[10px] font-mono outline-hidden"
               value={srv6UsidCarrier}
               onChange={(e) => {
                 const next = e.target.value;
@@ -750,7 +750,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
             </span>
           </div>
           <select
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-cyan-500 rounded p-1 text-white text-[10px] font-mono outline-none"
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-cyan-500 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
             value={attentionBackend}
             onChange={(e) => {
               const next = e.target.value;

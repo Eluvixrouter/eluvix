@@ -138,7 +138,7 @@ export default function OpenAiNode({ id, data }: { id: string; data: any }) {
       <Handle
         type="target"
         position={Position.Left}
-        className="w-3.5 h-3.5 bg-emerald-400 border-2 border-gray-900 rounded-full !-left-2 shadow-[0_0_8px_rgba(16,185,129,0.8)]"
+        className="w-3.5 h-3.5 bg-emerald-400 border-2 border-gray-900 rounded-full -left-2! shadow-[0_0_8px_rgba(16,185,129,0.8)]"
       />
 
       {/* Node Header */}
@@ -174,7 +174,7 @@ export default function OpenAiNode({ id, data }: { id: string; data: any }) {
             </span>
           )}
           {status === 'idle' && (
-            <span className="text-[9px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded font-mono">
+            <span className="text-[9px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-sm font-mono">
               Frontier
             </span>
           )}
@@ -182,7 +182,7 @@ export default function OpenAiNode({ id, data }: { id: string; data: any }) {
             type="button"
             onClick={() => detectModels(endpoint, apiKey)}
             title="Probe OpenAI endpoint"
-            className="nodrag p-1 text-gray-400 hover:text-emerald-300 hover:bg-gray-800 rounded transition"
+            className="nodrag p-1 text-gray-400 hover:text-emerald-300 hover:bg-gray-800 rounded-sm transition"
           >
             <svg className={`w-3.5 h-3.5 ${status === 'checking' ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -199,7 +199,7 @@ export default function OpenAiNode({ id, data }: { id: string; data: any }) {
         <select
           value={isPreset ? selectedModel : '__custom__'}
           onChange={handleModelSelect}
-          className="nodrag w-full bg-gray-950 border border-gray-700 text-white rounded px-2 py-1.5 text-xs focus:outline-none focus:border-emerald-400"
+          className="nodrag w-full bg-gray-950 border border-gray-700 text-white rounded-sm px-2 py-1.5 text-xs focus:outline-hidden focus:border-emerald-400"
         >
           {OPENAI_MODEL_PRESETS.map(p => (
             <option key={p.id} value={p.id}>
@@ -218,12 +218,12 @@ export default function OpenAiNode({ id, data }: { id: string; data: any }) {
             value={customModel}
             onChange={(e) => setCustomModel(e.target.value)}
             placeholder="e.g. gpt-4o-2024-11-20"
-            className="nodrag flex-1 bg-gray-950 border border-emerald-500/50 text-white rounded px-2 py-1 text-xs focus:outline-none"
+            className="nodrag flex-1 bg-gray-950 border border-emerald-500/50 text-white rounded-sm px-2 py-1 text-xs focus:outline-hidden"
           />
           <button
             type="button"
             onClick={handleCustomModelSet}
-            className="nodrag px-2 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-semibold"
+            className="nodrag px-2 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-sm text-xs font-semibold"
           >
             Set
           </button>
@@ -243,12 +243,12 @@ export default function OpenAiNode({ id, data }: { id: string; data: any }) {
           value={apiKey}
           onChange={handleApiKeyChange}
           placeholder="sk-proj-... (or system env)"
-          className="nodrag w-full bg-gray-950 border border-gray-700 text-white rounded px-2 py-1 text-xs focus:outline-none focus:border-emerald-400 font-mono"
+          className="nodrag w-full bg-gray-950 border border-gray-700 text-white rounded-sm px-2 py-1 text-xs focus:outline-hidden focus:border-emerald-400 font-mono"
         />
       </div>
 
       {/* Quick Metrics Bar */}
-      <div className="grid grid-cols-2 gap-2 text-[10px] text-gray-400 bg-gray-950/60 p-2 rounded border border-gray-800/80 mb-2">
+      <div className="grid grid-cols-2 gap-2 text-[10px] text-gray-400 bg-gray-950/60 p-2 rounded-sm border border-gray-800/80 mb-2">
         <div>
           <span className="text-gray-500">Tier: </span>
           <span className="text-emerald-300 font-medium">Tier 4 (Frontier)</span>
@@ -277,7 +277,7 @@ export default function OpenAiNode({ id, data }: { id: string; data: any }) {
                 type="text"
                 value={endpoint}
                 onChange={handleEndpointChange}
-                className="nodrag w-full bg-gray-950 border border-gray-700 text-white rounded px-2 py-1 text-xs font-mono focus:outline-none focus:border-emerald-400"
+                className="nodrag w-full bg-gray-950 border border-gray-700 text-white rounded-sm px-2 py-1 text-xs font-mono focus:outline-hidden focus:border-emerald-400"
               />
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -287,7 +287,7 @@ export default function OpenAiNode({ id, data }: { id: string; data: any }) {
                   type="number"
                   value={priority}
                   onChange={handlePriorityChange}
-                  className="nodrag w-full bg-gray-950 border border-gray-700 text-white rounded px-2 py-1 text-xs focus:outline-none focus:border-emerald-400"
+                  className="nodrag w-full bg-gray-950 border border-gray-700 text-white rounded-sm px-2 py-1 text-xs focus:outline-hidden focus:border-emerald-400"
                 />
               </div>
               <div>
@@ -297,7 +297,7 @@ export default function OpenAiNode({ id, data }: { id: string; data: any }) {
                   step="0.001"
                   value={costPer1kTokens}
                   onChange={handleCostChange}
-                  className="nodrag w-full bg-gray-950 border border-gray-700 text-white rounded px-2 py-1 text-xs focus:outline-none focus:border-emerald-400"
+                  className="nodrag w-full bg-gray-950 border border-gray-700 text-white rounded-sm px-2 py-1 text-xs focus:outline-hidden focus:border-emerald-400"
                 />
               </div>
             </div>
@@ -310,7 +310,7 @@ export default function OpenAiNode({ id, data }: { id: string; data: any }) {
                   setVisionCapable(e.target.checked);
                   syncData({ visionCapable: e.target.checked });
                 }}
-                className="nodrag rounded border-gray-700 text-emerald-500 focus:ring-0"
+                className="nodrag rounded-sm border-gray-700 text-emerald-500 focus:ring-0"
               />
               <label htmlFor={`vision-${id}`} className="text-[10px] text-gray-300 cursor-pointer">
                 Vision &amp; Multimodal Capable
@@ -324,7 +324,7 @@ export default function OpenAiNode({ id, data }: { id: string; data: any }) {
       <Handle
         type="source"
         position={Position.Right}
-        className="w-3.5 h-3.5 bg-emerald-400 border-2 border-gray-900 rounded-full !-right-2 shadow-[0_0_8px_rgba(16,185,129,0.8)]"
+        className="w-3.5 h-3.5 bg-emerald-400 border-2 border-gray-900 rounded-full -right-2! shadow-[0_0_8px_rgba(16,185,129,0.8)]"
       />
     </div>
   );

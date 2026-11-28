@@ -55,7 +55,7 @@ export default function LogViewer({ containerName, onClose }: LogViewerProps) {
   if (!containerName) return null;
 
   return (
-    <div className="fixed bottom-0 left-0 w-full h-64 bg-gray-950/95 border-t border-gray-800 shadow-2xl font-mono text-xs text-gray-300 z-50 flex flex-col backdrop-blur-sm">
+    <div className="fixed bottom-0 left-0 w-full h-64 bg-gray-950/95 border-t border-gray-800 shadow-2xl font-mono text-xs text-gray-300 z-50 flex flex-col backdrop-blur-xs">
       <div className="flex items-center justify-between px-4 py-2 bg-gray-900 border-b border-gray-800">
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -63,7 +63,7 @@ export default function LogViewer({ containerName, onClose }: LogViewerProps) {
         </div>
         <button
           onClick={onClose}
-          className="text-gray-400 hover:text-white bg-gray-800 hover:bg-gray-700 rounded px-2 py-0.5 transition"
+          className="text-gray-400 hover:text-white bg-gray-800 hover:bg-gray-700 rounded-sm px-2 py-0.5 transition"
         >
           Close
         </button>

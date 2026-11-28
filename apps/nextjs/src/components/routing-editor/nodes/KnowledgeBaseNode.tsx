@@ -61,7 +61,7 @@ export default function KnowledgeBaseNode({ id, data }: { id: string; data: any 
             <div className="text-[10px] text-gray-400 font-mono">OpenViking Resources / LightRAG / FTS5</div>
           </div>
         </div>
-        <span className="text-[10px] bg-sky-500/20 text-sky-300 px-1.5 py-0.5 rounded font-mono uppercase">
+        <span className="text-[10px] bg-sky-500/20 text-sky-300 px-1.5 py-0.5 rounded-sm font-mono uppercase">
           RAG
         </span>
       </div>
@@ -71,7 +71,7 @@ export default function KnowledgeBaseNode({ id, data }: { id: string; data: any 
           <div>
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Index Backend</label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-sky-500 rounded p-1.5 text-white text-[11px] outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-sky-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden"
               value={backend}
               onChange={(e) => {
                 const next = e.target.value;
@@ -93,7 +93,7 @@ export default function KnowledgeBaseNode({ id, data }: { id: string; data: any 
           <div>
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Citations</label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-sky-500 rounded p-1.5 text-white text-[11px] outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-sky-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden"
               value={citationMode}
               onChange={(e) => {
                 setCitationMode(e.target.value);
@@ -110,7 +110,7 @@ export default function KnowledgeBaseNode({ id, data }: { id: string; data: any 
           <label className="block text-[10px] font-semibold text-gray-400 mb-1">Collection URI / Namespace</label>
           <input
             type="text"
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-sky-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-sky-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
             value={collectionUri}
             onChange={(e) => {
               setCollectionUri(e.target.value);
@@ -124,7 +124,7 @@ export default function KnowledgeBaseNode({ id, data }: { id: string; data: any 
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Top-K Chunks</label>
             <input
               type="number"
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-sky-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-sky-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
               value={topK}
               onChange={(e) => {
                 const v = Math.max(1, Math.min(20, parseInt(e.target.value || '4', 10)));
@@ -137,7 +137,7 @@ export default function KnowledgeBaseNode({ id, data }: { id: string; data: any 
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Max Budget (tok)</label>
             <input
               type="number"
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-sky-500 rounded p-1.5 text-white text-[11px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-sky-500 rounded-sm p-1.5 text-white text-[11px] font-mono outline-hidden"
               value={maxTokens}
               onChange={(e) => {
                 const v = Math.max(100, parseInt(e.target.value || '1000', 10));

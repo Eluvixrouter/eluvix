@@ -176,7 +176,7 @@ export default function SwitchyardNode({ id, data }: { id: string; data: any }) 
         <div>
           <label className="block text-[11px] font-semibold text-gray-400 mb-1">Routing Strategy</label>
           <select 
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-blue-500 rounded p-1.5 text-white text-xs outline-none transition cursor-pointer"
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-blue-500 rounded-sm p-1.5 text-white text-xs outline-hidden transition cursor-pointer"
             value={strategy}
             onChange={handleStrategyChange}
           >
@@ -207,7 +207,7 @@ export default function SwitchyardNode({ id, data }: { id: string; data: any }) 
             {routes.map((route) => (
               <div 
                 key={route.id}
-                className="relative flex items-center justify-between p-1.5 rounded bg-gray-950 border border-gray-800 hover:border-gray-700 transition"
+                className="relative flex items-center justify-between p-1.5 rounded-sm bg-gray-950 border border-gray-800 hover:border-gray-700 transition"
               >
                 <div className="flex items-center gap-1.5 flex-1 min-w-0 pr-2">
                   <span 
@@ -217,7 +217,7 @@ export default function SwitchyardNode({ id, data }: { id: string; data: any }) 
                   {editingId === route.id ? (
                     <input
                       autoFocus
-                      className="nodrag bg-gray-800 text-white text-[11px] px-1 py-0.5 rounded outline-none border border-blue-500 w-full"
+                      className="nodrag bg-gray-800 text-white text-[11px] px-1 py-0.5 rounded-sm outline-hidden border border-blue-500 w-full"
                       value={route.name}
                       onChange={(e) => handleRenameRoute(route.id, e.target.value)}
                       onBlur={() => setEditingId(null)}
@@ -235,7 +235,7 @@ export default function SwitchyardNode({ id, data }: { id: string; data: any }) 
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0 pr-3">
-                  <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-gray-800/80 text-gray-300">
+                  <span className="text-[9px] font-mono px-1 py-0.5 rounded-sm bg-gray-800/80 text-gray-300">
                     {route.costLabel}
                   </span>
                   {routes.length > 2 && (
@@ -265,26 +265,26 @@ export default function SwitchyardNode({ id, data }: { id: string; data: any }) 
 
         {/* Quick Metrics / Dynamic Controls Summary */}
         <div className="pt-2 border-t border-gray-800/80 grid grid-cols-2 gap-1.5 text-[9px] font-mono text-gray-300">
-          <div className="flex items-center gap-1 bg-gray-950/80 px-2 py-1 rounded border border-gray-800" title="Upstream Timeout">
+          <div className="flex items-center gap-1 bg-gray-950/80 px-2 py-1 rounded-sm border border-gray-800" title="Upstream Timeout">
             <span className="text-blue-400">⏱️</span>
             <span>{data?.timeoutMs || 60000}ms</span>
           </div>
-          <div className="flex items-center gap-1 bg-gray-950/80 px-2 py-1 rounded border border-gray-800" title="Max Retries">
+          <div className="flex items-center gap-1 bg-gray-950/80 px-2 py-1 rounded-sm border border-gray-800" title="Max Retries">
             <span className="text-amber-400">🔁</span>
             <span>{data?.retryCount ?? 1}x retry</span>
           </div>
-          <div className="flex items-center gap-1 bg-gray-950/80 px-2 py-1 rounded border border-gray-800" title="Latency Spillover Circuit Breaker">
+          <div className="flex items-center gap-1 bg-gray-950/80 px-2 py-1 rounded-sm border border-gray-800" title="Latency Spillover Circuit Breaker">
             <span className="text-cyan-400">🌊</span>
             <span>Spill: {data?.spilloverThresholdMs || 30000}ms</span>
           </div>
-          <div className="flex items-center gap-1 bg-gray-950/80 px-2 py-1 rounded border border-gray-800" title="Max Budget Ceiling">
+          <div className="flex items-center gap-1 bg-gray-950/80 px-2 py-1 rounded-sm border border-gray-800" title="Max Budget Ceiling">
             <span className="text-emerald-400">💰</span>
             <span>Cap: ${data?.maxCostPerRequest !== undefined ? data.maxCostPerRequest : '0.05'}</span>
           </div>
         </div>
 
         {/* Disaggregated Prefill & KV-Prefix Optimization Controls */}
-        <div className="bg-gray-950/80 rounded border border-gray-800 p-2 space-y-2">
+        <div className="bg-gray-950/80 rounded-sm border border-gray-800 p-2 space-y-2">
           <label className="flex items-center justify-between text-[11px] text-gray-300 cursor-pointer">
             <span className="font-semibold text-blue-300">KV-Cache Prefix Affinity</span>
             <input
@@ -337,7 +337,7 @@ export default function SwitchyardNode({ id, data }: { id: string; data: any }) 
                   type="number"
                   min={1024}
                   step={1024}
-                  className="nodrag w-16 bg-gray-900 border border-gray-700 focus:border-blue-500 rounded px-1.5 py-0.5 text-white font-mono text-[10px] outline-none"
+                  className="nodrag w-16 bg-gray-900 border border-gray-700 focus:border-blue-500 rounded-sm px-1.5 py-0.5 text-white font-mono text-[10px] outline-hidden"
                   value={prefillIsolationThreshold}
                   onChange={(e) => {
                     const v = parseInt(e.target.value, 10) || 4096;
@@ -355,7 +355,7 @@ export default function SwitchyardNode({ id, data }: { id: string; data: any }) 
               🔐 Confidential TEE Policy
             </label>
             <select
-              className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-emerald-500 rounded p-1 text-white text-[10px] outline-none"
+              className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-emerald-500 rounded-sm p-1 text-white text-[10px] outline-hidden"
               value={confidentialPolicy}
               onChange={(e) => {
                 setConfidentialPolicy(e.target.value);
@@ -374,7 +374,7 @@ export default function SwitchyardNode({ id, data }: { id: string; data: any }) 
               🧮 Sub-4-Bit Quantization Policy
             </label>
             <select
-              className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-amber-500 rounded p-1 text-white text-[10px] outline-none"
+              className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-amber-500 rounded-sm p-1 text-white text-[10px] outline-hidden"
               value={quantizationPolicy}
               onChange={(e) => {
                 setQuantizationPolicy(e.target.value);
@@ -392,7 +392,7 @@ export default function SwitchyardNode({ id, data }: { id: string; data: any }) 
               🕸️ AI Cluster Clos Fabric Policy
             </label>
             <select
-              className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-indigo-500 rounded p-1 text-white text-[10px] outline-none"
+              className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-indigo-500 rounded-sm p-1 text-white text-[10px] outline-hidden"
               value={fabricPolicy}
               onChange={(e) => {
                 setFabricPolicy(e.target.value);
@@ -410,7 +410,7 @@ export default function SwitchyardNode({ id, data }: { id: string; data: any }) 
               🧬 Neuro-Symbolic CRS Verification Policy
             </label>
             <select
-              className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-fuchsia-500 rounded p-1 text-white text-[10px] outline-none"
+              className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-fuchsia-500 rounded-sm p-1 text-white text-[10px] outline-hidden"
               value={crsPolicy}
               onChange={(e) => {
                 setCrsPolicy(e.target.value);
@@ -428,7 +428,7 @@ export default function SwitchyardNode({ id, data }: { id: string; data: any }) 
               ⚡ FlashAttention-3 &amp; tcgen05 Kernel Policy
             </label>
             <select
-              className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-500 rounded p-1 text-white text-[10px] outline-none"
+              className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-500 rounded-sm p-1 text-white text-[10px] outline-hidden"
               value={attentionPolicy}
               onChange={(e) => {
                 setAttentionPolicy(e.target.value);
@@ -458,12 +458,12 @@ export default function SwitchyardNode({ id, data }: { id: string; data: any }) 
                   setMaxDailySpendUsd(val);
                   syncData({ maxDailySpendUsd: val > 0 ? val : undefined });
                 }}
-                className="nodrag w-20 bg-gray-900 border border-gray-700 focus:border-emerald-500 rounded px-1.5 py-0.5 text-[10px] text-emerald-300 font-mono text-right outline-none"
+                className="nodrag w-20 bg-gray-900 border border-gray-700 focus:border-emerald-500 rounded-sm px-1.5 py-0.5 text-[10px] text-emerald-300 font-mono text-right outline-hidden"
               />
             </div>
             {maxDailySpendUsd > 0 && (
               <select
-                className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-emerald-500 rounded p-1 text-white text-[10px] outline-none"
+                className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-emerald-500 rounded-sm p-1 text-white text-[10px] outline-hidden"
                 value={budgetExhaustedAction}
                 onChange={(e) => {
                   setBudgetExhaustedAction(e.target.value);
@@ -479,7 +479,7 @@ export default function SwitchyardNode({ id, data }: { id: string; data: any }) 
         </div>
 
         {/* Complexity Auto-Detection Note */}
-        <div className="p-2 rounded bg-blue-950/30 border border-blue-900/50 text-[10px] text-blue-300/90 leading-relaxed">
+        <div className="p-2 rounded-sm bg-blue-950/30 border border-blue-900/50 text-[10px] text-blue-300/90 leading-relaxed">
           <span className="font-semibold">💡 Multi-Provider Auto-Routing:</span> Evaluates input length &amp; reasoning depth to dispatch simple queries to free local engines, escalating to higher tiers as complexity increases.
         </div>
       </div>

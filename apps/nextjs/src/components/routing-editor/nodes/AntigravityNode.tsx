@@ -192,11 +192,11 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
   const getSandboxBadge = () => {
     switch (sandboxMode) {
       case 'standard':
-        return <span className="text-[9px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded font-mono">🛡️ Standard Sandbox</span>;
+        return <span className="text-[9px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-sm font-mono">🛡️ Standard Sandbox</span>;
       case 'bypass':
-        return <span className="text-[9px] bg-red-500/20 text-red-300 border border-red-500/40 px-1.5 py-0.5 rounded font-mono">⚡ Bypass Sandbox</span>;
+        return <span className="text-[9px] bg-red-500/20 text-red-300 border border-red-500/40 px-1.5 py-0.5 rounded-sm font-mono">⚡ Bypass Sandbox</span>;
       case 'read-only':
-        return <span className="text-[9px] bg-blue-500/20 text-blue-300 border border-blue-500/40 px-1.5 py-0.5 rounded font-mono">🔒 Read-Only</span>;
+        return <span className="text-[9px] bg-blue-500/20 text-blue-300 border border-blue-500/40 px-1.5 py-0.5 rounded-sm font-mono">🔒 Read-Only</span>;
     }
   };
 
@@ -216,7 +216,7 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
           <div>
             <div className="font-bold text-cyan-300 text-sm flex items-center gap-1.5">
               <span>Antigravity Agent</span>
-              <span className="text-[10px] bg-cyan-950 text-cyan-300 px-1 py-0.2 border border-cyan-800 rounded font-mono">
+              <span className="text-[10px] bg-cyan-950 text-cyan-300 px-1 py-0.2 border border-cyan-800 rounded-sm font-mono">
                 agy
               </span>
             </div>
@@ -231,8 +231,8 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
         <button
           type="button"
           onClick={() => setActiveTab('model')}
-          className={`flex-1 py-1 px-1 rounded transition font-medium ${
-            activeTab === 'model' ? 'bg-cyan-600 text-white shadow-sm' : 'text-gray-400 hover:text-gray-200'
+          className={`flex-1 py-1 px-1 rounded-sm transition font-medium ${
+            activeTab === 'model' ? 'bg-cyan-600 text-white shadow-xs' : 'text-gray-400 hover:text-gray-200'
           }`}
         >
           Model
@@ -240,8 +240,8 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
         <button
           type="button"
           onClick={() => setActiveTab('access')}
-          className={`flex-1 py-1 px-1 rounded transition font-medium ${
-            activeTab === 'access' ? 'bg-cyan-600 text-white shadow-sm' : 'text-gray-400 hover:text-gray-200'
+          className={`flex-1 py-1 px-1 rounded-sm transition font-medium ${
+            activeTab === 'access' ? 'bg-cyan-600 text-white shadow-xs' : 'text-gray-400 hover:text-gray-200'
           }`}
         >
           Access
@@ -249,8 +249,8 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
         <button
           type="button"
           onClick={() => setActiveTab('sandbox')}
-          className={`flex-1 py-1 px-1 rounded transition font-medium ${
-            activeTab === 'sandbox' ? 'bg-cyan-600 text-white shadow-sm' : 'text-gray-400 hover:text-gray-200'
+          className={`flex-1 py-1 px-1 rounded-sm transition font-medium ${
+            activeTab === 'sandbox' ? 'bg-cyan-600 text-white shadow-xs' : 'text-gray-400 hover:text-gray-200'
           }`}
         >
           Sandbox
@@ -258,8 +258,8 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
         <button
           type="button"
           onClick={() => setActiveTab('tools')}
-          className={`flex-1 py-1 px-1 rounded transition font-medium ${
-            activeTab === 'tools' ? 'bg-cyan-600 text-white shadow-sm' : 'text-gray-400 hover:text-gray-200'
+          className={`flex-1 py-1 px-1 rounded-sm transition font-medium ${
+            activeTab === 'tools' ? 'bg-cyan-600 text-white shadow-xs' : 'text-gray-400 hover:text-gray-200'
           }`}
         >
           Tools
@@ -283,7 +283,7 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
               </button>
             </div>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-cyan-400 rounded p-1.5 text-white text-xs outline-none cursor-pointer"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-cyan-400 rounded-sm p-1.5 text-white text-xs outline-hidden cursor-pointer"
               value={model}
               onChange={handleModelChange}
             >
@@ -299,7 +299,7 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
             <div>
               <label className="block text-[11px] font-semibold text-cyan-400 mb-1">Custom Model Identifier</label>
               <input
-                className="nodrag w-full bg-gray-950 border border-cyan-500/60 focus:border-cyan-400 rounded p-1.5 text-white text-xs outline-none font-mono"
+                className="nodrag w-full bg-gray-950 border border-cyan-500/60 focus:border-cyan-400 rounded-sm p-1.5 text-white text-xs outline-hidden font-mono"
                 placeholder="e.g. gemma-4-26b or local-litert"
                 value={customModel}
                 onChange={(e) => {
@@ -311,7 +311,7 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
           )}
 
           {/* Reasoning Effort Selector */}
-          <div className="p-2 rounded bg-gray-950 border border-gray-800 space-y-1.5">
+          <div className="p-2 rounded-sm bg-gray-950 border border-gray-800 space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-gray-300">Reasoning Effort (--effort)</span>
               <span className="text-[10px] text-cyan-400 font-mono uppercase">{effort}</span>
@@ -328,9 +328,9 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
                       setEffort(level);
                       syncData({ effort: level });
                     }}
-                    className={`py-1 px-1.5 rounded text-[10px] font-mono uppercase transition ${
+                    className={`py-1 px-1.5 rounded-sm text-[10px] font-mono uppercase transition ${
                       effort === level
-                        ? 'bg-cyan-600 text-white font-bold shadow-sm'
+                        ? 'bg-cyan-600 text-white font-bold shadow-xs'
                         : isSupported
                           ? 'bg-gray-900 text-gray-400 hover:text-white border border-gray-800'
                           : 'bg-gray-900/40 text-gray-600 border border-gray-800/40 cursor-not-allowed'
@@ -349,7 +349,7 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
           </div>
 
           {/* Extended Thinking */}
-          <div className="p-2 rounded bg-gray-950 border border-gray-800 space-y-1.5">
+          <div className="p-2 rounded-sm bg-gray-950 border border-gray-800 space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-[11px] font-semibold text-gray-300 flex items-center gap-1.5 cursor-pointer">
                 <input
@@ -359,7 +359,7 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
                     setExtendedThinking(e.target.checked);
                     syncData({ extendedThinking: e.target.checked });
                   }}
-                  className="rounded bg-gray-800 border-gray-700 text-cyan-500 focus:ring-0"
+                  className="rounded-sm bg-gray-800 border-gray-700 text-cyan-500 focus:ring-0"
                 />
                 <span>Extended Thinking</span>
               </label>
@@ -386,7 +386,7 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
           <div>
             <label className="block text-[11px] font-semibold text-gray-400 mb-1">Agent Persona</label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 rounded p-1 text-white text-xs outline-none mb-1.5 cursor-pointer"
+              className="nodrag w-full bg-gray-950 border border-gray-700 rounded-sm p-1 text-white text-xs outline-hidden mb-1.5 cursor-pointer"
               value={persona}
               onChange={(e) => {
                 const val = e.target.value;
@@ -408,7 +408,7 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
             </select>
             <textarea
               rows={2}
-              className="nodrag w-full bg-gray-950 border border-gray-800 rounded p-1.5 text-gray-300 text-[11px] outline-none resize-none font-mono"
+              className="nodrag w-full bg-gray-950 border border-gray-800 rounded-sm p-1.5 text-gray-300 text-[11px] outline-hidden resize-none font-mono"
               value={systemInstructions}
               onChange={(e) => {
                 setSystemInstructions(e.target.value);
@@ -425,7 +425,7 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
           <div>
             <label className="block text-[11px] font-semibold text-gray-400 mb-1">Access Method</label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-cyan-400 rounded p-1.5 text-white text-xs outline-none cursor-pointer"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-cyan-400 rounded-sm p-1.5 text-white text-xs outline-hidden cursor-pointer"
               value={executionMode}
               onChange={(e) => {
                 const val = e.target.value as 'cli' | 'agent-router' | 'custom-http';
@@ -442,11 +442,11 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
           </div>
 
           {executionMode === 'cli' ? (
-            <div className="space-y-2 bg-gray-950 p-2 rounded border border-gray-800">
+            <div className="space-y-2 bg-gray-950 p-2 rounded-sm border border-gray-800">
               <div>
                 <label className="block text-[11px] font-semibold text-cyan-400 mb-1">CLI Command / Binary</label>
                 <input
-                  className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-400 rounded p-1.5 text-white text-xs outline-none font-mono"
+                  className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-400 rounded-sm p-1.5 text-white text-xs outline-hidden font-mono"
                   placeholder="agy"
                   value={cliPath}
                   onChange={(e) => {
@@ -461,11 +461,11 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
               </p>
             </div>
           ) : (
-            <div className="space-y-2 bg-gray-950 p-2 rounded border border-gray-800">
+            <div className="space-y-2 bg-gray-950 p-2 rounded-sm border border-gray-800">
               <div>
                 <label className="block text-[11px] font-semibold text-cyan-400 mb-1">Daemon Endpoint</label>
                 <input
-                  className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-400 rounded p-1.5 text-white text-xs outline-none font-mono"
+                  className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-400 rounded-sm p-1.5 text-white text-xs outline-hidden font-mono"
                   placeholder="http://localhost:8002/v1"
                   value={endpoint}
                   onChange={(e) => {
@@ -489,7 +489,7 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
           <div>
             <label className="block text-[11px] font-semibold text-gray-400 mb-1">Terminal Sandbox Mode</label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-cyan-400 rounded p-1.5 text-white text-xs outline-none cursor-pointer"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-cyan-400 rounded-sm p-1.5 text-white text-xs outline-hidden cursor-pointer"
               value={sandboxMode}
               onChange={handleSandboxChange}
             >
@@ -502,7 +502,7 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
           <div>
             <label className="block text-[11px] font-semibold text-gray-400 mb-1">Execution Behavior</label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-cyan-400 rounded p-1.5 text-white text-xs outline-none cursor-pointer"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-cyan-400 rounded-sm p-1.5 text-white text-xs outline-hidden cursor-pointer"
               value={agentBehavior}
               onChange={handleBehaviorChange}
             >
@@ -512,7 +512,7 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
             </select>
           </div>
 
-          <div className="p-2 rounded bg-gray-950 border border-gray-800 space-y-2">
+          <div className="p-2 rounded-sm bg-gray-950 border border-gray-800 space-y-2">
             <div className="text-[11px] font-semibold text-gray-400">Security Guardrails</div>
             <label className="flex items-center justify-between text-[11px] text-gray-300 cursor-pointer" title="Isolates .gemini plugin registry to prevent IDE SessionStart hooks and reduce prefill by ~26k tokens">
               <span>Clean Headless Mode (Zero Plugin Hooks)</span>
@@ -523,7 +523,7 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
                   setCleanHeadless(e.target.checked);
                   syncData({ cleanHeadless: e.target.checked });
                 }}
-                className="rounded bg-gray-800 border-gray-700 text-cyan-500 focus:ring-0"
+                className="rounded-sm bg-gray-800 border-gray-700 text-cyan-500 focus:ring-0"
               />
             </label>
             <label className="flex items-center justify-between text-[11px] text-gray-300 cursor-pointer">
@@ -535,7 +535,7 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
                   setWorkspaceIsolation(e.target.checked);
                   syncData({ workspaceIsolation: e.target.checked });
                 }}
-                className="rounded bg-gray-800 border-gray-700 text-cyan-500 focus:ring-0"
+                className="rounded-sm bg-gray-800 border-gray-700 text-cyan-500 focus:ring-0"
               />
             </label>
             <label className="flex items-center justify-between text-[11px] text-gray-300 cursor-pointer">
@@ -548,7 +548,7 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
                   setNetworkAccess(e.target.checked);
                   syncData({ networkAccess: e.target.checked });
                 }}
-                className="rounded bg-gray-800 border-gray-700 text-cyan-500 focus:ring-0"
+                className="rounded-sm bg-gray-800 border-gray-700 text-cyan-500 focus:ring-0"
               />
             </label>
           </div>
@@ -558,7 +558,7 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
       {/* Tab 3: Tools & Subagents */}
       {activeTab === 'tools' && (
         <div className="space-y-2 text-xs text-gray-300">
-          <div className="p-2 rounded bg-gray-950 border border-gray-800 space-y-2">
+          <div className="p-2 rounded-sm bg-gray-950 border border-gray-800 space-y-2">
             <div className="text-[11px] font-semibold text-gray-400">Agent Capabilities</div>
 
             <label className="flex items-center justify-between text-[11px] text-gray-300 cursor-pointer">
@@ -571,7 +571,7 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
                   setEnableWriteTools(e.target.checked);
                   syncData({ enableWriteTools: e.target.checked });
                 }}
-                className="rounded bg-gray-800 border-gray-700 text-cyan-500 focus:ring-0"
+                className="rounded-sm bg-gray-800 border-gray-700 text-cyan-500 focus:ring-0"
               />
             </label>
 
@@ -584,7 +584,7 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
                   setEnableMcpTools(e.target.checked);
                   syncData({ enableMcpTools: e.target.checked });
                 }}
-                className="rounded bg-gray-800 border-gray-700 text-cyan-500 focus:ring-0"
+                className="rounded-sm bg-gray-800 border-gray-700 text-cyan-500 focus:ring-0"
               />
             </label>
 
@@ -597,7 +597,7 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
                   setEnableWebTools(e.target.checked);
                   syncData({ enableWebTools: e.target.checked });
                 }}
-                className="rounded bg-gray-800 border-gray-700 text-cyan-500 focus:ring-0"
+                className="rounded-sm bg-gray-800 border-gray-700 text-cyan-500 focus:ring-0"
               />
             </label>
 
@@ -610,13 +610,13 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
                   setEnableGenerativeUI(e.target.checked);
                   syncData({ enableGenerativeUI: e.target.checked });
                 }}
-                className="rounded bg-gray-800 border-gray-700 text-cyan-500 focus:ring-0"
+                className="rounded-sm bg-gray-800 border-gray-700 text-cyan-500 focus:ring-0"
               />
             </label>
           </div>
 
           {/* Subagents & Depth */}
-          <div className="p-2 rounded bg-gray-950 border border-gray-800 space-y-1.5">
+          <div className="p-2 rounded-sm bg-gray-950 border border-gray-800 space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-[11px] font-semibold text-gray-300 flex items-center gap-1.5 cursor-pointer">
                 <input
@@ -626,7 +626,7 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
                     setEnableSubagents(e.target.checked);
                     syncData({ enableSubagents: e.target.checked });
                   }}
-                  className="rounded bg-gray-800 border-gray-700 text-cyan-500 focus:ring-0"
+                  className="rounded-sm bg-gray-800 border-gray-700 text-cyan-500 focus:ring-0"
                 />
                 <span>Subagent Delegation</span>
               </label>
@@ -646,7 +646,7 @@ export default function AntigravityNode({ id, data }: { id: string; data: Antigr
                       setMaxSubagentDepth(depth);
                       syncData({ maxSubagentDepth: depth });
                     }}
-                    className={`px-2 py-0.5 rounded text-[10px] font-mono transition ${
+                    className={`px-2 py-0.5 rounded-sm text-[10px] font-mono transition ${
                       maxSubagentDepth === depth
                         ? 'bg-cyan-600 text-white font-bold'
                         : 'bg-gray-800 text-gray-400 hover:text-white'

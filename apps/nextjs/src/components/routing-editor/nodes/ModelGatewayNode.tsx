@@ -73,7 +73,7 @@ export default function ModelGatewayNode({ id, data }: { id: string; data: any }
             <div className="text-[10px] text-gray-400 font-mono">Bifrost OpenAI Adapter &amp; Cache</div>
           </div>
         </div>
-        <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded font-mono">
+        <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-sm font-mono">
           BIFROST
         </span>
       </div>
@@ -83,7 +83,7 @@ export default function ModelGatewayNode({ id, data }: { id: string; data: any }
           <label className="block text-[10px] font-semibold text-gray-400 mb-1">Primary Upstream Model</label>
           <input 
             type="text" 
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded p-1.5 text-white font-mono text-[11px] outline-none transition"
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded-sm p-1.5 text-white font-mono text-[11px] outline-hidden transition"
             placeholder="e.g. gpt-4o, llama3"
             value={primaryModel}
             onChange={handleModelChange}
@@ -94,7 +94,7 @@ export default function ModelGatewayNode({ id, data }: { id: string; data: any }
           <div>
             <label className="block text-[10px] font-semibold text-gray-400 mb-1">Fallback Strategy</label>
             <select 
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded p-1.5 text-white text-[11px] outline-none transition cursor-pointer"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden transition cursor-pointer"
               value={fallbackStrategy}
               onChange={handleStrategyChange}
             >
@@ -109,7 +109,7 @@ export default function ModelGatewayNode({ id, data }: { id: string; data: any }
               type="number"
               min={1}
               max={10000}
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded p-1.5 text-white font-mono text-[11px] outline-none transition"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded-sm p-1.5 text-white font-mono text-[11px] outline-hidden transition"
               value={rateLimitRpm}
               onChange={(e) => {
                 const val = parseInt(e.target.value, 10) || 60;
@@ -121,7 +121,7 @@ export default function ModelGatewayNode({ id, data }: { id: string; data: any }
         </div>
 
         {/* Semantic Cache Toggle */}
-        <div className="flex items-center justify-between bg-gray-950/80 p-2 rounded border border-gray-800">
+        <div className="flex items-center justify-between bg-gray-950/80 p-2 rounded-sm border border-gray-800">
           <label className="flex items-center gap-2 cursor-pointer text-[11px]">
             <input 
               type="checkbox"
@@ -139,19 +139,19 @@ export default function ModelGatewayNode({ id, data }: { id: string; data: any }
 
         {/* Quick Badges Strip */}
         <div className="pt-2 border-t border-gray-800 grid grid-cols-2 gap-1.5 text-[9px] font-mono text-gray-400">
-          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded border border-gray-800">
+          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded-sm border border-gray-800">
             <span>💾</span>
             <span>Cache: {cacheEnabled ? 'Active' : 'Off'}</span>
           </div>
-          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded border border-gray-800">
+          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded-sm border border-gray-800">
             <span>⚡</span>
             <span>Limit: {rateLimitRpm} RPM</span>
           </div>
-          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded border border-gray-800">
+          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded-sm border border-gray-800">
             <span>🎯</span>
             <span>Sim: {data?.cacheSimilarityThreshold ?? 0.95}</span>
           </div>
-          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded border border-gray-800">
+          <div className="flex items-center gap-1 bg-gray-950 px-2 py-1 rounded-sm border border-gray-800">
             <span>🔁</span>
             <span>Mode: {fallbackStrategy}</span>
           </div>

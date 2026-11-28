@@ -52,7 +52,7 @@ const SAMPLE_PROMPTS: Array<{
   {
     label: '🧠 Deep Architecture',
     prompt:
-      'Design a lock-free multi-producer ring buffer in Rust with formal memory-ordering invariants (Acquire/Release vs SeqCst) and prove ABA safety.',
+      'Design a lock-free multi-producer ring-3 buffer in Rust with formal memory-ordering invariants (Acquire/Release vs SeqCst) and prove ABA safety.',
   },
   {
     label: '👁️ Vision VLM',
@@ -227,7 +227,7 @@ export default function RouteSimulatorDrawer({
   simulating,
 }: RouteSimulatorDrawerProps) {
   const [prompt, setPrompt] = useState(
-    'Design a lock-free ring buffer in Rust with formal Acquire/Release ordering.'
+    'Design a lock-free ring-3 buffer in Rust with formal Acquire/Release ordering.'
   );
   const [model, setModel] = useState('auto');
   const [includeVision, setIncludeVision] = useState(false);
@@ -284,7 +284,7 @@ export default function RouteSimulatorDrawer({
             <button
               type="button"
               onClick={onClearOverlay}
-              className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-amber-300"
+              className="px-2 py-0.5 rounded-sm bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-amber-300"
             >
               Clear Path Overlay
             </button>
@@ -292,7 +292,7 @@ export default function RouteSimulatorDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="px-2 py-0.5 rounded hover:bg-slate-800 text-slate-400 hover:text-white"
+            className="px-2 py-0.5 rounded-sm hover:bg-slate-800 text-slate-400 hover:text-white"
             title="Close Route Simulator"
           >
             ✕
@@ -337,13 +337,13 @@ export default function RouteSimulatorDrawer({
             if (e.key === 'Enter') runSimulation();
           }}
           placeholder="Enter a test prompt (e.g. '/imagine neon library' or 'Implement Raft in Go')..."
-          className="flex-1 min-w-[220px] bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-lg px-3 py-1.5 text-xs text-white outline-none"
+          className="flex-1 min-w-[220px] bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-lg px-3 py-1.5 text-xs text-white outline-hidden"
         />
 
         <select
           value={model}
           onChange={(e) => setModel(e.target.value)}
-          className="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] font-mono text-sky-300 outline-none"
+          className="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] font-mono text-sky-300 outline-hidden"
           title="Requested Model"
         >
           <option value="auto">model: auto</option>
@@ -379,7 +379,7 @@ export default function RouteSimulatorDrawer({
         <select
           value={confidentialPolicy}
           onChange={(e) => setConfidentialPolicy(e.target.value)}
-          className="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] font-mono text-emerald-300 outline-none hidden md:block"
+          className="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] font-mono text-emerald-300 outline-hidden hidden md:block"
           title="Confidential Computing Policy Override"
         >
           <option value="disabled">TEE: Default</option>
@@ -391,7 +391,7 @@ export default function RouteSimulatorDrawer({
           type="button"
           onClick={runSimulation}
           disabled={simulating}
-          className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs transition shrink-0 shadow"
+          className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs transition shrink-0 shadow-sm"
         >
           {simulating ? 'Tracing...' : '⚡ Simulate'}
         </button>
@@ -403,7 +403,7 @@ export default function RouteSimulatorDrawer({
         <select
           value={pcPriority}
           onChange={(e) => setPcPriority(e.target.value)}
-          className="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-amber-300 outline-none"
+          className="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-amber-300 outline-hidden"
           title="Simulated Paperclip Priority"
         >
           <option value="">Priority: None</option>
@@ -415,7 +415,7 @@ export default function RouteSimulatorDrawer({
         <select
           value={pcSensitivity}
           onChange={(e) => setPcSensitivity(e.target.value)}
-          className="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-rose-300 outline-none"
+          className="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-rose-300 outline-hidden"
           title="Simulated Paperclip Data Sensitivity"
         >
           <option value="">Sensitivity: None</option>
@@ -426,7 +426,7 @@ export default function RouteSimulatorDrawer({
         <select
           value={pcBudgetPct}
           onChange={(e) => setPcBudgetPct(e.target.value)}
-          className="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-emerald-300 outline-none"
+          className="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-emerald-300 outline-hidden"
           title="Simulated Paperclip Budget Remaining Percentage"
         >
           <option value="">Budget %: None</option>
@@ -439,7 +439,7 @@ export default function RouteSimulatorDrawer({
           value={pcCompanyId}
           onChange={(e) => setPcCompanyId(e.target.value)}
           placeholder="companyId (optional)"
-          className="w-36 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 outline-none"
+          className="w-36 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 outline-hidden"
         />
       </div>
 
@@ -453,30 +453,30 @@ export default function RouteSimulatorDrawer({
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
-                <span className="px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 font-bold">
+                <span className="px-2 py-0.5 rounded-sm bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 font-bold">
                   ✓ Winner: {explanation.chosenUpstreamId || 'none'}
                 </span>
-                <span className="px-2 py-0.5 rounded bg-indigo-950/70 border border-indigo-500/40 text-indigo-300">
+                <span className="px-2 py-0.5 rounded-sm bg-indigo-950/70 border border-indigo-500/40 text-indigo-300">
                   Score {explanation.complexity?.score} ({explanation.complexity?.label}, ~{explanation.complexity?.tokenEstimate} tok)
                 </span>
                 {explanation.modality && (
-                  <span className="px-2 py-0.5 rounded bg-fuchsia-950/70 border border-fuchsia-500/40 text-fuchsia-300">
+                  <span className="px-2 py-0.5 rounded-sm bg-fuchsia-950/70 border border-fuchsia-500/40 text-fuchsia-300">
                     Intent: {explanation.modality.synthesisIntent}
                     {explanation.modality.hasVisionInput ? ' + vision' : ''}
                   </span>
                 )}
                 {explanation.paperclipBias?.active && (
-                  <span className="px-2 py-0.5 rounded bg-amber-950/70 border border-amber-500/40 text-amber-200">
+                  <span className="px-2 py-0.5 rounded-sm bg-amber-950/70 border border-amber-500/40 text-amber-200">
                     📎 Bias: {explanation.paperclipBias.biasTags.join(', ')}
                   </span>
                 )}
                 {explanation.agentStepTier && (
-                  <span className="px-2 py-0.5 rounded bg-sky-950/70 border border-sky-500/40 text-sky-200">
+                  <span className="px-2 py-0.5 rounded-sm bg-sky-950/70 border border-sky-500/40 text-sky-200">
                     🪜 Step Tier: {explanation.agentStepTier}
                   </span>
                 )}
                 {explanation.rankedUpstreams.length > 1 && (
-                  <span className="px-2 py-0.5 rounded bg-amber-950/60 border border-amber-600/40 text-amber-300">
+                  <span className="px-2 py-0.5 rounded-sm bg-amber-950/60 border border-amber-600/40 text-amber-300">
                     Failover:{' '}
                     {explanation.rankedUpstreams
                       .slice(1, 4)
@@ -502,7 +502,7 @@ export default function RouteSimulatorDrawer({
             <div className="max-h-36 overflow-y-auto bg-slate-950/90 border border-slate-800 rounded-lg p-2 space-y-1 font-mono text-[10px]">
               {explanation.steps.map((step, i) => (
                 <div key={`${step.stage}-${i}`} className="flex items-start gap-2">
-                  <span className="px-1.5 py-0.2 rounded bg-slate-800 text-sky-300 shrink-0">
+                  <span className="px-1.5 py-0.2 rounded-sm bg-slate-800 text-sky-300 shrink-0">
                     {step.stage}
                   </span>
                   <span className="text-slate-300">{step.detail}</span>

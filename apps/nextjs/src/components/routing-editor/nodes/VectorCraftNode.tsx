@@ -206,7 +206,7 @@ export default function VectorCraftNode({ id, data }: { id: string; data: any })
               : `${spec.name} MCP`}
           </span>
         </div>
-        <span className="text-[10px] bg-pink-500/20 text-pink-300 px-1.5 py-0.5 rounded font-mono uppercase">
+        <span className="text-[10px] bg-pink-500/20 text-pink-300 px-1.5 py-0.5 rounded-sm font-mono uppercase">
           {builtCli.effectiveMode}
         </span>
       </div>
@@ -228,7 +228,7 @@ export default function VectorCraftNode({ id, data }: { id: string; data: any })
                   syncData({ enabledApps: [selectedApp] });
                 }
               }}
-              className={`nodrag text-[9px] px-1.5 py-0.5 rounded font-mono border transition ${
+              className={`nodrag text-[9px] px-1.5 py-0.5 rounded-sm font-mono border transition ${
                 bundleMode
                   ? 'bg-pink-600/30 border-pink-400 text-pink-200'
                   : 'bg-gray-950 border-gray-700 text-gray-400 hover:text-gray-200'
@@ -238,7 +238,7 @@ export default function VectorCraftNode({ id, data }: { id: string; data: any })
             </button>
           </div>
           <select
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-pink-500 rounded p-1.5 text-white text-[11px] outline-none transition cursor-pointer"
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-pink-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden transition cursor-pointer"
             value={selectedApp}
             onChange={(e) => handleAppChange(e.target.value as ArtCraftAppId)}
           >
@@ -272,7 +272,7 @@ export default function VectorCraftNode({ id, data }: { id: string; data: any })
 
         {/* Multi-App Bundle Pill Matrix */}
         {bundleMode && (
-          <div className="bg-gray-950/90 border border-gray-800 rounded p-2">
+          <div className="bg-gray-950/90 border border-gray-800 rounded-sm p-2">
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-[9px] font-semibold text-pink-300 uppercase">
                 Bundled MCP Servers ({enabledApps.length}/14)
@@ -301,7 +301,7 @@ export default function VectorCraftNode({ id, data }: { id: string; data: any })
                     key={appId}
                     type="button"
                     onClick={() => toggleBundledApp(appId)}
-                    className={`nodrag text-[9px] px-1.5 py-0.5 rounded font-mono border transition ${
+                    className={`nodrag text-[9px] px-1.5 py-0.5 rounded-sm font-mono border transition ${
                       active
                         ? 'bg-pink-500/25 border-pink-500 text-pink-200'
                         : 'bg-gray-900 border-gray-800 text-gray-500 hover:text-gray-300'
@@ -322,7 +322,7 @@ export default function VectorCraftNode({ id, data }: { id: string; data: any })
               Backend Mode
             </label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-pink-500 rounded p-1.5 text-white text-[11px] outline-none transition cursor-pointer"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-pink-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden transition cursor-pointer"
               value={backendMode}
               onChange={(e) => {
                 const val = e.target.value as 'auto' | 'remote' | 'headless';
@@ -342,7 +342,7 @@ export default function VectorCraftNode({ id, data }: { id: string; data: any })
               Export Format
             </label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-pink-500 rounded p-1.5 text-white font-mono text-[11px] outline-none transition cursor-pointer"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-pink-500 rounded-sm p-1.5 text-white font-mono text-[11px] outline-hidden transition cursor-pointer"
               value={defaultExportFormat}
               onChange={(e) => {
                 const val = e.target.value;
@@ -366,7 +366,7 @@ export default function VectorCraftNode({ id, data }: { id: string; data: any })
               MCP Workflow Preset
             </label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-pink-500 rounded p-1.5 text-white text-[11px] outline-none transition cursor-pointer"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-pink-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden transition cursor-pointer"
               value={defaultPromptWorkflow}
               onChange={(e) => {
                 const val = e.target.value;
@@ -387,7 +387,7 @@ export default function VectorCraftNode({ id, data }: { id: string; data: any })
               Tool Approval Tier
             </label>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-pink-500 rounded p-1.5 text-white text-[11px] outline-none transition cursor-pointer"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-pink-500 rounded-sm p-1.5 text-white text-[11px] outline-hidden transition cursor-pointer"
               value={autoApproveTier}
               onChange={(e) => {
                 const val = e.target.value as any;
@@ -409,7 +409,7 @@ export default function VectorCraftNode({ id, data }: { id: string; data: any })
               CLI Binary
             </label>
             <input
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-pink-500 rounded p-1.5 text-white font-mono text-[10px] outline-none transition"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-pink-500 rounded-sm p-1.5 text-white font-mono text-[10px] outline-hidden transition"
               value={cliCommand}
               onChange={(e) => {
                 const val = e.target.value;
@@ -424,7 +424,7 @@ export default function VectorCraftNode({ id, data }: { id: string; data: any })
               Control ({remoteFlagLabel})
             </label>
             <input
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-pink-500 rounded p-1.5 text-white font-mono text-[10px] outline-none transition"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-pink-500 rounded-sm p-1.5 text-white font-mono text-[10px] outline-hidden transition"
               value={controlAddress}
               onChange={(e) => {
                 const val = e.target.value;
@@ -447,7 +447,7 @@ export default function VectorCraftNode({ id, data }: { id: string; data: any })
                 Read Root (Optional)
               </label>
               <input
-                className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-pink-500 rounded p-1.5 text-white font-mono text-[10px] outline-none transition"
+                className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-pink-500 rounded-sm p-1.5 text-white font-mono text-[10px] outline-hidden transition"
                 value={readRoot}
                 onChange={(e) => {
                   const val = e.target.value;
@@ -465,7 +465,7 @@ export default function VectorCraftNode({ id, data }: { id: string; data: any })
                 Write Root (Optional)
               </label>
               <input
-                className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-pink-500 rounded p-1.5 text-white font-mono text-[10px] outline-none transition"
+                className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-pink-500 rounded-sm p-1.5 text-white font-mono text-[10px] outline-hidden transition"
                 value={writeRoot}
                 onChange={(e) => {
                   const val = e.target.value;
@@ -484,22 +484,22 @@ export default function VectorCraftNode({ id, data }: { id: string; data: any })
         {/* Live CLI Preview & Telemetry Strip */}
         <div className="pt-2 border-t border-gray-800 space-y-1.5">
           <div
-            className="bg-gray-950 px-2 py-1 rounded border border-gray-800 font-mono text-[9px] text-pink-300 truncate"
+            className="bg-gray-950 px-2 py-1 rounded-sm border border-gray-800 font-mono text-[9px] text-pink-300 truncate"
             title={cliPreview}
           >
             $ {cliPreview}
           </div>
           <div className="grid grid-cols-4 gap-1 text-[9px] font-mono text-gray-400">
-            <div className="bg-gray-950 px-1 py-1 rounded border border-gray-800 text-center" title="Active MCP Tools">
+            <div className="bg-gray-950 px-1 py-1 rounded-sm border border-gray-800 text-center" title="Active MCP Tools">
               🛠️ {toolCountLabel}
             </div>
-            <div className="bg-gray-950 px-1 py-1 rounded border border-gray-800 text-center" title="Connection Mode">
+            <div className="bg-gray-950 px-1 py-1 rounded-sm border border-gray-800 text-center" title="Connection Mode">
               🔌 {spec.defaultControlPort ? `:${spec.defaultControlPort}` : 'stdio'}
             </div>
-            <div className="bg-gray-950 px-1 py-1 rounded border border-gray-800 text-center" title="Export File Format">
+            <div className="bg-gray-950 px-1 py-1 rounded-sm border border-gray-800 text-center" title="Export File Format">
               📦 .{defaultExportFormat}
             </div>
-            <div className="bg-pink-950/40 text-pink-300 px-1 py-1 rounded border border-pink-900/60 text-center" title="Bi-directional MCP: Read state & Write shapes/files">
+            <div className="bg-pink-950/40 text-pink-300 px-1 py-1 rounded-sm border border-pink-900/60 text-center" title="Bi-directional MCP: Read state & Write shapes/files">
               ↔️ R/W
             </div>
           </div>

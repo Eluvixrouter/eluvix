@@ -87,11 +87,11 @@ export default function CodexNode({ id, data }: { id: string; data: CodexNodeDat
   const getApprovalBadge = () => {
     switch (approvalMode) {
       case 'confirm-risky':
-        return <span className="text-[9px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded font-mono">🛡️ Confirm Risky</span>;
+        return <span className="text-[9px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-sm font-mono">🛡️ Confirm Risky</span>;
       case 'always-ask':
-        return <span className="text-[9px] bg-blue-500/20 text-blue-300 border border-blue-500/40 px-1.5 py-0.5 rounded font-mono">🔒 Always Ask</span>;
+        return <span className="text-[9px] bg-blue-500/20 text-blue-300 border border-blue-500/40 px-1.5 py-0.5 rounded-sm font-mono">🔒 Always Ask</span>;
       case 'auto-approve':
-        return <span className="text-[9px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-1.5 py-0.5 rounded font-mono">⚡ Auto-Approve</span>;
+        return <span className="text-[9px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-1.5 py-0.5 rounded-sm font-mono">⚡ Auto-Approve</span>;
     }
   };
 
@@ -101,7 +101,7 @@ export default function CodexNode({ id, data }: { id: string; data: CodexNodeDat
       <Handle 
         type="target" 
         position={Position.Left} 
-        className="w-3.5 h-3.5 bg-emerald-400 border-2 border-gray-900 rounded-full !-left-2 shadow-[0_0_8px_rgba(16,185,129,0.8)]" 
+        className="w-3.5 h-3.5 bg-emerald-400 border-2 border-gray-900 rounded-full -left-2! shadow-[0_0_8px_rgba(16,185,129,0.8)]" 
       />
 
       {/* Primary output handle */}
@@ -109,7 +109,7 @@ export default function CodexNode({ id, data }: { id: string; data: CodexNodeDat
         type="source" 
         position={Position.Right} 
         id="output"
-        className="w-3.5 h-3.5 bg-emerald-400 border-2 border-gray-900 rounded-full !-right-2 shadow-[0_0_8px_rgba(16,185,129,0.8)]" 
+        className="w-3.5 h-3.5 bg-emerald-400 border-2 border-gray-900 rounded-full -right-2! shadow-[0_0_8px_rgba(16,185,129,0.8)]" 
       />
 
       {/* Subagent delegation handle */}
@@ -118,7 +118,7 @@ export default function CodexNode({ id, data }: { id: string; data: CodexNodeDat
         position={Position.Right} 
         id="subagents"
         style={{ top: '80%' }}
-        className="w-2.5 h-2.5 bg-purple-400 border-2 border-gray-900 rounded-full !-right-1.5 shadow-[0_0_8px_rgba(168,85,247,0.8)]" 
+        className="w-2.5 h-2.5 bg-purple-400 border-2 border-gray-900 rounded-full -right-1.5! shadow-[0_0_8px_rgba(168,85,247,0.8)]" 
         title="Subagent Task Delegation"
       />
 
@@ -148,9 +148,9 @@ export default function CodexNode({ id, data }: { id: string; data: CodexNodeDat
         <button
           type="button"
           onClick={() => setActiveTab('model')}
-          className={`flex-1 py-1 px-1.5 text-center font-medium rounded transition ${
+          className={`flex-1 py-1 px-1.5 text-center font-medium rounded-sm transition ${
             activeTab === 'model'
-              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm'
+              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-xs'
               : 'text-gray-400 hover:text-gray-200'
           }`}
         >
@@ -159,9 +159,9 @@ export default function CodexNode({ id, data }: { id: string; data: CodexNodeDat
         <button
           type="button"
           onClick={() => setActiveTab('sandbox')}
-          className={`flex-1 py-1 px-1.5 text-center font-medium rounded transition ${
+          className={`flex-1 py-1 px-1.5 text-center font-medium rounded-sm transition ${
             activeTab === 'sandbox'
-              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm'
+              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-xs'
               : 'text-gray-400 hover:text-gray-200'
           }`}
         >
@@ -170,9 +170,9 @@ export default function CodexNode({ id, data }: { id: string; data: CodexNodeDat
         <button
           type="button"
           onClick={() => setActiveTab('tools')}
-          className={`flex-1 py-1 px-1.5 text-center font-medium rounded transition ${
+          className={`flex-1 py-1 px-1.5 text-center font-medium rounded-sm transition ${
             activeTab === 'tools'
-              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm'
+              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-xs'
               : 'text-gray-400 hover:text-gray-200'
           }`}
         >
@@ -188,7 +188,7 @@ export default function CodexNode({ id, data }: { id: string; data: CodexNodeDat
             <select
               value={model}
               onChange={handleModelChange}
-              className="w-full bg-gray-950 border border-gray-800 rounded px-2 py-1.5 text-gray-200 focus:outline-none focus:border-emerald-500 transition text-[11px]"
+              className="w-full bg-gray-950 border border-gray-800 rounded-sm px-2 py-1.5 text-gray-200 focus:outline-hidden focus:border-emerald-500 transition text-[11px]"
             >
               {CODEX_MODEL_PRESETS.map(p => (
                 <option key={p.id} value={p.id}>
@@ -209,14 +209,14 @@ export default function CodexNode({ id, data }: { id: string; data: CodexNodeDat
                   syncData({ customModel: e.target.value });
                 }}
                 placeholder="e.g. ft:o3-mini:my-org:custom"
-                className="w-full bg-gray-950 border border-emerald-500/40 rounded px-2 py-1 text-gray-200 text-[11px] focus:outline-none focus:border-emerald-400"
+                className="w-full bg-gray-950 border border-emerald-500/40 rounded-sm px-2 py-1 text-gray-200 text-[11px] focus:outline-hidden focus:border-emerald-400"
               />
             </div>
           )}
 
           {/* Reasoning Effort (o1 / o3-mini) */}
           {(model === 'o3-mini' || model === 'o1' || model === 'o1-mini') && (
-            <div className="bg-gray-950/60 p-2 rounded border border-gray-800/80">
+            <div className="bg-gray-950/60 p-2 rounded-sm border border-gray-800/80">
               <div className="flex items-center justify-between mb-1.5">
                 <span className="text-[10px] text-gray-300 font-medium">Reasoning Effort</span>
                 <span className="text-[10px] font-mono text-emerald-400 uppercase">{reasoningEffort}</span>
@@ -230,7 +230,7 @@ export default function CodexNode({ id, data }: { id: string; data: CodexNodeDat
                       setReasoningEffort(effort);
                       syncData({ reasoningEffort: effort });
                     }}
-                    className={`py-1 text-center font-mono rounded capitalize transition border ${
+                    className={`py-1 text-center font-mono rounded-sm capitalize transition border ${
                       reasoningEffort === effort
                         ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                         : 'bg-gray-900 text-gray-400 border-gray-800 hover:text-gray-200'
@@ -263,7 +263,7 @@ export default function CodexNode({ id, data }: { id: string; data: CodexNodeDat
                   setSystemInstructions(inst);
                   syncData({ persona: p, systemInstructions: inst });
                 }}
-                className="bg-gray-950 border border-gray-800 rounded px-1.5 py-0.5 text-gray-300 text-[10px]"
+                className="bg-gray-950 border border-gray-800 rounded-sm px-1.5 py-0.5 text-gray-300 text-[10px]"
               >
                 <option value="codex-engineer">Senior Software Engineer</option>
                 <option value="test-runner">Test & QA Automation</option>
@@ -278,7 +278,7 @@ export default function CodexNode({ id, data }: { id: string; data: CodexNodeDat
                 syncData({ systemInstructions: e.target.value });
               }}
               placeholder="System prompt instructions for Codex..."
-              className="w-full bg-gray-950 border border-gray-800 rounded p-1.5 text-gray-300 text-[10px] font-mono focus:outline-none focus:border-emerald-500 transition resize-none"
+              className="w-full bg-gray-950 border border-gray-800 rounded-sm p-1.5 text-gray-300 text-[10px] font-mono focus:outline-hidden focus:border-emerald-500 transition resize-none"
             />
           </div>
         </div>
@@ -296,7 +296,7 @@ export default function CodexNode({ id, data }: { id: string; data: CodexNodeDat
                 setEnvironment(val);
                 syncData({ environment: val });
               }}
-              className="w-full bg-gray-950 border border-gray-800 rounded px-2 py-1.5 text-gray-200 focus:outline-none focus:border-emerald-500 transition text-[11px]"
+              className="w-full bg-gray-950 border border-gray-800 rounded-sm px-2 py-1.5 text-gray-200 focus:outline-hidden focus:border-emerald-500 transition text-[11px]"
             >
               <option value="local-sandbox">🔒 Local Process Sandbox</option>
               <option value="docker">🐳 Docker Container Isolation</option>
@@ -309,7 +309,7 @@ export default function CodexNode({ id, data }: { id: string; data: CodexNodeDat
             <select
               value={approvalMode}
               onChange={handleApprovalChange}
-              className="w-full bg-gray-950 border border-gray-800 rounded px-2 py-1.5 text-gray-200 focus:outline-none focus:border-emerald-500 transition text-[11px]"
+              className="w-full bg-gray-950 border border-gray-800 rounded-sm px-2 py-1.5 text-gray-200 focus:outline-hidden focus:border-emerald-500 transition text-[11px]"
             >
               <option value="confirm-risky">Confirm Risky Actions (Auto-approve reads)</option>
               <option value="always-ask">Always Require Confirmation (Interactive)</option>
@@ -326,7 +326,7 @@ export default function CodexNode({ id, data }: { id: string; data: CodexNodeDat
                 setWorkingDirectory(e.target.value);
                 syncData({ workingDirectory: e.target.value });
               }}
-              className="w-full bg-gray-950 border border-gray-800 rounded px-2 py-1 text-gray-300 font-mono text-[10px] focus:outline-none focus:border-emerald-500"
+              className="w-full bg-gray-950 border border-gray-800 rounded-sm px-2 py-1 text-gray-300 font-mono text-[10px] focus:outline-hidden focus:border-emerald-500"
             />
           </div>
         </div>
@@ -335,7 +335,7 @@ export default function CodexNode({ id, data }: { id: string; data: CodexNodeDat
       {/* Tab 3: Tools & Capabilities */}
       {activeTab === 'tools' && (
         <div className="space-y-2 text-[11px]">
-          <div className="flex items-center justify-between bg-gray-950/60 p-2 rounded border border-gray-800/80">
+          <div className="flex items-center justify-between bg-gray-950/60 p-2 rounded-sm border border-gray-800/80">
             <div>
               <div className="text-[10px] text-gray-200 font-medium">Python Code Interpreter</div>
               <div className="text-[9px] text-gray-400">Execute Python code in isolated sandbox</div>
@@ -347,11 +347,11 @@ export default function CodexNode({ id, data }: { id: string; data: CodexNodeDat
                 setEnableCodeInterpreter(e.target.checked);
                 syncData({ enableCodeInterpreter: e.target.checked });
               }}
-              className="rounded bg-gray-900 border-gray-700 text-emerald-500 focus:ring-emerald-500 h-3.5 w-3.5"
+              className="rounded-sm bg-gray-900 border-gray-700 text-emerald-500 focus:ring-emerald-500 h-3.5 w-3.5"
             />
           </div>
 
-          <div className="flex items-center justify-between bg-gray-950/60 p-2 rounded border border-gray-800/80">
+          <div className="flex items-center justify-between bg-gray-950/60 p-2 rounded-sm border border-gray-800/80">
             <div>
               <div className="text-[10px] text-gray-200 font-medium">Terminal / Shell Tool</div>
               <div className="text-[9px] text-gray-400">Execute bash, npm, and build scripts</div>
@@ -363,11 +363,11 @@ export default function CodexNode({ id, data }: { id: string; data: CodexNodeDat
                 setEnableBash(e.target.checked);
                 syncData({ enableBash: e.target.checked });
               }}
-              className="rounded bg-gray-900 border-gray-700 text-emerald-500 focus:ring-emerald-500 h-3.5 w-3.5"
+              className="rounded-sm bg-gray-900 border-gray-700 text-emerald-500 focus:ring-emerald-500 h-3.5 w-3.5"
             />
           </div>
 
-          <div className="flex items-center justify-between bg-gray-950/60 p-2 rounded border border-gray-800/80">
+          <div className="flex items-center justify-between bg-gray-950/60 p-2 rounded-sm border border-gray-800/80">
             <div>
               <div className="text-[10px] text-gray-200 font-medium">File Editor & Diff Tool</div>
               <div className="text-[9px] text-gray-400">Read and patch repository files</div>
@@ -379,11 +379,11 @@ export default function CodexNode({ id, data }: { id: string; data: CodexNodeDat
                 setEnableFileEditor(e.target.checked);
                 syncData({ enableFileEditor: e.target.checked });
               }}
-              className="rounded bg-gray-900 border-gray-700 text-emerald-500 focus:ring-emerald-500 h-3.5 w-3.5"
+              className="rounded-sm bg-gray-900 border-gray-700 text-emerald-500 focus:ring-emerald-500 h-3.5 w-3.5"
             />
           </div>
 
-          <div className="flex items-center justify-between bg-gray-950/60 p-2 rounded border border-gray-800/80">
+          <div className="flex items-center justify-between bg-gray-950/60 p-2 rounded-sm border border-gray-800/80">
             <div>
               <div className="text-[10px] text-gray-200 font-medium">Web Search & Retrieval</div>
               <div className="text-[9px] text-gray-400">Documentation lookup & API searching</div>
@@ -395,7 +395,7 @@ export default function CodexNode({ id, data }: { id: string; data: CodexNodeDat
                 setEnableWebBrowsing(e.target.checked);
                 syncData({ enableWebBrowsing: e.target.checked });
               }}
-              className="rounded bg-gray-900 border-gray-700 text-emerald-500 focus:ring-emerald-500 h-3.5 w-3.5"
+              className="rounded-sm bg-gray-900 border-gray-700 text-emerald-500 focus:ring-emerald-500 h-3.5 w-3.5"
             />
           </div>
         </div>

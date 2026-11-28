@@ -8,9 +8,9 @@ export default function Home() {
     <div className="flex flex-col items-center overflow-hidden">
       
       {/* 1. Hero Section with Glow & Visual Graphics */}
-      <section className="w-full relative py-20 md:py-32 lg:py-36 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-slate-950 flex flex-col items-center border-b border-slate-800/80">
+      <section className="w-full relative py-20 md:py-32 lg:py-36 bg-[radial-gradient(ellipse_at_top,var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-slate-950 flex flex-col items-center border-b border-slate-800/80">
         {/* Ambient background light streaks */}
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[350px] bg-gradient-to-r from-sky-500/15 via-indigo-500/10 to-teal-500/10 blur-[130px] pointer-events-none rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[350px] bg-linear-to-r from-sky-500/15 via-indigo-500/10 to-teal-500/10 blur-[130px] pointer-events-none rounded-full" />
         
         <div className="container px-4 md:px-6 text-center relative z-10">
           
@@ -23,7 +23,7 @@ export default function Home() {
           {/* Punchy Hero Headline */}
           <h1 className="text-4xl sm:text-5xl md:text-7xl font-black tracking-tight text-white max-w-5xl mx-auto leading-[1.1] mb-6">
             Defend Your Privacy.<br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 via-teal-300 to-indigo-400">
+            <span className="text-transparent bg-clip-text bg-linear-to-r from-sky-400 via-teal-300 to-indigo-400">
               Crush Your Cloud Bills.
             </span>
           </h1>
@@ -41,21 +41,21 @@ export default function Home() {
             </Link>
             <Link 
               href="/docs/getting-started" 
-              className="inline-flex h-13 items-center justify-center rounded-xl border border-slate-700 bg-slate-900/80 px-7 text-sm font-bold text-slate-200 shadow-sm transition-all hover:bg-slate-800 hover:border-slate-600"
+              className="inline-flex h-13 items-center justify-center rounded-xl border border-slate-700 bg-slate-900/80 px-7 text-sm font-bold text-slate-200 shadow-xs transition-all hover:bg-slate-800 hover:border-slate-600"
             >
               Quickstart &amp; Install
             </Link>
             <Link 
               href="/docs/provider" 
-              className="inline-flex h-13 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-950/20 px-6 text-sm font-bold text-emerald-400 shadow-sm transition-all hover:bg-emerald-900/30"
+              className="inline-flex h-13 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-950/20 px-6 text-sm font-bold text-emerald-400 shadow-xs transition-all hover:bg-emerald-900/30"
             >
               ⛏️ Monetize GPU
             </Link>
           </div>
 
           {/* Hero Cyberpunk 3D Graphics Banner Card */}
-          <div className="max-w-5xl mx-auto rounded-2xl p-2 bg-gradient-to-b from-sky-500/30 via-slate-800/50 to-slate-900/50 border border-sky-500/30 shadow-[0_0_50px_rgba(56,189,248,0.2)] relative group overflow-hidden">
-            <div className="relative rounded-xl overflow-hidden bg-slate-950 aspect-[16/9] w-full">
+          <div className="max-w-5xl mx-auto rounded-2xl p-2 bg-linear-to-b from-sky-500/30 via-slate-800/50 to-slate-900/50 border border-sky-500/30 shadow-[0_0_50px_rgba(56,189,248,0.2)] relative group overflow-hidden">
+            <div className="relative rounded-xl overflow-hidden bg-slate-950 aspect-video w-full">
               <Image 
                 src={`${basePath}/hero-banner.jpg`} 
                 alt="Eluvix Cybernetic AI Routing Core & Privacy Shield" 
@@ -63,20 +63,20 @@ export default function Home() {
                 priority
                 className="object-cover transition-transform duration-700 group-hover:scale-105"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/30 to-transparent" />
+              <div className="absolute inset-0 bg-linear-to-t from-slate-950 via-slate-950/30 to-transparent" />
               
               {/* Floating Overlay HUD Badges */}
               <div className="absolute top-4 left-4 flex flex-wrap gap-2">
-                <Link href="/app" className="flex items-center gap-2 px-3 py-1 rounded-md bg-slate-950/90 backdrop-blur border border-sky-500/40 text-xs font-mono text-sky-400 hover:border-sky-300 transition">
+                <Link href="/app" className="flex items-center gap-2 px-3 py-1 rounded-md bg-slate-950/90 backdrop-blur-sm border border-sky-500/40 text-xs font-mono text-sky-400 hover:border-sky-300 transition">
                   <span className="w-2 h-2 rounded-full bg-sky-400 animate-ping" />
                   GATEWAY: 127.0.0.1:3588 (Open Demo ➔)
                 </Link>
-                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-md bg-slate-950/80 backdrop-blur border border-emerald-500/30 text-xs font-mono text-emerald-400">
+                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-md bg-slate-950/80 backdrop-blur-sm border border-emerald-500/30 text-xs font-mono text-emerald-400">
                   <span>SILICON: RTX 4090 ($0/tok)</span>
                 </div>
               </div>
 
-              <div className="absolute bottom-4 left-4 right-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 p-3 rounded-lg bg-slate-950/90 backdrop-blur border border-slate-800 text-xs">
+              <div className="absolute bottom-4 left-4 right-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 p-3 rounded-lg bg-slate-950/90 backdrop-blur-sm border border-slate-800 text-xs">
                 <div className="flex items-center gap-3">
                   <span className="font-bold text-white flex items-center gap-1.5">
                     🛡️ Privacy Shield Active
@@ -105,21 +105,21 @@ export default function Home() {
       </section>
 
       {/* 3. Deep Dive: Guarding the Individual User (Sovereignty & Privacy) */}
-      <section className="w-full py-24 bg-gradient-to-b from-slate-950 via-slate-900/60 to-slate-950 border-t border-b border-slate-800/80 flex justify-center relative">
+      <section className="w-full py-24 bg-linear-to-b from-slate-950 via-slate-900/60 to-slate-950 border-t border-b border-slate-800/80 flex justify-center relative">
         <div className="container px-4 md:px-6 max-w-6xl">
           
           <div className="flex flex-col lg:flex-row items-center gap-12">
             
             {/* Visual Graphic on Left */}
             <div className="w-full lg:w-1/2 relative">
-              <div className="relative rounded-2xl overflow-hidden border border-sky-500/30 shadow-[0_0_40px_rgba(56,189,248,0.2)] bg-slate-950 aspect-[16/9]">
+              <div className="relative rounded-2xl overflow-hidden border border-sky-500/30 shadow-[0_0_40px_rgba(56,189,248,0.2)] bg-slate-950 aspect-video">
                 <Image 
                   src={`${basePath}/privacy-shield.jpg`} 
                   alt="Eluvix Hardware Privacy Vault Shielding GPU from External Surveillance" 
                   fill
                   className="object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-linear-to-t from-slate-950/80 via-transparent to-transparent" />
                 <div className="absolute bottom-4 left-4 right-4">
                   <div className="text-xs font-mono font-bold text-sky-400 uppercase tracking-widest mb-1">
                     SOVEREIGN ENCLAVE DEFENSE
@@ -138,7 +138,7 @@ export default function Home() {
               </div>
               <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight leading-tight">
                 Your Silicon. Your Privacy.<br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-sky-400">
+                <span className="text-transparent bg-clip-text bg-linear-to-r from-emerald-400 to-sky-400">
                   Zero Data Leaks to Cloud Monopolies.
                 </span>
               </h2>
@@ -239,7 +239,7 @@ export default function Home() {
       </section>
 
       {/* 5. Comprehensive 8-Card Feature Grid */}
-      <section className="w-full py-24 bg-gradient-to-b from-slate-950 via-slate-900/30 to-slate-950 border-t border-slate-800/80 flex justify-center">
+      <section className="w-full py-24 bg-linear-to-b from-slate-950 via-slate-900/30 to-slate-950 border-t border-slate-800/80 flex justify-center">
         <div className="container px-4 md:px-6 max-w-6xl">
           <div className="text-center max-w-2xl mx-auto mb-16">
             <h2 className="text-3xl font-extrabold text-white tracking-tight mb-4">
@@ -322,7 +322,7 @@ export default function Home() {
 
       {/* 6. Ready to Route CTA */}
       <section className="w-full py-24 bg-slate-900 border-t border-slate-800 flex justify-center text-center relative overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-sky-500/10 via-transparent to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,var(--tw-gradient-stops))] from-sky-500/10 via-transparent to-transparent pointer-events-none" />
         
         <div className="container px-4 relative z-10 max-w-3xl">
           <h2 className="text-3xl sm:text-4xl font-extrabold text-white mb-4">

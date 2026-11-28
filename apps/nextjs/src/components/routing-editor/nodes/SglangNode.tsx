@@ -219,7 +219,7 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
           <button
             onClick={() => detectModels(endpoint)}
             title="Rescan SGLang models"
-            className="nodrag p-1 text-gray-400 hover:text-emerald-400 hover:bg-gray-800 rounded transition"
+            className="nodrag p-1 text-gray-400 hover:text-emerald-400 hover:bg-gray-800 rounded-sm transition"
           >
             <svg className={`w-3.5 h-3.5 ${status === 'checking' ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -236,21 +236,21 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
               <button
                 type="button"
                 onClick={() => { setEndpoint('http://localhost:30000'); detectModels('http://localhost:30000'); }}
-                className="nodrag text-[9px] px-1 py-0.2 rounded bg-gray-800 hover:bg-emerald-900/50 text-emerald-300 font-mono"
+                className="nodrag text-[9px] px-1 py-0.2 rounded-sm bg-gray-800 hover:bg-emerald-900/50 text-emerald-300 font-mono"
               >
                 :30000
               </button>
               <button
                 type="button"
                 onClick={() => { setEndpoint('http://localhost:8000'); detectModels('http://localhost:8000'); }}
-                className="nodrag text-[9px] px-1 py-0.2 rounded bg-gray-800 hover:bg-emerald-900/50 text-emerald-300 font-mono"
+                className="nodrag text-[9px] px-1 py-0.2 rounded-sm bg-gray-800 hover:bg-emerald-900/50 text-emerald-300 font-mono"
               >
                 :8000 (LB)
               </button>
             </div>
           </div>
           <input
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded p-1.5 text-white font-mono text-[11px] outline-none transition"
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded-sm p-1.5 text-white font-mono text-[11px] outline-hidden transition"
             value={endpoint}
             onChange={(e) => {
               setEndpoint(e.target.value);
@@ -271,7 +271,7 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
 
           {models.length > 0 ? (
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded p-1.5 text-white text-xs outline-none transition cursor-pointer"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded-sm p-1.5 text-white text-xs outline-hidden transition cursor-pointer"
               value={selectedModel}
               onChange={(e) => {
                 setSelectedModel(e.target.value);
@@ -290,7 +290,7 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
               })}
             </select>
           ) : (
-            <div className="p-2 rounded bg-gray-950 border border-gray-800 text-[11px] text-gray-400 flex items-center justify-between">
+            <div className="p-2 rounded-sm bg-gray-950 border border-gray-800 text-[11px] text-gray-400 flex items-center justify-between">
               <span>{status === 'checking' ? 'Querying SGLang /v1/models...' : 'No models detected on port'}</span>
               <button
                 onClick={() => detectModels(endpoint)}
@@ -303,7 +303,7 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
         </div>
 
         {/* Disaggregated Serving & Mooncake RDMA */}
-        <div className="bg-gray-950/80 rounded border border-gray-800 p-2 space-y-2">
+        <div className="bg-gray-950/80 rounded-sm border border-gray-800 p-2 space-y-2">
           <div className="flex justify-between items-center">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400 flex items-center gap-1">
               <span>⚡</span> Mooncake Disaggregation
@@ -322,7 +322,7 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
               <div>
                 <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Disaggregation Mode</label>
                 <select
-                  className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-emerald-500 rounded p-1 text-white text-[11px] outline-none"
+                  className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-emerald-500 rounded-sm p-1 text-white text-[11px] outline-hidden"
                   value={disaggregationMode}
                   onChange={(e) => {
                     const next = e.target.value as any;
@@ -353,7 +353,7 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
                     <div>
                       <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Transfer Backend</label>
                       <select
-                        className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-emerald-500 rounded p-1 text-white text-[10px] outline-none font-mono"
+                        className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-emerald-500 rounded-sm p-1 text-white text-[10px] outline-hidden font-mono"
                         value={transferBackend}
                         onChange={(e) => {
                           const next = e.target.value as any;
@@ -379,7 +379,7 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
                     <div>
                       <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">KV Cache Dtype</label>
                       <select
-                        className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-emerald-500 rounded p-1 text-white text-[10px] outline-none font-mono"
+                        className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-emerald-500 rounded-sm p-1 text-white text-[10px] outline-hidden font-mono"
                         value={kvCacheDtype}
                         onChange={(e) => {
                           const next = e.target.value as any;
@@ -409,7 +409,7 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
                     <div>
                       <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Tensor Parallel (TP)</label>
                       <select
-                        className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-emerald-500 rounded p-1 text-white text-[10px] outline-none font-mono"
+                        className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-emerald-500 rounded-sm p-1 text-white text-[10px] outline-hidden font-mono"
                         value={tpSize}
                         onChange={(e) => {
                           const v = parseInt(e.target.value, 10);
@@ -438,7 +438,7 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
                       <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">IB Device</label>
                       <input
                         type="text"
-                        className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-emerald-500 rounded p-1 text-white font-mono text-[10px] outline-none"
+                        className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-emerald-500 rounded-sm p-1 text-white font-mono text-[10px] outline-hidden"
                         value={ibDevice}
                         onChange={(e) => {
                           setIbDevice(e.target.value);
@@ -465,7 +465,7 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
                         <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Prefill Worker URL</label>
                         <input
                           type="text"
-                          className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-emerald-500 rounded p-1 text-white font-mono text-[10px] outline-none"
+                          className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-emerald-500 rounded-sm p-1 text-white font-mono text-[10px] outline-hidden"
                           value={prefillEndpoint}
                           onChange={(e) => {
                             setPrefillEndpoint(e.target.value);
@@ -488,7 +488,7 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
                         <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Decode Worker URL</label>
                         <input
                           type="text"
-                          className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-emerald-500 rounded p-1 text-white font-mono text-[10px] outline-none"
+                          className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-emerald-500 rounded-sm p-1 text-white font-mono text-[10px] outline-hidden"
                           value={decodeEndpoint}
                           onChange={(e) => {
                             setDecodeEndpoint(e.target.value);
@@ -537,7 +537,7 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
         </div>
 
         {/* Vision Capable */}
-        <div className="flex justify-between items-center bg-gray-900/60 p-2 rounded border border-gray-800">
+        <div className="flex justify-between items-center bg-gray-900/60 p-2 rounded-sm border border-gray-800">
           <label className="text-[11px] font-semibold text-gray-400">Vision Capable (Multimodal)</label>
           <input
             type="checkbox"
@@ -551,7 +551,7 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
         </div>
 
         {/* Confidential TEE Enclave */}
-        <div className="bg-gray-900/60 p-2 rounded border border-gray-800 space-y-1.5">
+        <div className="bg-gray-900/60 p-2 rounded-sm border border-gray-800 space-y-1.5">
           <div className="flex justify-between items-center">
             <label className="text-[11px] font-semibold text-emerald-400 flex items-center gap-1">
               <span>🔐</span> Confidential TEE Enclave
@@ -574,7 +574,7 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
           </div>
           {confidentialEnabled && (
             <select
-              className="nodrag w-full bg-gray-950 border border-emerald-700/60 rounded p-1 text-emerald-300 text-[10px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-emerald-700/60 rounded-sm p-1 text-emerald-300 text-[10px] font-mono outline-hidden"
               value={confidentialArch}
               onChange={(e) => {
                 const next = e.target.value;
@@ -594,7 +594,7 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
         </div>
 
         {/* Sub-4-Bit Microscaling & Hadamard Rotation (NVFP4 / MXFP4) */}
-        <div className="bg-gray-900/60 p-2 rounded border border-gray-800 space-y-1.5">
+        <div className="bg-gray-900/60 p-2 rounded-sm border border-gray-800 space-y-1.5">
           <div className="flex justify-between items-center">
             <label className="text-[10px] font-semibold text-amber-400 flex items-center gap-1">
               <span>🧮</span> Precision &amp; Microscaling
@@ -605,7 +605,7 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-amber-500 rounded p-1 text-white text-[10px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-amber-500 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
               value={quantFormat}
               onChange={(e) => {
                 const next = e.target.value;
@@ -627,7 +627,7 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
               <option value="bf16">BF16 (16-bit)</option>
             </select>
             <select
-              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-amber-500 rounded p-1 text-white text-[10px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-amber-500 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
               value={outlierMitigation}
               onChange={(e) => {
                 const next = e.target.value;
@@ -651,7 +651,7 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
         </div>
 
         {/* Rail-Optimized Clos Fabric (BGP EVPN / SRv6 uSID / DLB + OOO-DDP) */}
-        <div className="bg-gray-900/60 p-2 rounded border border-gray-800 space-y-1.5">
+        <div className="bg-gray-900/60 p-2 rounded-sm border border-gray-800 space-y-1.5">
           <div className="flex justify-between items-center">
             <label className="text-[10px] font-semibold text-indigo-400 flex items-center gap-1">
               <span>🕸️</span> Clos Fabric &amp; RoCEv2 Routing
@@ -667,7 +667,7 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
             </span>
           </div>
           <select
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded p-1 text-white text-[10px] font-mono outline-none"
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-indigo-500 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
             value={fabricTopology}
             onChange={(e) => {
               const next = e.target.value;
@@ -694,7 +694,7 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
           </select>
           {fabricTopology === 'rail-srv6-usid' && (
             <input
-              className="nodrag w-full bg-gray-950 border border-indigo-700/60 rounded p-1 text-indigo-200 text-[10px] font-mono outline-none"
+              className="nodrag w-full bg-gray-950 border border-indigo-700/60 rounded-sm p-1 text-indigo-200 text-[10px] font-mono outline-hidden"
               value={srv6UsidCarrier}
               onChange={(e) => {
                 const next = e.target.value;
@@ -735,7 +735,7 @@ export default function SglangNode({ id, data }: { id: string; data: any }) {
             </span>
           </div>
           <select
-            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded p-1 text-white text-[10px] font-mono outline-none"
+            className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-emerald-500 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
             value={attentionBackend}
             onChange={(e) => {
               const next = e.target.value;

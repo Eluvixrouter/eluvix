@@ -173,7 +173,7 @@ export function MockupPlayground() {
               <div>
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-xs font-bold text-white truncate">{sample.title}</span>
-                  <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded font-semibold ${
+                  <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded-sm font-semibold ${
                     sample.category === 'Privacy Shield'
                       ? 'bg-emerald-500/20 text-emerald-400'
                       : sample.category === 'Coding'
@@ -241,7 +241,7 @@ export function MockupPlayground() {
                     <span>•</span>
                     <span className="text-emerald-400 font-bold">Cost: {msg.meta.localCost}</span>
                     {msg.meta.sanitized && (
-                      <span className="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-semibold border border-emerald-500/30">
+                      <span className="px-1.5 py-0.2 rounded-sm bg-emerald-500/20 text-emerald-300 font-semibold border border-emerald-500/30">
                         🛡️ PII Masked
                       </span>
                     )}
@@ -279,7 +279,7 @@ export function MockupPlayground() {
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Type a test query or include test secrets (e.g. sk-live-..., SSN)..."
                 disabled={isStreaming}
-                className="flex-1 rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+                className="flex-1 rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-sky-500"
               />
               <button
                 type="submit"
@@ -350,7 +350,7 @@ export function MockupPlayground() {
           <div className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-950/20 text-xs">
             <div className="font-bold text-emerald-400 flex items-center justify-between">
               <span>Financial Autonomy</span>
-              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/20">88.4% SAVED</span>
+              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-sm bg-emerald-500/20">88.4% SAVED</span>
             </div>
             <p className="text-[11px] text-slate-300 mt-1">
               Local GPU queries cost $0.00. Proprietary code and private records remain 100% on your machine.

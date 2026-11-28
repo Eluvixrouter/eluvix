@@ -91,7 +91,7 @@ function CopyCodeButton({ code }: { code: string }) {
           setTimeout(() => setCopied(false), 1600);
         });
       }}
-      className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition"
+      className="text-[10px] font-mono px-2 py-0.5 rounded-sm bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition"
     >
       {copied ? '✓ Copied' : 'Copy'}
     </button>
@@ -167,7 +167,7 @@ function StructuredMessageContent({
     while ((imgMatch = imgRegex.exec(text)) !== null) {
       if (imgMatch.index > cursor) {
         nodes.push(
-          <span key={`${keyPrefix}-txt-${idx}`} className="whitespace-pre-wrap break-words">
+          <span key={`${keyPrefix}-txt-${idx}`} className="whitespace-pre-wrap wrap-break-word">
             {text.slice(cursor, imgMatch.index)}
           </span>
         );
@@ -201,7 +201,7 @@ function StructuredMessageContent({
                 download
                 target="_blank"
                 rel="noreferrer"
-                className="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-700 text-sky-300"
+                className="px-2 py-0.5 rounded-sm bg-slate-900 hover:bg-slate-700 border border-slate-700 text-sky-300"
               >
                 ⬇ Download
               </a>
@@ -210,7 +210,7 @@ function StructuredMessageContent({
         );
       } else {
         nodes.push(
-          <span key={`${keyPrefix}-raw-${idx}`} className="whitespace-pre-wrap break-words">
+          <span key={`${keyPrefix}-raw-${idx}`} className="whitespace-pre-wrap wrap-break-word">
             {imgMatch[0]}
           </span>
         );
@@ -221,7 +221,7 @@ function StructuredMessageContent({
 
     if (cursor < text.length) {
       nodes.push(
-        <span key={`${keyPrefix}-tail`} className="whitespace-pre-wrap break-words">
+        <span key={`${keyPrefix}-tail`} className="whitespace-pre-wrap wrap-break-word">
           {text.slice(cursor)}
         </span>
       );
@@ -272,7 +272,7 @@ function StructuredMessageContent({
       )}
 
       {isStreaming && !mainText && !thinkingBlocks.length && (
-        <span className="inline-block w-2 h-4 bg-sky-400 animate-pulse rounded-sm align-middle" />
+        <span className="inline-block w-2 h-4 bg-sky-400 animate-pulse rounded-xs align-middle" />
       )}
     </div>
   );
@@ -820,7 +820,7 @@ export default function PlaygroundPage() {
               onClick={() => setPlaygroundMode('chat')}
               className={`px-2.5 py-1 rounded-md text-xs font-semibold transition ${
                 playgroundMode === 'chat'
-                  ? 'bg-sky-600 text-white shadow'
+                  ? 'bg-sky-600 text-white shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -831,7 +831,7 @@ export default function PlaygroundPage() {
               onClick={() => setPlaygroundMode('media')}
               className={`px-2.5 py-1 rounded-md text-xs font-semibold transition ${
                 playgroundMode === 'media'
-                  ? 'bg-fuchsia-600 text-white shadow'
+                  ? 'bg-fuchsia-600 text-white shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -845,7 +845,7 @@ export default function PlaygroundPage() {
           <select
             value={selectedModel}
             onChange={(e) => setSelectedModel(e.target.value)}
-            className="bg-slate-900 border border-slate-700 text-sky-300 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-500 font-mono font-medium max-w-[200px] truncate"
+            className="bg-slate-900 border border-slate-700 text-sky-300 text-xs rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-sky-500 font-mono font-medium max-w-[200px] truncate"
             title="Primary Model (or Model A in Split Arena)"
           >
             {availableModels.map((m) => (
@@ -863,7 +863,7 @@ export default function PlaygroundPage() {
                   <select
                     value={arenaModelB}
                     onChange={(e) => setArenaModelB(e.target.value)}
-                    className="bg-slate-900 border border-amber-500/50 text-amber-300 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none font-mono font-medium max-w-[200px] truncate"
+                    className="bg-slate-900 border border-amber-500/50 text-amber-300 text-xs rounded-lg px-2.5 py-1.5 focus:outline-hidden font-mono font-medium max-w-[200px] truncate"
                     title="Model B in Split Arena"
                   >
                     {availableModels.map((m) => (
@@ -943,7 +943,7 @@ export default function PlaygroundPage() {
           <button
             type="button"
             onClick={startNewSession}
-            className="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2 rounded-lg mb-4 transition shadow"
+            className="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2 rounded-lg mb-4 transition shadow-sm"
           >
             + New Session
           </button>
@@ -1017,7 +1017,7 @@ export default function PlaygroundPage() {
                         className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
                       >
                         <div
-                          className={`max-w-[85%] rounded-2xl p-3.5 text-sm shadow ${
+                          className={`max-w-[85%] rounded-2xl p-3.5 text-sm shadow-sm ${
                             isUser
                               ? 'bg-sky-600 text-white'
                               : 'bg-slate-900 border border-slate-800 text-slate-100'
@@ -1038,7 +1038,7 @@ export default function PlaygroundPage() {
                           )}
 
                           {isUser ? (
-                            <div className="whitespace-pre-wrap break-words">{text}</div>
+                            <div className="whitespace-pre-wrap wrap-break-word">{text}</div>
                           ) : (
                             <StructuredMessageContent
                               rawText={text}
@@ -1049,7 +1049,7 @@ export default function PlaygroundPage() {
                           {!isUser && m.metrics && (
                             <div className="mt-2.5 pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-2 text-[10px] font-mono text-slate-400">
                               {m.metrics.upstream && (
-                                <span className="px-1.5 py-0.5 rounded bg-slate-950 text-sky-300 border border-slate-800">
+                                <span className="px-1.5 py-0.5 rounded-sm bg-slate-950 text-sky-300 border border-slate-800">
                                   {m.metrics.upstream}
                                 </span>
                               )}
@@ -1100,7 +1100,7 @@ export default function PlaygroundPage() {
                           {turn.prompt}
                         </div>
                         {turn.images.length > 0 && (
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-fuchsia-950 text-fuchsia-300 border border-fuchsia-500/40 shrink-0">
+                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-sm bg-fuchsia-950 text-fuchsia-300 border border-fuchsia-500/40 shrink-0">
                             👁️ {turn.images.length} image{turn.images.length > 1 ? 's' : ''}
                           </span>
                         )}
@@ -1130,7 +1130,7 @@ export default function PlaygroundPage() {
                                     }),
                                   }).catch(() => {});
                                 }}
-                                className={`text-[10px] font-mono px-2 py-0.5 rounded border transition ${
+                                className={`text-[10px] font-mono px-2 py-0.5 rounded-sm border transition ${
                                   turn.winner === 'A'
                                     ? 'bg-emerald-600/30 border-emerald-400 text-emerald-200 font-bold'
                                     : 'bg-slate-800 hover:bg-sky-900/50 border-slate-700 text-sky-300'
@@ -1160,7 +1160,7 @@ export default function PlaygroundPage() {
                                     }),
                                   }).catch(() => {});
                                 }}
-                                className={`text-[10px] font-mono px-2 py-0.5 rounded border transition ${
+                                className={`text-[10px] font-mono px-2 py-0.5 rounded-sm border transition ${
                                   turn.winner === 'B'
                                     ? 'bg-emerald-600/30 border-emerald-400 text-emerald-200 font-bold'
                                     : 'bg-slate-800 hover:bg-amber-900/50 border-slate-700 text-amber-300'
@@ -1250,7 +1250,7 @@ export default function PlaygroundPage() {
                         onClick={() =>
                           setAttachedImages((prev) => prev.filter((_, i) => i !== idx))
                         }
-                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-600 text-white text-[10px] flex items-center justify-center shadow"
+                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-600 text-white text-[10px] flex items-center justify-center shadow-sm"
                         title="Remove image"
                       >
                         ✕
@@ -1295,7 +1295,7 @@ export default function PlaygroundPage() {
                       sendMessage();
                     }
                   }}
-                  className="flex-1 bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-xl p-3 text-sm outline-none"
+                  className="flex-1 bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-xl p-3 text-sm outline-hidden"
                   placeholder="Type a message, paste an image (Ctrl+V), or '/imagine ...' for ComfyUI..."
                 />
 
@@ -1311,7 +1311,7 @@ export default function PlaygroundPage() {
                   <button
                     type="button"
                     onClick={sendMessage}
-                    className="bg-sky-600 hover:bg-sky-500 text-white px-6 py-3 rounded-xl font-bold text-sm transition shrink-0 shadow"
+                    className="bg-sky-600 hover:bg-sky-500 text-white px-6 py-3 rounded-xl font-bold text-sm transition shrink-0 shadow-sm"
                   >
                     Send
                   </button>
@@ -1334,7 +1334,7 @@ export default function PlaygroundPage() {
                     onChange={(e) => setMediaPrompt(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && runMediaSynthesis()}
                     placeholder="An obsidian brutalist library illuminated by warm volumetric sunbeams, 8k architectural photography..."
-                    className="w-full bg-slate-950 border border-slate-700 focus:border-fuchsia-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                    className="w-full bg-slate-950 border border-slate-700 focus:border-fuchsia-500 rounded-xl px-3 py-2 text-xs text-white outline-hidden"
                   />
                 </div>
                 <div>
@@ -1346,7 +1346,7 @@ export default function PlaygroundPage() {
                     value={negativePrompt}
                     onChange={(e) => setNegativePrompt(e.target.value)}
                     placeholder="blurry, low quality, watermark, deformed, artifacts..."
-                    className="w-full bg-slate-950 border border-slate-700 focus:border-slate-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                    className="w-full bg-slate-950 border border-slate-700 focus:border-slate-500 rounded-xl px-3 py-2 text-xs text-white outline-hidden"
                   />
                 </div>
               </div>
@@ -1381,7 +1381,7 @@ export default function PlaygroundPage() {
                       max={60}
                       value={mediaSteps}
                       onChange={(e) => setMediaSteps(Math.max(1, Math.min(60, Number(e.target.value) || 20)))}
-                      className="w-12 bg-transparent text-fuchsia-300 outline-none text-right"
+                      className="w-12 bg-transparent text-fuchsia-300 outline-hidden text-right"
                     />
                   </label>
 
@@ -1390,7 +1390,7 @@ export default function PlaygroundPage() {
                     <select
                       value={mediaBatchCount}
                       onChange={(e) => setMediaBatchCount(Number(e.target.value) || 1)}
-                      className="bg-transparent text-fuchsia-300 outline-none"
+                      className="bg-transparent text-fuchsia-300 outline-hidden"
                     >
                       <option value={1}>1</option>
                       <option value={2}>2</option>
@@ -1438,7 +1438,7 @@ export default function PlaygroundPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="font-semibold text-slate-100">{card.prompt}</div>
                       <div className="flex items-center gap-2 font-mono text-[10px] text-slate-400">
-                        <span className="px-2 py-0.5 rounded bg-fuchsia-950/70 border border-fuchsia-500/40 text-fuchsia-300">
+                        <span className="px-2 py-0.5 rounded-sm bg-fuchsia-950/70 border border-fuchsia-500/40 text-fuchsia-300">
                           {card.upstream}
                         </span>
                         <span>{card.size}</span>
@@ -1490,7 +1490,7 @@ export default function PlaygroundPage() {
                                   download
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="text-[11px] font-mono px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sky-300"
+                                  className="text-[11px] font-mono px-2.5 py-1 rounded-sm bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sky-300"
                                 >
                                   ⬇ Download Artifact
                                 </a>
