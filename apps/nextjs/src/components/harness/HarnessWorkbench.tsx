@@ -41,19 +41,6 @@ export const HARNESS_CATALOG: HarnessCatalogItem[] = [
     description: 'Native Eluvix ReAct agent supporting zero-hop in-process execution or SSE/REST streaming with mid-loop observation scrubbing.',
   },
   {
-    kind: 'aider',
-    name: 'Aider (Architect + Editor)',
-    badge: 'DUAL-MODEL · REPO-MAP',
-    defaultEndpoint: 'aider://embedded',
-    personas: [
-      { id: 'architect', label: 'architect (Tier-4 Plan -> Tier-2 Diff)', description: 'Frontier Architect model designs; local Editor model writes diffs' },
-      { id: 'udiff', label: 'udiff (Unified Diff Mode)', description: 'Single-pass unified diff generation with repo-map pinning' },
-      { id: 'diff', label: 'diff (SEARCH/REPLACE Blocks)', description: 'Fast surgical SEARCH/REPLACE blocks' },
-    ],
-    defaultTools: ['repo_map', 'git_diff', 'apply_search_replace'],
-    description: 'Pairs a Tier-4 Architect reasoning pass with a Tier-2 local Editor pass while pinning the tree-sitter repository map in the KV cache.',
-  },
-  {
     kind: 'swe-agent',
     name: 'SWE-agent / mini-swe-agent',
     badge: 'ACI · BUG-FIX & CVE',
@@ -510,7 +497,7 @@ export default function HarnessWorkbench({
 
                 {/* Harness Filter Pills */}
                 <div className="flex flex-wrap gap-1">
-                  {['all', 'opencode', 'trueforge', 'aider', 'swe-agent', 'cline', 'plandex'].map(k => (
+                  {['all', 'opencode', 'trueforge', 'swe-agent', 'cline', 'plandex'].map(k => (
                     <button
                       key={k}
                       onClick={() => setFilterKind(k)}

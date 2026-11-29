@@ -1070,7 +1070,7 @@ export function resolveArtCraftAutoApproveTools(config: ArtCraftMcpConfig): stri
 
 /**
  * Converts an `ArtCraftMcpConfig` into one or more `HarnessMcpServerConfig` entries
- * for injection into Eluvix agent harnesses (`ACP`, `TrueForge`, `OpenCode`, `Cline`, `Aider`).
+ * for injection into Eluvix agent harnesses (`ACP`, `TrueForge`, `OpenCode`, `Cline`).
  */
 export function toArtCraftHarnessMcpServers(config: ArtCraftMcpConfig): HarnessMcpServerConfig[] {
   const apps = resolveSelectedArtCraftApps(config);

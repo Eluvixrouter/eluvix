@@ -52,7 +52,6 @@ export function isLocalUpstream(upstream: UpstreamConfig): boolean {
     endpoint.startsWith('inprocess://') ||
     endpoint.startsWith('opencode://') ||
     endpoint.startsWith('opencode-eluvix://') ||
-    endpoint.startsWith('aider://') ||
     endpoint.startsWith('swe-agent://') ||
     endpoint.startsWith('cline://') ||
     endpoint.startsWith('plandex://')

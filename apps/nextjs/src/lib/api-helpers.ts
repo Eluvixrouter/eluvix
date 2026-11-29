@@ -337,7 +337,6 @@ export const ALLOWED_DOCKER_SERVICES = new Set([
   'graphiti',
   'trueforge',
   'opencode',
-  'aider',
   'swe-agent',
   'cline',
   'plandex',

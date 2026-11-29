@@ -126,8 +126,6 @@ export default function HarnessNode({ id, data }: { id: string; data: any }) {
                     ? 'trueforge://embedded'
                     : next === 'opencode'
                     ? 'opencode-eluvix://embedded'
-                    : next === 'aider'
-                    ? 'aider://embedded'
                     : next === 'swe-agent'
                     ? 'swe-agent://embedded'
                     : next === 'cline'
@@ -155,7 +153,6 @@ export default function HarnessNode({ id, data }: { id: string; data: any }) {
               <option value="opencode">Eluvix OpenCode Fork (:4096 / embedded)</option>
               <option value="trueforge">TrueForge (:8790 / embedded)</option>
               <option value="multica">Multica — dispatch to Multica agents (:8080)</option>
-              <option value="aider">Aider Architect+Editor (embedded / :8791)</option>
               <option value="swe-agent">SWE-agent ACI (embedded / :8792)</option>
               <option value="cline">Cline / Roo Headless (embedded / :8793)</option>
               <option value="plandex">Plandex DAG Sandbox (embedded / :8099)</option>

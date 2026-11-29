@@ -35,7 +35,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   forwardAcpHarness,
-  forwardAiderHarness,
+  forwardSweAgentHarness,
   forwardA2aHarness,
   forwardOpencodeHarness,
   forwardTrueForgeHarness,
@@ -212,7 +212,7 @@ describe('hunt-3 slice B regressions', () => {
     }
   }, 10000);
 
-  it('B-M2 (aider): a 307 to another origin is refused and the body never crosses', async () => {
+  it('B-M2 (swe-agent): a 307 to another origin is refused and the body never crosses', async () => {
     let internalHits = 0;
     let internalBody = '';
     const internal = await startMockServer((_req, body, res) => {
@@ -227,16 +227,16 @@ describe('hunt-3 slice B regressions', () => {
     });
     try {
       const upstream: UpstreamConfig = {
-        id: 'aider',
-        name: 'Aider',
+        id: 'swe-agent',
+        name: 'SWE-agent',
         type: 'harness',
         endpoint: srv.url,
         priority: 100,
         models: ['*'],
-        harness: { kind: 'aider' },
+        harness: { kind: 'swe-agent' },
       };
       await expect(
-        forwardAiderHarness(
+        forwardSweAgentHarness(
           upstream,
           { model: 'test-model', messages: [{ role: 'user', content: 'SECRET-PROMPT-A' }] },
           5000

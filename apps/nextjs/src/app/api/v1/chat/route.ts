@@ -163,8 +163,6 @@ export async function POST(req: Request) {
           ? 'opencode-eluvix://embedded'
           : kind === 'trueforge'
           ? 'trueforge://embedded'
-          : kind === 'aider'
-          ? 'aider://embedded'
           : kind === 'swe-agent'
           ? 'swe-agent://embedded'
           : kind === 'cline'

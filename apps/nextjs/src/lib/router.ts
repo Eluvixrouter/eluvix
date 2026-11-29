@@ -329,7 +329,6 @@ function upstreamProblem(upstream: any): string | null {
         'mastra',
         'letta',
         'a2a',
-        'aider',
         'swe-agent',
         'cline',
         'plandex',
