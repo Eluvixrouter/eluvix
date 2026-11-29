@@ -2,7 +2,6 @@ export type HarnessKind =
   | 'hermes'
   | 'trueforge'
   | 'opencode'
-  | 'aider'
   | 'swe-agent'
   | 'cline'
   | 'plandex'
@@ -155,19 +154,19 @@ export interface HarnessConfig {
    */
   kvPrefixPinning?: boolean;
   /**
-   * Dual-model Architect/Plan model override (used by Aider Architect+Editor and Cline Plan/Act).
+   * Dual-model Architect/Plan model override (used by Cline Plan/Act).
    */
   architectModel?: string;
   /**
-   * Dual-model Editor/Act model override (used by Aider Architect+Editor and Cline Plan/Act).
+   * Dual-model Editor/Act model override (used by Cline Plan/Act).
    */
   editorModel?: string;
   /**
-   * Tree-sitter repository map token budget for Aider (`default: 1024`).
+   * Repository map token budget (`default: 1024`).
    */
   repoMapTokens?: number;
   /**
-   * Code edit format for Aider / Cline (`diff` | `udiff` | `whole` | `architect`).
+   * Code edit format for Cline (`diff` | `udiff` | `whole` | `architect`).
    */
   editFormat?: 'diff' | 'udiff' | 'whole' | 'architect';
   /**

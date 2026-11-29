@@ -281,31 +281,54 @@ describe('Bug Hunt Fixes Regression Suite', () => {
     it('ALLOWED_DOCKER_SERVICES: includes sglang, opencode and other harnesses', () => {
       expect(ALLOWED_DOCKER_SERVICES.has('sglang')).toBe(true);
       expect(ALLOWED_DOCKER_SERVICES.has('opencode')).toBe(true);
-      expect(ALLOWED_DOCKER_SERVICES.has('aider')).toBe(true);
       expect(ALLOWED_DOCKER_SERVICES.has('swe-agent')).toBe(true);
       expect(ALLOWED_DOCKER_SERVICES.has('cline')).toBe(true);
       expect(ALLOWED_DOCKER_SERVICES.has('plandex')).toBe(true);
     });
 
-    it('router.ts: saves configs with aider, swe-agent, cline, and plandex harnesses', () => {
-      const aiderConfig = {
+    it('router.ts: saves configs with swe-agent, cline, and plandex harnesses', () => {
+      const harnessConfig = {
         upstreams: [
           {
-            id: 'aider-node',
-            name: 'Aider Harness',
+            id: 'swe-agent-node',
+            name: 'SWE-agent Harness',
             type: 'harness' as const,
-            endpoint: 'http://localhost:8790',
+            endpoint: 'swe-agent://embedded',
             priority: 20,
-            models: ['harness/aider'],
+            models: ['harness/swe-agent'],
             harness: {
-              kind: 'aider' as const,
-              agentId: 'architect'
+              kind: 'swe-agent' as const,
+              agentId: 'default'
+            }
+          },
+          {
+            id: 'cline-node',
+            name: 'Cline Harness',
+            type: 'harness' as const,
+            endpoint: 'cline://embedded',
+            priority: 20,
+            models: ['harness/cline'],
+            harness: {
+              kind: 'cline' as const,
+              agentId: 'default'
+            }
+          },
+          {
+            id: 'plandex-node',
+            name: 'Plandex Harness',
+            type: 'harness' as const,
+            endpoint: 'plandex://embedded',
+            priority: 20,
+            models: ['harness/plandex'],
+            harness: {
+              kind: 'plandex' as const,
+              agentId: 'default'
             }
           }
         ]
       };
       // Must not throw validation error
-      expect(() => saveConfig(aiderConfig as any)).not.toThrow();
+      expect(() => saveConfig(harnessConfig as any)).not.toThrow();
     });
 
     it('chat-error.ts: classifies all "No ... upstream available" errors as no-upstream (503)', () => {

@@ -8,7 +8,6 @@ import {
   selectSwitchyardStepTier,
   forwardOpencodeHarness,
   forwardTrueForgeHarness,
-  forwardAiderHarness,
   forwardSweAgentHarness,
   forwardClineHarness,
   forwardPlandexHarness,
@@ -393,69 +392,6 @@ describe('TrueForge & Eluvix-Forked OpenCode Deep Integration', () => {
     expect(res.headers.get('x-eluvix-harness-fork')).toBe('eluvix-opencode');
     const body = await res.json();
     expect(body.choices[0].message.tool_calls[0].function.name).toBe('read_policy');
-  });
-
-  it('executes embedded Aider Architect+Editor (`aider://embedded`) with dual-model tiering (4->2), Tree-sitter repo map pinning, and mid-loop DLP', async () => {
-    const aiderUpstream: UpstreamConfig = {
-      id: 'aider-embedded',
-      name: 'Aider Architect + Editor',
-      type: 'harness',
-      endpoint: 'aider://embedded',
-      priority: 92,
-      models: ['harness/aider', '*'],
-      harness: {
-        kind: 'aider',
-        embedded: true,
-        deepIntegration: true,
-        architectModel: 'claude-3-7-sonnet',
-        editorModel: 'qwen-2.5-coder-32b',
-        repoMapTokens: 2048,
-        editFormat: 'diff',
-        midLoopGuard: {
-          enabled: true,
-          redactPii: true,
-          stripInjection: true,
-        },
-      },
-    };
-
-    expect(isLocalUpstream(aiderUpstream)).toBe(true);
-
-    const res = await forwardAiderHarness(
-      aiderUpstream,
-      {
-        model: 'harness/aider',
-        messages: [
-          { role: 'system', content: 'Aider Tree-sitter RepoMap v1' },
-          {
-            role: 'tool',
-            content: 'git diff shows leaked key sk-proj-11223344556677889900aabbccddeeff',
-          },
-          {
-            role: 'user',
-            content: 'Refactor packages/router-core/src/index.ts to support new harness adapters.',
-          },
-        ],
-      },
-      5000,
-      undefined,
-      { userId: 'dev-1', sessionId: 'aider-sess-1', origin: 'client' }
-    );
-
-    expect(res.status).toBe(200);
-    expect(res.headers.get('x-eluvix-harness')).toBe('aider');
-    expect(res.headers.get('x-eluvix-harness-mode')).toBe('embedded');
-    expect(res.headers.get('x-eluvix-switchyard-tier')).toBe('4->2');
-    expect(res.headers.get('x-eluvix-prefix-hash')).toMatch(/^elx-kv-[0-9a-f]{16}$/);
-    expect(Number(res.headers.get('x-eluvix-guard-redactions'))).toBeGreaterThanOrEqual(1);
-
-    const body = await res.json();
-    const content = body.choices[0].message.content as string;
-    expect(content).toContain('claude-3-7-sonnet');
-    expect(content).toContain('qwen-2.5-coder-32b');
-    expect(content).toContain('<<<<<<< SEARCH');
-    expect(content).toContain('[REDACTED_API_KEY]');
-    expect(content).not.toContain('sk-proj-11223344556677889900aabbccddeeff');
   });
 
   it('executes SWE-agent ACI (`swe-agent://embedded`), Cline (`cline://embedded`), and Plandex (`plandex://embedded`) with step tiering and DLP', async () => {

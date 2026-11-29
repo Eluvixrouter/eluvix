@@ -360,7 +360,7 @@ export function resolveVectorCraftAutoApproveTools(
 
 /**
  * Converts a `VectorCraftMcpConfig` into a governed `HarnessMcpServerConfig`
- * for injection into Eluvix agent harnesses (`TrueForge`, `OpenCode`, `Cline`, `Aider`, `ACP`).
+ * for injection into Eluvix agent harnesses (`TrueForge`, `OpenCode`, `Cline`, `ACP`).
  */
 export function toHarnessMcpServerConfig(config: VectorCraftMcpConfig): HarnessMcpServerConfig {
   const built = buildVectorCraftCliArgs(config);

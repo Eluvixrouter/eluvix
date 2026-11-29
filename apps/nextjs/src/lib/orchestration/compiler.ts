@@ -1089,8 +1089,6 @@ function generateEluvixConfig(
         ? 'http://localhost:8790'
         : kind === 'opencode'
         ? 'http://localhost:4096'
-        : kind === 'aider'
-        ? 'aider://embedded'
         : kind === 'swe-agent'
         ? 'swe-agent://embedded'
         : kind === 'cline'

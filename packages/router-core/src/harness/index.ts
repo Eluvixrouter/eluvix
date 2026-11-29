@@ -4,7 +4,6 @@ export * from './approval.js';
 export * from './deep-guard.js';
 export * from './trueforge.js';
 export * from './opencode.js';
-export * from './aider.js';
 export * from './swe-agent.js';
 export * from './cline.js';
 export * from './plandex.js';
@@ -20,7 +19,6 @@ import type { RequestScope } from '../context/types.js';
 import type { ChatRequest, UpstreamConfig } from '../index.js';
 import { forwardA2aHarness } from './a2a.js';
 import { forwardAcpHarness } from './acp.js';
-import { forwardAiderHarness } from './aider.js';
 import { forwardClineHarness } from './cline.js';
 import { forwardLettaHarness } from './letta.js';
 import { forwardMastraHarness } from './mastra.js';
@@ -54,9 +52,6 @@ export function resolveHarnessKind(upstream: UpstreamConfig): HarnessKind {
   if (endpoint.startsWith('opencode-eluvix://') || endpoint.startsWith('opencode://')) {
     return 'opencode';
   }
-  if (endpoint.startsWith('aider://')) {
-    return 'aider';
-  }
   if (endpoint.startsWith('swe-agent://')) {
     return 'swe-agent';
   }
@@ -84,9 +79,6 @@ export async function forwardHarnessRequest(
   }
   if (kind === 'opencode') {
     return forwardOpencodeHarness(upstream, request, timeoutMs, clientSignal, scope, hops);
-  }
-  if (kind === 'aider') {
-    return forwardAiderHarness(upstream, request, timeoutMs, clientSignal, scope, hops);
   }
   if (kind === 'swe-agent') {
     return forwardSweAgentHarness(upstream, request, timeoutMs, clientSignal, scope, hops);

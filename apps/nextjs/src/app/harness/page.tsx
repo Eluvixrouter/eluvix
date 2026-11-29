@@ -31,7 +31,7 @@ function HarnessStudioContent() {
               <h1 className="text-sm font-bold text-slate-100 flex items-center gap-2">
                 Multi-Harness Deep Conversation Studio
                 <span className="bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-mono px-2 py-0.5 rounded-full">
-                  OpenCode Fork · TrueForge · Aider · SWE-agent · Cline · Plandex
+                  OpenCode Fork · TrueForge · SWE-agent · Cline · Plandex
                 </span>
               </h1>
               <p className="text-[11px] text-slate-400">
