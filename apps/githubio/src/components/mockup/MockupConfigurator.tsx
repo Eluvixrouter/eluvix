@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-type ClientTab = 'claudecode' | 'cursor' | 'continue' | 'aider' | 'python' | 'env';
+type ClientTab = 'claudecode' | 'cursor' | 'continue' | 'cai' | 'python' | 'env';
 
 export function MockupConfigurator() {
   const [activeTab, setActiveTab] = useState<ClientTab>('cursor');
@@ -57,14 +57,12 @@ export function MockupConfigurator() {
   }
 }`,
     },
-    aider: {
-      title: 'Aider AI Pair Programmer',
-      filename: '.aider.conf.yml',
+    cai: {
+      title: 'CrewsAIdarr (cai)',
+      filename: '.crewsaidarr.conf.yml',
       code: `openai-api-base: ${baseUrl}
 openai-api-key: sk-eluvix-local-root
-model: openai/qwen2.5-coder:7b
-edit-format: diff
-stream: true`,
+model: openai/qwen2.5-coder:7b`,
     },
     python: {
       title: 'Python OpenAI SDK',
@@ -153,7 +151,7 @@ ELUVIX_FALLBACK_STRATEGY=priority`,
             { id: 'cursor', label: 'Cursor IDE' },
             { id: 'claudecode', label: 'Claude Code' },
             { id: 'continue', label: 'Continue.dev' },
-            { id: 'aider', label: 'Aider AI' },
+            { id: 'cai', label: 'CrewsAIdarr (cai)' },
             { id: 'python', label: 'Python SDK' },
             { id: 'env', label: '.env File' },
           ].map((client) => (
