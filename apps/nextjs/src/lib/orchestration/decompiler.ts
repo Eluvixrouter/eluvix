@@ -199,6 +199,7 @@ export function decompileConfigToGraph(config: RouterConfig): {
   edges.push({
     id: `e-${prevPipelineNodeId}-${swId}`,
     source: prevPipelineNodeId,
+    ...(prevPipelineNodeId === 'semantic-cache-1' ? { sourceHandle: 'miss' } : {}),
     target: swId,
     animated: true,
   });

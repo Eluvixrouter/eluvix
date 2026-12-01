@@ -57,8 +57,23 @@ services:
     image: lmsysorg/sglang:latest
     container_name: eluvix-sglang
     profiles: ["inference", "all"]
+    ipc: host
     ports:
       - "127.0.0.1:${SGLANG_PORT:-30000}:30000"
+    environment:
+      - HF_TOKEN=${HF_TOKEN:-}
+    command:
+      - python3
+      - -m
+      - sglang.launch_server
+      - --model-path
+      - "${SGLANG_MODEL:-Qwen/Qwen2.5-0.5B-Instruct}"
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "30000"
+      - --tp
+      - "${SGLANG_TP_SIZE:-1}"
     volumes:
       # Named volume, NOT the host's ~/.cache/huggingface (audit L-15):
       # same credential-exposure class as the vllm sim mount. sglang runs
@@ -73,9 +88,10 @@ services:
       # runs on `python3 -m sglang.launch_server`. /health is a real
       # SGLang endpoint.
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:30000/health')"]
-      interval: 10s
-      timeout: 3s
-      retries: 3
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
 
 volumes:
   ollama_data:

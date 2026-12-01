@@ -8,10 +8,12 @@ import {
   type DockerServiceCategory,
   getComposeServiceCatalog,
   getComposeServicesForConfig,
-  getServicesByCategory
+  getServicesByCategory,
+  isLocalComposeEndpoint
 } from '@/lib/docker-catalog';
 import { getConfig } from '@/lib/router';
 import { generateVllmRecipeComposeOverrideYaml } from '@eluvix/router-core';
+import { generateSglangComposeOverrideYaml } from '@/lib/orchestration/sglang-compose';
 
 const execFileAsync = util.promisify(execFile);
 
@@ -105,10 +107,16 @@ export async function POST(req: Request) {
       }
     }
 
+    const rawVendor = typeof hardwareInfo?.vendor === 'string' ? hardwareInfo.vendor : undefined;
+    const gpuVendor =
+      rawVendor === 'nvidia' || rawVendor === 'amd' || rawVendor === 'cpu' ? rawVendor : undefined;
+    const rawGpuCount = Number(hardwareInfo?.gpuCount);
+    const gpuCount = Number.isInteger(rawGpuCount) && rawGpuCount > 0 ? rawGpuCount : undefined;
+
+    const cfg = getConfig();
     const vllmOverridePath = path.join(rootDir, 'docker', 'runtime-config', 'docker-compose.vllm-recipe.yml');
     if (targetList.includes('vllm')) {
       try {
-        const cfg = getConfig();
         const vllmUpstream = (cfg?.upstreams || []).find(
           (u: any) => u.type === 'vllm' && u.vllmRecipe?.hfId && u.vllmRecipe?.applyToCompose !== false
         );
@@ -120,9 +128,6 @@ export async function POST(req: Request) {
             );
             if (parsedUrl.port) port = parseInt(parsedUrl.port, 10) || 8000;
           } catch {}
-          const rawVendor = typeof hardwareInfo?.vendor === 'string' ? hardwareInfo.vendor : undefined;
-          const gpuVendor =
-            rawVendor === 'nvidia' || rawVendor === 'amd' || rawVendor === 'cpu' ? rawVendor : undefined;
           const overrideYaml = generateVllmRecipeComposeOverrideYaml(vllmUpstream.vllmRecipe, {
             port,
             gpuVendor,
@@ -135,22 +140,56 @@ export async function POST(req: Request) {
       }
     }
 
+    const sglangOverridePath = path.join(rootDir, 'docker', 'runtime-config', 'docker-compose.sglang.yml');
+    if (targetList.includes('sglang')) {
+      try {
+        const sglangUpstream = (cfg?.upstreams || []).find(
+          (u: any) => u.type === 'sglang' && isLocalComposeEndpoint(u.endpoint)
+        );
+        let port = 30000;
+        if (typeof sglangUpstream?.endpoint === 'string' && sglangUpstream.endpoint.trim()) {
+          try {
+            const parsedUrl = new URL(
+              sglangUpstream.endpoint.includes('://') ? sglangUpstream.endpoint : `http://${sglangUpstream.endpoint}`
+            );
+            if (parsedUrl.port) port = parseInt(parsedUrl.port, 10) || 30000;
+          } catch {}
+        }
+        const sglangOverride = generateSglangComposeOverrideYaml(sglangUpstream || { models: [] }, {
+          port,
+          gpuVendor,
+          gpuCount,
+        });
+        fs.mkdirSync(path.dirname(sglangOverridePath), { recursive: true });
+        fs.writeFileSync(sglangOverridePath, sglangOverride.yaml, { encoding: 'utf-8', mode: 0o644 });
+      } catch (sglangErr) {
+        console.warn('[Docker Up] SGLang override sync warning:', sglangErr);
+      }
+    }
+
+    const useVllmOverride = fs.existsSync(vllmOverridePath);
+    const useSglangOverride = fs.existsSync(sglangOverridePath);
     const composeBaseArgs = ['compose'];
-    if (fs.existsSync(vllmOverridePath)) {
+    if (useVllmOverride || useSglangOverride) {
       composeBaseArgs.push('-f', 'docker-compose.yml');
       const hostOverride = path.join(rootDir, 'docker-compose.override.yml');
       if (fs.existsSync(hostOverride)) {
         composeBaseArgs.push('-f', hostOverride);
       }
-      composeBaseArgs.push('-f', vllmOverridePath);
+      if (useVllmOverride) composeBaseArgs.push('-f', vllmOverridePath);
+      if (useSglangOverride) composeBaseArgs.push('-f', sglangOverridePath);
     }
+
+    const deployTimeoutMs = targetList.some((s) => s === 'sglang' || s === 'ollama' || s === 'vllm')
+      ? 600000
+      : 180000;
 
     const { stdout, stderr } = await execFileAsync(
       'docker',
       [...composeBaseArgs, '--profile', 'all', 'up', '-d', '--build', ...targetList],
       {
         cwd: rootDir,
-        timeout: 180000 // 3 minutes
+        timeout: deployTimeoutMs
       }
     );
 

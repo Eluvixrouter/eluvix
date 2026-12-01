@@ -36,6 +36,7 @@ detect_and_configure_gpu() {
   cd "${ROOT_DIR}"
 
   local gpu_vendor="cpu"
+  local gpu_count=0
   local gfx_version="11.0.0"
   local model="CPU Fallback"
 
@@ -45,6 +46,10 @@ detect_and_configure_gpu() {
   if command -v nvidia-smi &>/dev/null && nvidia-smi &>/dev/null; then
     if docker info 2>/dev/null | grep -qi nvidia || docker run --rm --gpus all alpine true 2>/dev/null; then
       gpu_vendor="nvidia"
+      gpu_count="$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | grep -c . || echo 1)"
+      if ! [[ "${gpu_count}" =~ ^[0-9]+$ ]] || [ "${gpu_count}" -lt 1 ]; then
+        gpu_count=1
+      fi
       model="$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -n1 | tr -d '\r' || echo 'NVIDIA GPU')"
     elif [ "$silent" != "true" ]; then
       echo "⚠️ NVIDIA GPU hardware found, but Docker does not have NVIDIA Container Toolkit enabled. Falling back to AMD/CPU."
@@ -66,6 +71,7 @@ detect_and_configure_gpu() {
 
     if [ "$has_amd" = true ]; then
       gpu_vendor="amd"
+      gpu_count=1
       local gfx_target=""
       if command -v rocminfo &>/dev/null; then
         gfx_target="$(rocminfo 2>/dev/null | grep -o 'gfx[0-9]*' | head -n1 || true)"
@@ -134,6 +140,14 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
+  sglang:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
 EOF
     if [ "$silent" != "true" ]; then
       echo "✅ NVIDIA GPU detected ($model). Configured NVIDIA CUDA container acceleration."
@@ -180,7 +194,7 @@ EOF
   fi
 
   if [ "$silent" = "true" ]; then
-    echo "{\"vendor\":\"${gpu_vendor}\",\"model\":\"${model}\",\"gfxVersion\":\"${gfx_version:-auto}\"}"
+    echo "{\"vendor\":\"${gpu_vendor}\",\"model\":\"${model}\",\"gpuCount\":${gpu_count},\"gfxVersion\":\"${gfx_version:-auto}\"}"
   fi
 }
 
@@ -249,14 +263,21 @@ spin_up() {
 
   local profile="${ARG2:-all}"
   local vllm_recipe_override="${ROOT_DIR}/docker/runtime-config/docker-compose.vllm-recipe.yml"
+  local sglang_override="${ROOT_DIR}/docker/runtime-config/docker-compose.sglang.yml"
   local compose_cmd=(docker compose)
-  if [ -f "${vllm_recipe_override}" ]; then
-    echo "🍳 [Eluvix] Applying vLLM Recipe Compose override: docker/runtime-config/docker-compose.vllm-recipe.yml"
+  if [ -f "${vllm_recipe_override}" ] || [ -f "${sglang_override}" ]; then
     compose_cmd+=(-f docker-compose.yml)
     if [ -f "${ROOT_DIR}/docker-compose.override.yml" ]; then
       compose_cmd+=(-f docker-compose.override.yml)
     fi
-    compose_cmd+=(-f "${vllm_recipe_override}")
+    if [ -f "${vllm_recipe_override}" ]; then
+      echo "🍳 [Eluvix] Applying vLLM Recipe Compose override: docker/runtime-config/docker-compose.vllm-recipe.yml"
+      compose_cmd+=(-f "${vllm_recipe_override}")
+    fi
+    if [ -f "${sglang_override}" ]; then
+      echo "⚡ [Eluvix] Applying SGLang Compose override: docker/runtime-config/docker-compose.sglang.yml"
+      compose_cmd+=(-f "${sglang_override}")
+    fi
   fi
 
   echo "🚀 [Eluvix] Spinning up modular containers (profile: ${profile})..."

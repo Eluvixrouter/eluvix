@@ -173,6 +173,30 @@ export function getServicesByCategory(category: DockerServiceCategory): string[]
 }
 
 /**
+ * Returns true if the endpoint targets this host (loopback/Compose network hostname)
+ * or is empty; returns false for non-loopback LAN/cloud hosts so Eluvix does not
+ * spin up duplicate local Docker containers for external bare-metal/remote servers.
+ */
+export function isLocalComposeEndpoint(endpoint?: string): boolean {
+  if (!endpoint || !endpoint.trim()) return true;
+  try {
+    const parsed = new URL(endpoint.includes('://') ? endpoint : `http://${endpoint}`);
+    const host = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+    if (!host) return false;
+    return (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1' ||
+      host === '0.0.0.0' ||
+      host === 'host.docker.internal' ||
+      !host.includes('.')
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Inspects an active RouterConfig and returns the set of Docker service names
  * that are directly referenced by its upstreams, memory provider, knowledge base, or sandbox.
  */
@@ -182,19 +206,20 @@ export function getRequiredServicesForConfig(config?: RouterConfig | null): stri
 
   for (const u of config.upstreams || []) {
     const ep = (u.endpoint || '').toLowerCase();
-    if (u.type === 'ollama' || ep.includes(':11434') || ep.includes('ollama')) {
+    const localEndpoint = isLocalComposeEndpoint(u.endpoint);
+    if (localEndpoint && (u.type === 'ollama' || ep.includes(':11434') || ep.includes('ollama'))) {
       needed.add('ollama');
     }
-    if (u.type === 'ramalama' || ep.includes(':8085') || ep.includes('ramalama')) {
+    if (localEndpoint && (u.type === 'ramalama' || ep.includes(':8085') || ep.includes('ramalama'))) {
       needed.add('ramalama');
     }
-    if (u.type === 'comfyui' || ep.includes(':8188') || ep.includes('comfyui')) {
+    if (localEndpoint && (u.type === 'comfyui' || ep.includes(':8188') || ep.includes('comfyui'))) {
       needed.add('comfyui');
     }
-    if (u.type === 'vllm' || ep.includes(':8000')) {
+    if (localEndpoint && (u.type === 'vllm' || ep.includes(':8000'))) {
       needed.add('vllm');
     }
-    if (u.type === 'sglang' || ep.includes(':30000') || ep.includes('sglang')) {
+    if (localEndpoint && (u.type === 'sglang' || ep.includes(':30000') || ep.includes('sglang'))) {
       needed.add('sglang');
     }
     if ((ep.includes(':8080') && u.type !== 'ramalama') || ep.includes('switchyard')) {
@@ -211,10 +236,10 @@ export function getRequiredServicesForConfig(config?: RouterConfig | null): stri
     }
     if (u.type === 'harness') {
       const kind = u.harness?.kind || 'trueforge';
-      if (kind === 'trueforge' || ep.includes(':8790')) {
+      if (localEndpoint && (kind === 'trueforge' || ep.includes(':8790'))) {
         needed.add('trueforge');
       }
-      if (kind === 'opencode' || ep.includes(':4096')) {
+      if (localEndpoint && (kind === 'opencode' || ep.includes(':4096'))) {
         needed.add('opencode');
       }
       if (u.harness?.sandboxEndpoint || u.harness?.sandboxType === 'docker-local') {

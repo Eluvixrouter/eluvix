@@ -143,9 +143,29 @@ export default function SemanticCacheNode({ id, data }: { id: string; data: any 
           />
           <span>Bypass Cache on Tool Calls &amp; Harnesses</span>
         </label>
+
+        <div className="flex items-center justify-between text-[10px] font-mono text-gray-400 pt-1">
+          <span className="text-amber-400">Miss → Route</span>
+          <span className="text-emerald-400">Hit → Return</span>
+        </div>
       </div>
 
-      <Handle type="source" position={Position.Right} className="w-3.5 h-3.5 bg-emerald-500 -right-2" />
+      <Handle
+        type="source"
+        position={Position.Right}
+        id="miss"
+        style={{ top: '38%' }}
+        className="w-3.5 h-3.5 bg-amber-500 -right-2"
+        title="Cache Miss → Continue Routing"
+      />
+      <Handle
+        type="source"
+        position={Position.Right}
+        id="hit"
+        style={{ top: '72%' }}
+        className="w-3.5 h-3.5 bg-emerald-500 -right-2"
+        title="Cache Hit → Return / Observe"
+      />
     </div>
   );
 }

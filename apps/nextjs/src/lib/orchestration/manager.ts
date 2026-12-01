@@ -19,8 +19,10 @@ import {
   DOCKER_SERVICE_CATALOG,
   getComposeServiceCatalog,
   getComposeServicesForConfig,
-  getServicesByCategory
+  getServicesByCategory,
+  isLocalComposeEndpoint
 } from '@/lib/docker-catalog';
+import { generateSglangComposeOverrideYaml } from './sglang-compose';
 
 export type DeploymentTier = 'local' | 'docker' | 'compose' | 'k3d';
 
@@ -357,6 +359,27 @@ export class OrchestrationManager {
     };
   }
 
+  private findActiveLocalSglang(
+    validatedConfig: any
+  ): { upstream: any; port: number } | null {
+    const upstreams = Array.isArray(validatedConfig?.upstreams) ? validatedConfig.upstreams : [];
+    const target = upstreams.find(
+      (u: any) => u && u.type === 'sglang' && isLocalComposeEndpoint(u.endpoint)
+    );
+    if (!target) return null;
+
+    let port = 30000;
+    if (typeof target.endpoint === 'string' && target.endpoint.trim()) {
+      try {
+        const parsed = new URL(target.endpoint.includes('://') ? target.endpoint : `http://${target.endpoint}`);
+        const p = parseInt(parsed.port || '30000', 10);
+        if (Number.isInteger(p) && p >= 1 && p <= 65535) port = p;
+      } catch {}
+    }
+
+    return { upstream: target, port };
+  }
+
   public getRuntimeConfigDir(): string {
     if (process.env.ELUVIX_RUNTIME_CONFIG_DIR) {
       return process.env.ELUVIX_RUNTIME_CONFIG_DIR;
@@ -382,8 +405,10 @@ export class OrchestrationManager {
     req: DeploymentRequest,
     validatedConfig: any,
     logs: string[],
-    gpuVendor?: 'nvidia' | 'amd' | 'cpu'
+    gpuInfo?: 'nvidia' | 'amd' | 'cpu' | { vendor?: 'nvidia' | 'amd' | 'cpu'; gpuCount?: number }
   ): string {
+    const gpuVendor = typeof gpuInfo === 'string' ? gpuInfo : gpuInfo?.vendor;
+    const gpuCount = typeof gpuInfo === 'object' && gpuInfo !== null ? gpuInfo.gpuCount : undefined;
     const runtimeDir = this.getRuntimeConfigDir();
     fs.mkdirSync(runtimeDir, { recursive: true });
 
@@ -457,6 +482,23 @@ export class OrchestrationManager {
     } else {
       removeIfExists('vllm-recipe.sh');
       removeIfExists('docker-compose.vllm-recipe.yml');
+    }
+
+    const activeSglang = this.findActiveLocalSglang(validatedConfig);
+    if (activeSglang) {
+      const sglangOverride = generateSglangComposeOverrideYaml(activeSglang.upstream, {
+        port: activeSglang.port,
+        gpuVendor,
+        gpuCount,
+      });
+      if (sglangOverride.tpClamped) {
+        logs.push(
+          `⚠️ Clamped SGLang tensor parallel size from TP=${sglangOverride.requestedTp} to TP=${sglangOverride.effectiveTp} to match detected host GPU count (${gpuCount}).`
+        );
+      }
+      writeArtifact('docker-compose.sglang.yml', sglangOverride.yaml, 0o644);
+    } else {
+      removeIfExists('docker-compose.sglang.yml');
     }
 
     logs.push(`✓ Written mounted container runtime configs (${written.join(', ')}) to ${runtimeDir}`);
@@ -541,6 +583,59 @@ export class OrchestrationManager {
     }
 
     const unhealthy = Array.from(pending);
+
+    if (services.includes('sglang')) {
+      const sglangEntry = catalogByName.get('sglang');
+      const sglangPort = sglangEntry?.port || 30000;
+      const inspectRes = await this.runCommand(
+        'docker',
+        ['inspect', '--format', '{{.State.Status}}|{{.RestartCount}}|{{.State.ExitCode}}', 'eluvix-sglang'],
+        { cwd: this.repoRoot, timeoutMs: 5000 }
+      );
+      const rawInspect = inspectRes.stdout.trim();
+      let sglangCrashed = false;
+
+      if (!inspectRes.success) {
+        sglangCrashed = true;
+        unhealthy.push('sglang');
+        logs.push(
+          `✗ Failed to inspect eluvix-sglang container: ${inspectRes.stderr || inspectRes.stdout || 'unknown error'}`
+        );
+      } else if (rawInspect) {
+        const [containerStatus, restartStr, exitStr] = rawInspect.split('|');
+        const restartCount = Number(restartStr || '0');
+        if (containerStatus !== 'running' || restartCount > 0) {
+          sglangCrashed = true;
+          unhealthy.push('sglang');
+          logs.push(
+            `✗ eluvix-sglang failed to stay running (status=${containerStatus || 'unknown'}, restarts=${restartCount}, exitCode=${exitStr || 'unknown'}).`
+          );
+          const containerLogs = await this.runCommand(
+            'docker',
+            ['logs', '--tail', '20', 'eluvix-sglang'],
+            { cwd: this.repoRoot, timeoutMs: 5000 }
+          );
+          const snippet = (containerLogs.stdout || containerLogs.stderr || '').trim();
+          if (snippet) {
+            logs.push(`[eluvix-sglang logs]\n${snippet}`);
+          }
+        }
+      }
+
+      if (!sglangCrashed) {
+        try {
+          const res = await fetch(`http://127.0.0.1:${sglangPort}/health`, { signal: AbortSignal.timeout(2000) });
+          if (res.ok) {
+            healthy.push('sglang');
+          } else {
+            logs.push(`ℹ️ eluvix-sglang is running and loading model weights (port ${sglangPort} HTTP ${res.status}).`);
+          }
+        } catch {
+          logs.push('ℹ️ eluvix-sglang is running and loading model weights (run `docker logs -f eluvix-sglang` to monitor).');
+        }
+      }
+    }
+
     if (healthy.length > 0) {
       logs.push(`✓ Verified healthy containers: ${healthy.join(', ')}`);
     }
@@ -556,9 +651,9 @@ export class OrchestrationManager {
    */
   private async detectHostGpuForDocker(
     logs: string[]
-  ): Promise<'nvidia' | 'amd' | 'cpu' | undefined> {
+  ): Promise<{ vendor?: 'nvidia' | 'amd' | 'cpu'; gpuCount?: number }> {
     const scriptPath = path.join(this.repoRoot, 'scripts', 'docker-detect-and-spinup.sh');
-    if (!fs.existsSync(scriptPath)) return undefined;
+    if (!fs.existsSync(scriptPath)) return {};
     try {
       const detect = await this.runCommand('bash', [scriptPath, 'detect', '--json'], {
         cwd: this.repoRoot,
@@ -568,9 +663,13 @@ export class OrchestrationManager {
         try {
           const hw = JSON.parse(detect.stdout.trim());
           logs.push(`✓ Hardware acceleration profile: ${hw.vendor || 'cpu'} (${hw.model || 'CPU'})`);
-          if (hw.vendor === 'nvidia' || hw.vendor === 'amd' || hw.vendor === 'cpu') {
-            return hw.vendor;
-          }
+          const vendor =
+            hw.vendor === 'nvidia' || hw.vendor === 'amd' || hw.vendor === 'cpu'
+              ? hw.vendor
+              : undefined;
+          const rawCount = Number(hw.gpuCount);
+          const gpuCount = Number.isInteger(rawCount) && rawCount > 0 ? rawCount : undefined;
+          return { vendor, gpuCount };
         } catch {
           logs.push(`✓ Hardware detection completed.`);
         }
@@ -578,26 +677,51 @@ export class OrchestrationManager {
     } catch {
       logs.push('ℹ️ Hardware detection skipped (non-fatal).');
     }
-    return undefined;
+    return {};
   }
 
   /**
    * Builds the base `docker compose` argument list, conditionally layering
-   * the vLLM Recipe Compose override when an active vLLM upstream enables it.
+   * vLLM Recipe and SGLang Compose overrides when active in the topology.
    */
   private getComposeBaseArgs(validatedConfig: any): string[] {
+    const runtimeDir = this.getRuntimeConfigDir();
     const active = this.findActiveVllmRecipe(validatedConfig);
-    const overridePath = path.join(this.getRuntimeConfigDir(), 'docker-compose.vllm-recipe.yml');
-    if (active && active.recipe.applyToCompose !== false && fs.existsSync(overridePath)) {
+    const vllmOverridePath = path.join(runtimeDir, 'docker-compose.vllm-recipe.yml');
+    const useVllmOverride = Boolean(active && active.recipe.applyToCompose !== false && fs.existsSync(vllmOverridePath));
+
+    const activeSglang = this.findActiveLocalSglang(validatedConfig);
+    const sglangOverridePath = path.join(runtimeDir, 'docker-compose.sglang.yml');
+    const useSglangOverride = Boolean(activeSglang && fs.existsSync(sglangOverridePath));
+
+    if (useVllmOverride || useSglangOverride) {
       const args = ['compose', '-f', 'docker-compose.yml'];
       const hostOverride = path.join(this.repoRoot, 'docker-compose.override.yml');
       if (fs.existsSync(hostOverride)) {
         args.push('-f', hostOverride);
       }
-      args.push('-f', overridePath, '--profile', 'all');
+      if (useVllmOverride) {
+        args.push('-f', vllmOverridePath);
+      }
+      if (useSglangOverride) {
+        args.push('-f', sglangOverridePath);
+      }
+      args.push('--profile', 'all');
       return args;
     }
     return ['compose', '--profile', 'all'];
+  }
+
+  private getComposeDeployTimeoutMs(targetServices: string[], hasActiveVllmRecipe: boolean): number {
+    const envRaw = Number(process.env.ELUVIX_DOCKER_DEPLOY_TIMEOUT_MS);
+    if (Number.isFinite(envRaw) && envRaw > 0) {
+      return Math.round(envRaw);
+    }
+    const hasHeavyImage =
+      targetServices.includes('sglang') ||
+      targetServices.includes('ollama') ||
+      (hasActiveVllmRecipe && targetServices.includes('vllm'));
+    return hasHeavyImage ? 600000 : 180000;
   }
 
   /**
@@ -834,25 +958,36 @@ export class OrchestrationManager {
       };
     }
 
-    const detectedVendor = await this.detectHostGpuForDocker(logs);
+    const detectedGpu = await this.detectHostGpuForDocker(logs);
     const activeRecipeDocker = this.findActiveVllmRecipe(validated.config);
-    if (detectedVendor && activeRecipeDocker && activeRecipeDocker.recipe.applyToCompose !== false) {
-      this.writeDockerRuntimeConfigs(req, validated.config, logs, detectedVendor);
+    const activeSglangDocker = this.findActiveLocalSglang(validated.config);
+    const hasActiveVllmRecipeDocker = Boolean(
+      activeRecipeDocker && activeRecipeDocker.recipe.applyToCompose !== false
+    );
+    if ((detectedGpu.vendor || detectedGpu.gpuCount) && (hasActiveVllmRecipeDocker || activeSglangDocker)) {
+      this.writeDockerRuntimeConfigs(req, validated.config, logs, detectedGpu);
     }
 
     // Deploy only the minimal compose services required by this graph (plus switchyard)
     const targetSet = new Set<string>(['switchyard', ...getComposeServicesForConfig(validated.config)]);
+    if (targetSet.has('sglang') && detectedGpu.vendor !== 'nvidia') {
+      targetSet.delete('sglang');
+      logs.push(
+        `⚠️ Skipping CUDA-only sglang container on ${detectedGpu.vendor || 'cpu'} host (requires NVIDIA GPU + NVIDIA Container Toolkit).`
+      );
+    }
     const targetServices = Array.from(targetSet);
     logs.push(`🚀 Building & starting topology containers: ${targetServices.join(', ')}`);
 
     const res = await this.runCommand(
       'docker',
       [...this.getComposeBaseArgs(validated.config), 'up', '-d', '--build', '--force-recreate', ...targetServices],
-      { cwd: this.repoRoot, timeoutMs: 180000 }
+      { cwd: this.repoRoot, timeoutMs: this.getComposeDeployTimeoutMs(targetServices, hasActiveVllmRecipeDocker) }
     );
     if (res.stdout.trim()) logs.push(res.stdout.trim());
     if (!res.success) {
       if (res.stderr.trim()) logs.push(res.stderr.trim());
+      console.error('[Orchestrator Deploy] docker compose up failed:', res.stderr || res.stdout);
       return {
         success: false,
         tier: 'docker',
@@ -863,7 +998,7 @@ export class OrchestrationManager {
     }
 
     const health = await this.waitForComposeServicesHealth(targetServices, logs, 35000);
-    if (health.unhealthy.includes('vllm') && activeRecipeDocker && activeRecipeDocker.recipe.applyToCompose !== false) {
+    if (health.unhealthy.includes('vllm') && hasActiveVllmRecipeDocker) {
       logs.push('ℹ️ Note: Real vLLM containers may take several minutes to download weights from Hugging Face. Run `docker compose logs -f vllm` to monitor loading.');
     }
     await this.syncLiveSwitchyard(validated.config, logs);
@@ -924,10 +1059,14 @@ export class OrchestrationManager {
       };
     }
 
-    const detectedVendor = await this.detectHostGpuForDocker(logs);
+    const detectedGpu = await this.detectHostGpuForDocker(logs);
     const activeRecipeCompose = this.findActiveVllmRecipe(validated.config);
-    if (detectedVendor && activeRecipeCompose && activeRecipeCompose.recipe.applyToCompose !== false) {
-      this.writeDockerRuntimeConfigs(req, validated.config, logs, detectedVendor);
+    const activeSglangCompose = this.findActiveLocalSglang(validated.config);
+    const hasActiveVllmRecipeCompose = Boolean(
+      activeRecipeCompose && activeRecipeCompose.recipe.applyToCompose !== false
+    );
+    if ((detectedGpu.vendor || detectedGpu.gpuCount) && (hasActiveVllmRecipeCompose || activeSglangCompose)) {
+      this.writeDockerRuntimeConfigs(req, validated.config, logs, detectedGpu);
     }
 
     // Build target service list: core control plane + topology-required services
@@ -956,6 +1095,13 @@ export class OrchestrationManager {
       // Non-fatal; core + topology services still deploy
     }
 
+    if (targetSet.has('sglang') && detectedGpu.vendor !== 'nvidia') {
+      targetSet.delete('sglang');
+      logs.push(
+        `⚠️ Skipping CUDA-only sglang container on ${detectedGpu.vendor || 'cpu'} host (requires NVIDIA GPU + NVIDIA Container Toolkit).`
+      );
+    }
+
     const targetServices = Array.from(targetSet);
     logs.push(`🚀 Applying compiled runtime config & updating Compose stack: ${targetServices.join(', ')}`);
 
@@ -964,13 +1110,14 @@ export class OrchestrationManager {
       [...this.getComposeBaseArgs(validated.config), 'up', '-d', '--build', '--force-recreate', ...targetServices],
       {
         cwd: this.repoRoot,
-        timeoutMs: 180000
+        timeoutMs: this.getComposeDeployTimeoutMs(targetServices, hasActiveVllmRecipeCompose)
       }
     );
 
     if (res.stdout.trim()) logs.push(res.stdout.trim());
     if (!res.success) {
       if (res.stderr.trim()) logs.push(res.stderr.trim());
+      console.error('[Orchestrator Deploy] docker compose up failed:', res.stderr || res.stdout);
       return {
         success: false,
         tier: 'compose',
@@ -981,7 +1128,7 @@ export class OrchestrationManager {
     }
 
     const health = await this.waitForComposeServicesHealth(targetServices, logs, 45000);
-    if (health.unhealthy.includes('vllm') && activeRecipeCompose && activeRecipeCompose.recipe.applyToCompose !== false) {
+    if (health.unhealthy.includes('vllm') && hasActiveVllmRecipeCompose) {
       logs.push('ℹ️ Note: Real vLLM containers may take several minutes to download weights from Hugging Face. Run `docker compose logs -f vllm` to monitor loading.');
     }
     await this.syncLiveSwitchyard(validated.config, logs);
