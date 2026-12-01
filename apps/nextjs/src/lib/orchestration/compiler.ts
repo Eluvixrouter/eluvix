@@ -43,6 +43,11 @@ import {
 } from '@eluvix/router-core/audio';
 import type { SpeculativeCascadeConfig } from '@eluvix/router-core/cascade';
 import {
+  generateVllmRecipeComposeOverrideYaml,
+  generateVllmRecipeLaunchScript,
+  type VllmRecipeConfig,
+} from '@eluvix/router-core/vllm-recipes';
+import {
   analyzeGraphDiagnostics,
   type GraphDiagnosticsReport
 } from './diagnostics';
@@ -59,6 +64,8 @@ export interface CompilationResult {
   claudeCodeConfig: string;
   eluvixJson: string;
   disaggregatedSetup: string;
+  vllmRecipeSetup?: string;
+  vllmComposeOverrideYaml?: string;
   confidentialSetup?: string;
   crsSetup?: string;
   vectorcraftSetup?: string;
@@ -203,6 +210,8 @@ export function compileGraph(nodes: Node[], edges: Edge[]): CompilationResult {
   );
   const audioVoiceNodes = localEngineNodes.filter(n => n.type === 'audioVoiceNode');
   const audioSetupScript = generateAudioSetup(audioVoiceNodes);
+  const vllmRecipeSetup = generateVllmRecipeSetup(vllmNodes);
+  const vllmComposeOverrideYaml = generateVllmComposeOverride(vllmNodes);
   const diagnostics = analyzeGraphDiagnostics(nodes, edges);
 
   return {
@@ -217,6 +226,8 @@ export function compileGraph(nodes: Node[], edges: Edge[]): CompilationResult {
     claudeCodeConfig,
     eluvixJson: JSON.stringify(rawRouterConfig, null, 2),
     disaggregatedSetup: generateDisaggregatedLaunchScripts(vllmNodes, sglangNodes),
+    ...(vllmRecipeSetup ? { vllmRecipeSetup } : {}),
+    ...(vllmComposeOverrideYaml ? { vllmComposeOverrideYaml } : {}),
     confidentialSetup: generateConfidentialAttestationSetup(confidentialEnclaveNodes, localEngineNodes),
     crsSetup: generateCrsSetup(crsNodes, allUpstreamCapableNodes),
     vectorcraftSetup: vcSetupScript,
@@ -541,9 +552,20 @@ function generateEluvixConfig(
             return Array.from(new Set(list));
           })()
         : [];
+    const vllmRecipeRaw = (node.data as any)?.vllmRecipe as VllmRecipeConfig | undefined;
+    const vllmRecipeCfg: VllmRecipeConfig | undefined =
+      type === 'vllm' && vllmRecipeRaw && typeof vllmRecipeRaw.hfId === 'string' && vllmRecipeRaw.hfId.trim()
+        ? { ...vllmRecipeRaw }
+        : undefined;
     const selected = node.data?.selectedModel && node.data.selectedModel !== '*'
       ? [String(node.data.selectedModel)]
-      : (discovered.length > 0 ? discovered : type === 'audio' ? defaultAudioModels : ['*']);
+      : (discovered.length > 0
+          ? discovered
+          : type === 'audio'
+            ? defaultAudioModels
+            : vllmRecipeCfg
+              ? [String(vllmRecipeCfg.modelId || vllmRecipeCfg.hfId)]
+              : ['*']);
 
     const tierInfo = tierMap.get(node.id) || {
       tierId: type === 'lemonade' ? 'tier-1' : 'tier-2',
@@ -807,7 +829,8 @@ function generateEluvixConfig(
       ...(acCfg ? { artcraft: acCfg } : {}),
       ...(ramalamaCfg ? { ramalama: ramalamaCfg } : {}),
       ...(comfyuiCfg ? { comfyui: comfyuiCfg } : {}),
-      ...(audioCfg ? { audio: audioCfg } : {})
+      ...(audioCfg ? { audio: audioCfg } : {}),
+      ...(vllmRecipeCfg ? { vllmRecipe: vllmRecipeCfg } : {})
     });
   });
 
@@ -2559,9 +2582,10 @@ export function generateDisaggregatedLaunchScripts(vllmNodes: Node[], sglangNode
       const d = (node.data as any)?.disaggregation || {};
       const q = (node.data as any)?.quantization || {};
       const f = (node.data as any)?.fabric || {};
+      const r = (node.data as any)?.vllmRecipe as VllmRecipeConfig | undefined;
       const rawModel = (node.data as any)?.selectedModel && (node.data as any).selectedModel !== '*'
         ? (node.data as any).selectedModel
-        : 'meta-llama/Llama-3.3-70B-Instruct-FP8';
+        : (r?.hfId ? (r.modelId || r.hfId) : 'meta-llama/Llama-3.3-70B-Instruct-FP8');
       const model = escapeShellArg(rawModel, 'meta-llama/Llama-3.3-70B-Instruct-FP8');
       const defaultTp = (q.format === 'nvfp4' || q.format === 'mxfp4') ? 1 : 4;
       const tp = sanitizePositiveInt(d.tensorParallelSize, defaultTp, 1, 64);
@@ -2575,6 +2599,9 @@ export function generateDisaggregatedLaunchScripts(vllmNodes: Node[], sglangNode
       const carrier = sanitizeIpv6SegmentList(f.srv6UsidCarrier, 'fcbb:bb00:0202:0104:0040::');
 
       parts.push(`### [vLLM v1 NIXL Instance ${i + 1}: ${node.data?.label || node.id}]`);
+      if (r?.hfId) {
+        parts.push(`# Recipe: recipes.vllm.ai (${sanitizeSafeIdentifier(r.hfId, r.hfId)}, ${sanitizeSafeIdentifier(r.hardware || 'auto', 'auto')})`);
+      }
       if (f.topology && f.topology !== 'tor-static-ecmp') {
         parts.push(`# Rail-Optimized Clos Fabric (${f.topology}): NCCL PxN + SRv6 uSID + ConnectX-7/8 OOO-DDP`);
         parts.push(`export NCCL_CROSS_NIC=1`);
@@ -3082,5 +3109,47 @@ function generateAudioSetup(audioNodes: Node[]): string {
   );
 }
 
+function extractVllmNodePort(endpoint: unknown): number {
+  if (typeof endpoint === 'string' && endpoint.trim()) {
+    try {
+      const url = new URL(endpoint.includes('://') ? endpoint : `http://${endpoint}`);
+      if (url.port) return sanitizePositiveInt(url.port, 8000, 1, 65535);
+    } catch {}
+  }
+  return 8000;
+}
 
+function generateVllmRecipeSetup(vllmNodes: Node[]): string | undefined {
+  const withRecipes = vllmNodes.filter(
+    node => Boolean((node.data as any)?.vllmRecipe?.hfId)
+  );
+  if (withRecipes.length === 0) return undefined;
+
+  return withRecipes
+    .map(node => {
+      const data = (node.data || {}) as Record<string, any>;
+      const recipe = data.vllmRecipe as VllmRecipeConfig;
+      const port = extractVllmNodePort(data.endpoint);
+      return generateVllmRecipeLaunchScript(
+        String(node.id || 'vllm-1'),
+        String(data.label || 'vLLM Engine'),
+        recipe,
+        { port }
+      );
+    })
+    .join('\n');
+}
+
+function generateVllmComposeOverride(vllmNodes: Node[]): string | undefined {
+  const target = vllmNodes.find(node => {
+    const recipe = (node.data as any)?.vllmRecipe as VllmRecipeConfig | undefined;
+    return Boolean(recipe?.hfId && recipe.applyToCompose !== false);
+  });
+  if (!target) return undefined;
+
+  const data = (target.data || {}) as Record<string, any>;
+  const recipe = data.vllmRecipe as VllmRecipeConfig;
+  const port = extractVllmNodePort(data.endpoint);
+  return generateVllmRecipeComposeOverrideYaml(recipe, { port });
+}
 

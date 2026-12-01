@@ -490,6 +490,89 @@ describe('Orchestration Subsystem', () => {
       expect(composeCall!.args).not.toContain('sglang');
     });
 
+    it('writes vllm-recipe.sh + docker-compose.vllm-recipe.yml, passes -f override to compose, and cleans up when removed', async () => {
+      const runtimeDir = makeTempDir('eluvix-runtime-vllm-recipe-');
+      process.env.ELUVIX_RUNTIME_CONFIG_DIR = runtimeDir;
+
+      const commands: Array<{ cmd: string; args: string[] }> = [];
+      vi.spyOn(orchestratorManager, 'runCommand').mockImplementation(async (cmd, args) => {
+        commands.push({ cmd, args });
+        if (cmd === 'docker' && args[0] === 'info') return okCmd(cmd, args, '27.0.0');
+        if (cmd === 'bash' && args.includes('detect')) return okCmd(cmd, args, '{"vendor":"nvidia","model":"RTX 4090"}');
+        if (cmd === 'docker' && args[0] === 'ps') return okCmd(cmd, args, '');
+        if (cmd === 'docker' && args[0] === 'compose') return okCmd(cmd, args, 'ok');
+        return okCmd(cmd, args);
+      });
+
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(JSON.stringify({ status: 'ok' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      );
+
+      const recipeConfig = {
+        strategy: 'cost-complexity',
+        upstreams: [
+          {
+            id: 'vllm-1',
+            name: 'vLLM Recipe Node',
+            type: 'vllm',
+            endpoint: 'http://127.0.0.1:8000',
+            models: ['Qwen/Qwen3-32B-AWQ'],
+            vllmRecipe: {
+              hfId: 'Qwen/Qwen3-32B',
+              modelId: 'Qwen/Qwen3-32B-AWQ',
+              hardware: 'rtx_4090',
+              variant: 'awq',
+              dockerImage: 'vllm/vllm-openai:latest',
+              argv: ['vllm', 'serve', 'Qwen/Qwen3-32B-AWQ', '--quantization', 'awq'],
+              applyToCompose: true,
+            },
+          },
+        ],
+      };
+
+      const deployWithRecipe = await orchestratorManager.deploy({
+        tier: 'compose',
+        compiledConfigs: {
+          rawRouterConfig: recipeConfig,
+          eluvixJson: JSON.stringify(recipeConfig),
+          bifrostYaml: 'routing_strategy: cost-complexity\n',
+        },
+      });
+
+      expect(deployWithRecipe.success).toBe(true);
+      const overridePath = path.join(runtimeDir, 'docker-compose.vllm-recipe.yml');
+      const scriptPath = path.join(runtimeDir, 'vllm-recipe.sh');
+      expect(fs.existsSync(overridePath)).toBe(true);
+      expect(fs.existsSync(scriptPath)).toBe(true);
+      expect(fs.readFileSync(overridePath, 'utf-8')).toContain('build: !reset null');
+
+      const composeCallWithRecipe = commands.find((c) => c.cmd === 'docker' && c.args[0] === 'compose');
+      expect(composeCallWithRecipe).toBeDefined();
+      expect(composeCallWithRecipe!.args).toContain('-f');
+      expect(composeCallWithRecipe!.args).toContain(overridePath);
+
+      // Removing the recipe cleans up stale override artifacts and restores default compose args
+      commands.length = 0;
+      const plainConfig = {
+        strategy: 'cost-complexity',
+        upstreams: [
+          { id: 'vllm-1', name: 'Plain vLLM', type: 'vllm', endpoint: 'http://127.0.0.1:8000', models: ['*'] },
+        ],
+      };
+      const deployPlain = await orchestratorManager.deploy({
+        tier: 'compose',
+        compiledConfigs: {
+          rawRouterConfig: plainConfig,
+          eluvixJson: JSON.stringify(plainConfig),
+        },
+      });
+      expect(deployPlain.success).toBe(true);
+      expect(fs.existsSync(overridePath)).toBe(false);
+      expect(fs.existsSync(scriptPath)).toBe(false);
+      const composeCallPlain = commands.find((c) => c.cmd === 'docker' && c.args[0] === 'compose');
+      expect(composeCallPlain!.args).not.toContain(overridePath);
+    });
+
     it('k3d tier validates config, starts stopped cluster or imports images on create, and deploys redacted Helm values', async () => {
       // 1. Refuses empty upstream graph BEFORE shelling out
       const runSpy = vi.spyOn(orchestratorManager, 'runCommand');

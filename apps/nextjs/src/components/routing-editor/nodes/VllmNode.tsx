@@ -3,6 +3,32 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import NodeHealthIndicator from '../NodeHealthIndicator';
 import { Handle, Position, useReactFlow } from '@xyflow/react';
+import type {
+  VllmRecipeCatalogEntry,
+  VllmRecipeConfig,
+  VllmRecipeHardwareProfile,
+  VllmRecipeMetadata,
+  VllmRecipeStrategySpec,
+} from '@eluvix/router-core/vllm-recipes';
+
+const QUICK_VLLM_RECIPES = [
+  'Qwen/Qwen3-32B',
+  'Qwen/Qwen3-8B',
+  'deepseek-ai/DeepSeek-R1',
+  'meta-llama/Llama-3.3-70B-Instruct',
+  'Google/gemma-4-26B-A4B-it',
+];
+
+function mapRecipePrecisionToQuantFormat(precision?: string): string | null {
+  const p = (precision || '').toLowerCase();
+  if (!p) return null;
+  if (p.includes('nvfp4')) return 'nvfp4';
+  if (p.includes('mxfp4')) return 'mxfp4';
+  if (p.includes('fp8')) return 'fp8_e4m3';
+  if (p.includes('int4') || p.includes('awq') || p.includes('gptq')) return 'int4_awq';
+  if (p.includes('bf16') || p.includes('fp16')) return 'bf16';
+  return null;
+}
 
 interface DiscoveredModel {
   id: string;
@@ -63,6 +89,31 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
   const [attentionBackend, setAttentionBackend] = useState<string>(
     data?.attentionKernel?.backend || 'fa3-fp8-hadamard'
   );
+  const [vllmRecipe, setVllmRecipe] = useState<VllmRecipeConfig | null>(
+    data?.vllmRecipe || null
+  );
+  const [showRecipes, setShowRecipes] = useState<boolean>(false);
+  const [recipeCatalog, setRecipeCatalog] = useState<VllmRecipeCatalogEntry[]>([]);
+  const [recipeCatalogTotal, setRecipeCatalogTotal] = useState<number>(0);
+  const [recipeSearch, setRecipeSearch] = useState<string>('');
+  const [hardwareProfiles, setHardwareProfiles] = useState<Record<string, VllmRecipeHardwareProfile>>({});
+  const [strategiesMap, setStrategiesMap] = useState<Record<string, VllmRecipeStrategySpec>>({});
+  const [recommendedHardware, setRecommendedHardware] = useState<{ hardware: string; reason?: string } | null>(null);
+  const [selectedRecipeHfId, setSelectedRecipeHfId] = useState<string>(data?.vllmRecipe?.hfId || '');
+  const [recipeMeta, setRecipeMeta] = useState<VllmRecipeMetadata | null>(null);
+  const [recipeHardware, setRecipeHardware] = useState<string>(data?.vllmRecipe?.hardware || 'auto');
+  const [recipeVariant, setRecipeVariant] = useState<string>(data?.vllmRecipe?.variant || 'default');
+  const [recipeStrategy, setRecipeStrategy] = useState<string>(data?.vllmRecipe?.strategy || '');
+  const [recipeHub, setRecipeHub] = useState<'huggingface' | 'modelscope'>(data?.vllmRecipe?.hub || 'huggingface');
+  const [recipeFeatures, setRecipeFeatures] = useState<string[]>(data?.vllmRecipe?.features || []);
+  const [applyRecipeToCompose, setApplyRecipeToCompose] = useState<boolean>(
+    data?.vllmRecipe?.applyToCompose !== false
+  );
+  const [recipeLoading, setRecipeLoading] = useState<boolean>(false);
+  const [recipeResolving, setRecipeResolving] = useState<boolean>(false);
+  const [recipeError, setRecipeError] = useState<string | null>(null);
+  const [recipeCopied, setRecipeCopied] = useState<boolean>(false);
+  const catalogLoadedRef = useRef<boolean>(false);
 
   const dataRef = useRef(data);
   // Keep the ref current after render; assigning it during render is what
@@ -104,6 +155,18 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
       setFabricTopology(data.fabric?.topology || 'rail-dlb-oooddp');
       setSrv6UsidCarrier(data.fabric?.srv6UsidCarrier || 'fcbb:bb00:0202:0104:0040::');
       setAttentionBackend(data.attentionKernel?.backend || 'fa3-fp8-hadamard');
+      setVllmRecipe(data.vllmRecipe || null);
+      if (data.vllmRecipe) {
+        setSelectedRecipeHfId(data.vllmRecipe.hfId || '');
+        setRecipeHardware(data.vllmRecipe.hardware || 'auto');
+        setRecipeVariant(data.vllmRecipe.variant || 'default');
+        setRecipeStrategy(data.vllmRecipe.strategy || '');
+        setRecipeHub(data.vllmRecipe.hub || 'huggingface');
+        setRecipeFeatures(Array.isArray(data.vllmRecipe.features) ? data.vllmRecipe.features : []);
+        setApplyRecipeToCompose(data.vllmRecipe.applyToCompose !== false);
+      } else {
+        setSelectedRecipeHfId('');
+      }
     }
   }
 
@@ -190,6 +253,175 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
     const val = e.target.value;
     setSelectedModel(val);
     syncData({ selectedModel: val });
+  };
+
+  const loadRecipeCatalog = useCallback(async (searchQuery = '') => {
+    setRecipeLoading(true);
+    setRecipeError(null);
+    try {
+      const qs = new URLSearchParams({ limit: '30' });
+      if (searchQuery.trim()) qs.set('q', searchQuery.trim());
+      if (!catalogLoadedRef.current) qs.set('includeTaxonomy', '1');
+
+      const res = await fetch(`/api/v1/vllm/recipes?${qs.toString()}`);
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || `HTTP ${res.status}`);
+      }
+      setRecipeCatalog(Array.isArray(json.models) ? json.models : []);
+      if (typeof json.total === 'number') setRecipeCatalogTotal(json.total);
+      if (json.taxonomy) {
+        catalogLoadedRef.current = true;
+        if (json.taxonomy.hardwareProfiles) setHardwareProfiles(json.taxonomy.hardwareProfiles);
+        if (json.taxonomy.strategies) setStrategiesMap(json.taxonomy.strategies);
+      }
+      if (json.recommendedHardware) {
+        setRecommendedHardware(json.recommendedHardware);
+      }
+    } catch (err) {
+      setRecipeError(err instanceof Error ? err.message : 'Failed to load vLLM recipes catalog');
+    } finally {
+      setRecipeLoading(false);
+    }
+  }, []);
+
+  const loadRecipeMetadata = useCallback(async (hfId: string) => {
+    if (!hfId.trim()) return;
+    setSelectedRecipeHfId(hfId);
+    setRecipeLoading(true);
+    setRecipeError(null);
+    try {
+      const res = await fetch(`/api/v1/vllm/recipes?hfId=${encodeURIComponent(hfId)}`);
+      const json = await res.json();
+      if (!res.ok || !json.success || !json.recipe) {
+        throw new Error(json.error || `HTTP ${res.status}`);
+      }
+      const meta = json.recipe as VllmRecipeMetadata;
+      setRecipeMeta(meta);
+      if (json.recommendedHardware) {
+        setRecommendedHardware(json.recommendedHardware);
+      }
+      const variantKeys = Object.keys(meta.variants || {});
+      if (variantKeys.length > 0) {
+        setRecipeVariant((prev) => (meta.variants[prev] ? prev : variantKeys[0]));
+      } else {
+        setRecipeVariant('default');
+      }
+      const featureKeys = Object.entries(meta.features || {})
+        .filter(([, spec]) => !spec.optIn)
+        .map(([k]) => k);
+      setRecipeFeatures((prev) => (prev.length > 0 && vllmRecipe?.hfId === hfId ? prev : featureKeys));
+    } catch (err) {
+      setRecipeError(err instanceof Error ? err.message : 'Failed to load recipe metadata');
+    } finally {
+      setRecipeLoading(false);
+    }
+  }, [vllmRecipe?.hfId]);
+
+  useEffect(() => {
+    if (!showRecipes) return;
+    const timer = setTimeout(() => {
+      void loadRecipeCatalog(recipeSearch);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [showRecipes, recipeSearch, loadRecipeCatalog]);
+
+  const handleToggleRecipes = () => {
+    const next = !showRecipes;
+    setShowRecipes(next);
+    if (next && selectedRecipeHfId && !recipeMeta) {
+      void loadRecipeMetadata(selectedRecipeHfId);
+    }
+  };
+
+  const handleResolveAndApplyRecipe = async () => {
+    const targetHfId = selectedRecipeHfId || vllmRecipe?.hfId;
+    if (!targetHfId) {
+      setRecipeError('Select a model from recipes.vllm.ai first.');
+      return;
+    }
+
+    let port = 8000;
+    try {
+      const u = new URL(endpoint.includes('://') ? endpoint : `http://${endpoint}`);
+      if (u.port) port = parseInt(u.port, 10) || 8000;
+    } catch {}
+
+    setRecipeResolving(true);
+    setRecipeError(null);
+    try {
+      const res = await fetch('/api/v1/vllm/recipes/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          hfId: targetHfId,
+          hardware: recipeHardware || 'auto',
+          ...(recipeStrategy ? { strategy: recipeStrategy } : {}),
+          ...(recipeVariant ? { variant: recipeVariant } : {}),
+          ...(recipeFeatures.length > 0 ? { features: recipeFeatures } : {}),
+          hub: recipeHub,
+          port,
+          applyToCompose: applyRecipeToCompose,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success || !json.recipe) {
+        throw new Error(json.error || `HTTP ${res.status}`);
+      }
+
+      const resolvedRecipe = json.recipe as VllmRecipeConfig;
+      const modelId = resolvedRecipe.modelId || resolvedRecipe.hfId;
+      const nextModels = models.includes(modelId) ? models : [modelId, ...models];
+      const nextVision =
+        Array.isArray(resolvedRecipe.tasks) &&
+        resolvedRecipe.tasks.some((t) => /vision|multimodal|vlm/i.test(t))
+          ? true
+          : visionCapable;
+
+      const mappedQuant = mapRecipePrecisionToQuantFormat(resolvedRecipe.precision);
+      const nextQuant = mappedQuant
+        ? {
+            ...(dataRef.current?.quantization || {}),
+            enabled: mappedQuant !== 'bf16',
+            format: mappedQuant,
+            outlierMitigation,
+          }
+        : undefined;
+
+      setVllmRecipe(resolvedRecipe);
+      setSelectedRecipeHfId(resolvedRecipe.hfId);
+      setRecipeHardware(resolvedRecipe.hardware);
+      if (resolvedRecipe.strategy) setRecipeStrategy(resolvedRecipe.strategy);
+      if (resolvedRecipe.variant) setRecipeVariant(resolvedRecipe.variant);
+      if (Array.isArray(resolvedRecipe.features)) setRecipeFeatures(resolvedRecipe.features);
+      setSelectedModel(modelId);
+      setModels(nextModels);
+      if (nextVision !== visionCapable) setVisionCapable(nextVision);
+      if (mappedQuant) setQuantFormat(mappedQuant);
+
+      syncData({
+        vllmRecipe: resolvedRecipe,
+        selectedModel: modelId,
+        models: nextModels,
+        ...(nextVision !== visionCapable ? { visionCapable: nextVision } : {}),
+        ...(typeof resolvedRecipe.contextLength === 'number'
+          ? { maxContextTokens: resolvedRecipe.contextLength }
+          : {}),
+        ...(nextQuant ? { quantization: nextQuant } : {}),
+      });
+    } catch (err) {
+      setRecipeError(err instanceof Error ? err.message : 'Failed to resolve recipe');
+    } finally {
+      setRecipeResolving(false);
+    }
+  };
+
+  const handleClearRecipe = () => {
+    setVllmRecipe(null);
+    setSelectedRecipeHfId('');
+    setRecipeMeta(null);
+    setRecipeError(null);
+    syncData({ vllmRecipe: undefined });
   };
 
   return (
@@ -783,6 +1015,289 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
             <option value="fa2-cp-async">FlashAttention-2 BF16 (Synchronous mma.sync)</option>
             <option value="pytorch-sdpa">PyTorch Eager SDPA (Fallback)</option>
           </select>
+        </div>
+
+        {/* vLLM Recipes (recipes.vllm.ai) Hardware-Tuned Launch Builder */}
+        <div className="bg-gray-950/90 rounded-sm border border-cyan-900/60 p-2 space-y-2">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-cyan-300 flex items-center gap-1">
+              <span>🍳</span> vLLM Recipe
+            </span>
+            <div className="flex items-center gap-1">
+              {vllmRecipe?.applyToCompose !== false && vllmRecipe?.hfId && (
+                <span className="text-[9px] font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-700/50 px-1 rounded-sm">
+                  Compose
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={handleToggleRecipes}
+                className="nodrag text-[10px] text-cyan-400 hover:text-cyan-200 underline"
+              >
+                {showRecipes
+                  ? 'Hide'
+                  : vllmRecipe?.hfId
+                    ? 'Edit Recipe'
+                    : 'Browse 567+'}
+              </button>
+            </div>
+          </div>
+
+          {!showRecipes && vllmRecipe?.hfId && (
+            <div className="text-[10px] font-mono text-gray-300 bg-gray-900/80 border border-gray-800 rounded-sm px-2 py-1 truncate" title={`${vllmRecipe.hfId} · ${vllmRecipe.variant || 'default'} · ${vllmRecipe.hardware}`}>
+              {vllmRecipe.hfId} · {vllmRecipe.variant || 'default'} · {vllmRecipe.hardware}
+            </div>
+          )}
+
+          {showRecipes && (
+            <div className="space-y-2 pt-1 border-t border-gray-800">
+              {/* Quick Picks */}
+              <div className="flex flex-wrap gap-1">
+                {QUICK_VLLM_RECIPES.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => void loadRecipeMetadata(id)}
+                    className={`nodrag text-[9px] font-mono px-1.5 py-0.5 rounded-sm border transition ${
+                      selectedRecipeHfId === id
+                        ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
+                        : 'bg-gray-900 border-gray-800 text-gray-300 hover:border-cyan-700'
+                    }`}
+                  >
+                    {id.split('/')[1]}
+                  </button>
+                ))}
+              </div>
+
+              {/* Search Input + Catalog Select */}
+              <input
+                type="text"
+                value={recipeSearch}
+                onChange={(e) => setRecipeSearch(e.target.value)}
+                placeholder={`Search ${recipeCatalogTotal > 0 ? recipeCatalogTotal : '567+'} recipes.vllm.ai models...`}
+                className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-500 rounded-sm p-1 text-white font-mono text-[10px] outline-hidden"
+              />
+
+              <select
+                className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-500 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
+                value={selectedRecipeHfId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  if (id) void loadRecipeMetadata(id);
+                }}
+              >
+                <option value="">
+                  {recipeLoading ? 'Loading catalog...' : '-- Pick a recipe model --'}
+                </option>
+                {recipeCatalog.map((entry) => (
+                  <option key={entry.hf_id} value={entry.hf_id}>
+                    {entry.hf_id} ({entry.provider})
+                  </option>
+                ))}
+              </select>
+
+              {/* Hardware + Variant + Strategy */}
+              <div className="grid grid-cols-2 gap-1.5">
+                <div>
+                  <label className="block text-[9px] font-semibold text-gray-400 mb-0.5">Hardware Target</label>
+                  <select
+                    className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-500 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
+                    value={recipeHardware}
+                    onChange={(e) => setRecipeHardware(e.target.value)}
+                  >
+                    <option value="auto">
+                      Auto-Detect ({recommendedHardware?.hardware || 'host GPU'})
+                    </option>
+                    {Object.entries(hardwareProfiles).map(([slug, hw]) => {
+                      const verified = recipeMeta?.verifiedHardware?.[slug];
+                      return (
+                        <option key={slug} value={slug}>
+                          {hw.brand} {hw.display_name}{verified ? ' ✓' : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[9px] font-semibold text-gray-400 mb-0.5">Variant</label>
+                  <select
+                    className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-500 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
+                    value={recipeVariant}
+                    onChange={(e) => setRecipeVariant(e.target.value)}
+                  >
+                    {recipeMeta && Object.keys(recipeMeta.variants).length > 0 ? (
+                      Object.entries(recipeMeta.variants).map(([vKey, v]) => (
+                        <option key={vKey} value={vKey}>
+                          {v.label || vKey}
+                          {v.precision ? ` (${v.precision})` : ''}
+                          {v.vram_minimum_gb ? ` · ${v.vram_minimum_gb}GB` : ''}
+                        </option>
+                      ))
+                    ) : (
+                      <option value="default">default</option>
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <div>
+                  <label className="block text-[9px] font-semibold text-gray-400 mb-0.5">Strategy</label>
+                  <select
+                    className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-500 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
+                    value={recipeStrategy}
+                    onChange={(e) => setRecipeStrategy(e.target.value)}
+                  >
+                    <option value="">Recipe Default</option>
+                    {Object.entries(strategiesMap).map(([sKey, s]) => (
+                      <option key={sKey} value={sKey}>
+                        {s.short_label || s.display_name} ({s.deploy_type})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[9px] font-semibold text-gray-400 mb-0.5">Model Hub</label>
+                  <select
+                    className="nodrag w-full bg-gray-900 border border-gray-700 focus:border-cyan-500 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
+                    value={recipeHub}
+                    onChange={(e) => setRecipeHub(e.target.value as 'huggingface' | 'modelscope')}
+                  >
+                    <option value="huggingface">Hugging Face</option>
+                    <option value="modelscope">ModelScope</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Recipe Features */}
+              {recipeMeta && Object.keys(recipeMeta.features).length > 0 && (
+                <div className="space-y-1">
+                  <label className="block text-[9px] font-semibold text-gray-400">Features</label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {Object.entries(recipeMeta.features).map(([fKey, fSpec]) => {
+                      const checked = recipeFeatures.includes(fKey);
+                      return (
+                        <label
+                          key={fKey}
+                          title={fSpec.description || fKey}
+                          className="nodrag inline-flex items-center gap-1 text-[9px] font-mono bg-gray-900 border border-gray-800 px-1.5 py-0.5 rounded-sm cursor-pointer text-gray-200"
+                        >
+                          <input
+                            type="checkbox"
+                            className="nodrag accent-cyan-500 w-2.5 h-2.5"
+                            checked={checked}
+                            onChange={(e) => {
+                              setRecipeFeatures((prev) =>
+                                e.target.checked
+                                  ? Array.from(new Set([...prev, fKey]))
+                                  : prev.filter((k) => k !== fKey)
+                              );
+                            }}
+                          />
+                          <span>{fKey}{fSpec.optIn ? ' (opt)' : ''}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Apply to Docker Compose toggle */}
+              <label className="nodrag flex items-center justify-between text-[10px] bg-gray-900/70 border border-gray-800 rounded-sm px-2 py-1 cursor-pointer">
+                <span className="text-gray-300">Use real vLLM image in Docker Compose</span>
+                <input
+                  type="checkbox"
+                  className="nodrag accent-emerald-500 w-3 h-3"
+                  checked={applyRecipeToCompose}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setApplyRecipeToCompose(checked);
+                    if (vllmRecipe) {
+                      const nextRecipe = { ...vllmRecipe, applyToCompose: checked };
+                      setVllmRecipe(nextRecipe);
+                      syncData({ vllmRecipe: nextRecipe });
+                    }
+                  }}
+                />
+              </label>
+
+              {/* Resolve & Apply / Clear Actions */}
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={recipeResolving || !selectedRecipeHfId}
+                  onClick={() => void handleResolveAndApplyRecipe()}
+                  className="nodrag flex-1 py-1 px-2 rounded-sm bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white text-[10px] font-semibold transition"
+                >
+                  {recipeResolving ? 'Resolving Recipe...' : 'Resolve & Apply Recipe'}
+                </button>
+                {vllmRecipe?.hfId && (
+                  <button
+                    type="button"
+                    onClick={handleClearRecipe}
+                    className="nodrag py-1 px-2 rounded-sm bg-gray-800 hover:bg-red-900/60 text-red-300 text-[10px] border border-gray-700 transition"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              {recipeError && (
+                <div className="text-[10px] text-red-400 bg-red-950/50 border border-red-800/60 rounded-sm p-1.5">
+                  {recipeError}
+                </div>
+              )}
+
+              {vllmRecipe?.adjusted && vllmRecipe.adjusted.length > 0 && (
+                <div className="text-[9px] text-amber-300 bg-amber-950/40 border border-amber-800/60 rounded-sm p-1.5 space-y-0.5">
+                  <div className="font-semibold">Hardware adjustment notice:</div>
+                  {vllmRecipe.adjusted.map((adj, idx) => (
+                    <div key={idx}>
+                      {adj.param}: {adj.requested} → {adj.used} ({adj.reason})
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {vllmRecipe?.command && (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[9px] text-gray-400">
+                    <span>Resolved Launch Command</span>
+                    <div className="flex items-center gap-2">
+                      {vllmRecipe.pageUrl && (
+                        <a
+                          href={vllmRecipe.pageUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="nodrag text-cyan-400 hover:underline"
+                        >
+                          recipes.vllm.ai ↗
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (typeof navigator !== 'undefined' && navigator.clipboard && vllmRecipe.command) {
+                            void navigator.clipboard.writeText(vllmRecipe.command);
+                            setRecipeCopied(true);
+                            setTimeout(() => setRecipeCopied(false), 1500);
+                          }
+                        }}
+                        className="nodrag text-cyan-300 hover:text-cyan-100"
+                      >
+                        {recipeCopied ? 'Copied!' : 'Copy'}
+                      </button>
+                    </div>
+                  </div>
+                  <pre className="nodrag bg-gray-900 border border-gray-800 rounded-sm p-1.5 text-[9px] font-mono text-cyan-200 overflow-x-auto max-h-24 whitespace-pre-wrap">
+                    {vllmRecipe.command}
+                  </pre>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

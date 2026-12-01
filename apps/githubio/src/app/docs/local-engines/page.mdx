@@ -10,7 +10,16 @@ Eluvix connects out-of-the-box with:
 
 1. **Ollama**: Seamless discovery of GGUF models served on `http://127.0.0.1:11434`.
 2. **RamaLama**: Rootless OCI container inference via Podman or Docker on `http://127.0.0.1:8080`, supporting `ollama://`, `hf://`, and `oci://` model URIs, `--rag` OCI artifacts, `--selinux=true`, `--network=none` air-gapping, and systemd Podman Quadlet `.container` unit generation.
-3. **vLLM**: High-throughput distributed serving with PagedAttention on `http://127.0.0.1:8000` (NVIDIA CUDA or AMD ROCm).
+3. **vLLM (with `recipes.vllm.ai` Integration)**: High-throughput distributed serving with PagedAttention on `http://127.0.0.1:8000` (NVIDIA CUDA, AMD ROCm, Intel Arc/Xeon, or Apple Silicon) with automated `recipes.vllm.ai` hardware-tuned launch commands and Docker Compose overrides.
+
+---
+
+## vLLM Recipes (`recipes.vllm.ai`) Hardware-Tuned Serving
+
+Eluvix integrates directly with the **`recipes.vllm.ai`** catalog (567+ models, hardware taxonomy, and parallel serving strategies):
+
+- **Host GPU Auto-Mapping**: `detectGpuHardware()` maps NVIDIA (`h100`, `h200`, `b200`, `rtx_5090`, `rtx_4090`, `l40s`), AMD (`mi300x`–`mi355x`, consumer ROCm), Apple Silicon, Intel, and CPU hosts onto `recipes.vllm.ai` hardware profiles.
+- **Compiler & Orchestrator Execution**: When a `vllmNode` binds a resolved recipe with **Use real vLLM image in Docker Compose** enabled, `OrchestrationManager`, `POST /api/v1/docker/up`, and `scripts/docker-detect-and-spinup.sh` write `docker/runtime-config/vllm-recipe.sh` and `docker/runtime-config/docker-compose.vllm-recipe.yml` (with `build: !reset null`, `ipc: host`, and named volume `vllm_hf_cache:/root/.cache/huggingface`) and launch the real hardware-tuned `vllm/vllm-openai` or `vllm/vllm-openai-rocm` container in place of the local simulator.
 4. **ComfyUI**: Local diffusion, video, and 3D mesh workflow DAG engine on `http://127.0.0.1:8188` (`flux-txt2img`, `sdxl-txt2img`, `wan21-txt2vid`, `hunyuan3d-mesh`).
 5. **Speaches (Faster-Whisper) & Kokoro-FastAPI / Piper TTS**: Headless sovereign Speech-to-Text (`http://127.0.0.1:8005`) and Text-to-Speech (`http://127.0.0.1:8880`) audio engines wired via `audioVoiceNode`.
 6. **Lemonade**: Local hardware and private NPU/GPU enclave inference runtimes on `http://127.0.0.1:13305`.

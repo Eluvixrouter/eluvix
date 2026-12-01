@@ -777,12 +777,16 @@ ramalama serve --port 8080 --network=none --selinux=true ollama://qwen2.5-coder:
         },
         {
           title: 'Automated Detection Script',
-          body: 'Run the included hardware detection utility to automatically inspect your GPU and apply the correct compose profile:',
+          body: 'Run the included hardware detection utility to automatically inspect your GPU and apply the correct compose profile (and automatically layer docker/runtime-config/docker-compose.vllm-recipe.yml if a vLLM recipe override is active):',
           code: {
             language: 'bash',
             content: `chmod +x scripts/docker-detect-and-spinup.sh
 ./scripts/docker-detect-and-spinup.sh`,
           },
+        },
+        {
+          title: 'vLLM Recipes (recipes.vllm.ai) Hardware-Tuned Serving',
+          body: 'Select any model from the 567+ recipes.vllm.ai catalog inside the vLLM Engine node or resolve via POST /api/v1/vllm/recipes/resolve (GET /api/v1/vllm/recipes lists models and taxonomy). Eluvix auto-maps detectGpuHardware() to hardware profiles (h100, h200, b200, rtx_4090, rtx_5090, mi300x, apple_64gb, xeon6), extracts min VRAM and quantized model IDs, generates hardened vllm-recipe.sh scripts, and writes docker/runtime-config/docker-compose.vllm-recipe.yml (with build: !reset null, ipc: host, and named volume vllm_hf_cache) so Docker Compose launches the real hardware-tuned vLLM image.',
         },
       ],
     },

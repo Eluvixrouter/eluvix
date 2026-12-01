@@ -248,16 +248,27 @@ spin_up() {
   echo "   Detected acceleration profile: ${gpu_vendor}"
 
   local profile="${ARG2:-all}"
+  local vllm_recipe_override="${ROOT_DIR}/docker/runtime-config/docker-compose.vllm-recipe.yml"
+  local compose_cmd=(docker compose)
+  if [ -f "${vllm_recipe_override}" ]; then
+    echo "🍳 [Eluvix] Applying vLLM Recipe Compose override: docker/runtime-config/docker-compose.vllm-recipe.yml"
+    compose_cmd+=(-f docker-compose.yml)
+    if [ -f "${ROOT_DIR}/docker-compose.override.yml" ]; then
+      compose_cmd+=(-f docker-compose.override.yml)
+    fi
+    compose_cmd+=(-f "${vllm_recipe_override}")
+  fi
+
   echo "🚀 [Eluvix] Spinning up modular containers (profile: ${profile})..."
   if [ "${gpu_vendor}" != "nvidia" ] && { [ "${profile}" = "all" ] || [ "${profile}" = "inference" ]; }; then
     echo "ℹ️ Skipping CUDA-only sglang container on ${gpu_vendor} host."
     if [ "${profile}" = "inference" ]; then
-      docker compose --profile all up -d --build ollama vllm
+      "${compose_cmd[@]}" --profile all up -d --build ollama vllm
     else
-      docker compose --profile all up -d --build switchyard vllm-sr agent-router agentgateway ollama vllm openviking lightrag graphiti trueforge opencode sandbox
+      "${compose_cmd[@]}" --profile all up -d --build switchyard vllm-sr agent-router agentgateway ollama vllm openviking lightrag graphiti trueforge opencode sandbox
     fi
   else
-    docker compose --profile "${profile}" up -d --build
+    "${compose_cmd[@]}" --profile "${profile}" up -d --build
   fi
 
   echo "📦 [Eluvix] Waiting for Ollama to become ready..."
@@ -331,7 +342,7 @@ spin_up() {
     exit 1
   fi
   if [ "${gpu_vendor}" = "nvidia" ] && { [ "${profile}" = "inference" ] || [ "${profile}" = "all" ]; }; then
-    if ! docker compose --profile "${profile}" ps sglang --format '{{.Status}}' 2>/dev/null | grep -qi "running"; then
+    if ! "${compose_cmd[@]}" --profile "${profile}" ps sglang --format '{{.Status}}' 2>/dev/null | grep -qi "running"; then
       echo "❌ sglang container is not in the running state."
       echo "   Inspect 'docker compose logs sglang', fix the cause, and re-run."
       exit 1

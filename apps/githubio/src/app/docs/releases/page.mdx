@@ -8,6 +8,7 @@ Track every architectural milestone, hardware optimization, security hardening t
 
 - **Tokenomics mitigation framing**: the docs, website, and README now frame local-first routing as tokenomics mitigation — local sovereign engines cost `$0.00` by default, so routing locally is the cost control.
 - **Deployment hardening**: orchestrator deploy route plus Docker up/config routes and the orchestration manager rework behind them.
+- **vLLM Recipes (`recipes.vllm.ai`) integration**: added `@eluvix/router-core/vllm-recipes`, authenticated `/api/v1/vllm/recipes` and `/api/v1/vllm/recipes/resolve` endpoints with host GPU auto-mapping, interactive recipe picker/resolver inside `VllmNode`, compiled `vllm-recipe.sh` + `docker-compose.vllm-recipe.yml` overrides, and automatic real-image container launching across `OrchestrationManager`, `POST /api/v1/docker/up`, and `scripts/docker-detect-and-spinup.sh`.
 
 ## v1.0.22 — Gemini 4 Carbon, ComfyUI Media Synthesis, RamaLama OCI, Pro Studio Editor, Prometheus Spend Caps, Universal Wire-Protocol Gateway, Enterprise Hardening & Paperclip Org Integration *(November 16, 2026)*
 

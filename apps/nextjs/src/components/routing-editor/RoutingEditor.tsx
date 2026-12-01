@@ -5491,6 +5491,30 @@ export default function RoutingEditor() {
                   </div>
                 )}
 
+                {compiledConfigs.vllmRecipeSetup && (
+                  <div>
+                    <h4 className="text-cyan-400 font-bold mb-2 flex items-center justify-between">
+                      <span>vLLM Recipe Launch Script — recipes.vllm.ai (vllm-recipe.sh)</span>
+                      <span className="text-[10px] bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded-sm font-mono">recipes.vllm.ai</span>
+                    </h4>
+                    <pre className="bg-gray-950 p-4 rounded-sm text-sm text-cyan-200 overflow-x-auto border border-cyan-900/60 font-mono text-xs whitespace-pre-wrap">
+                      {compiledConfigs.vllmRecipeSetup}
+                    </pre>
+                  </div>
+                )}
+
+                {compiledConfigs.vllmComposeOverrideYaml && (
+                  <div>
+                    <h4 className="text-teal-400 font-bold mb-2 flex items-center justify-between">
+                      <span>vLLM Recipe Docker Compose Override (docker-compose.vllm-recipe.yml)</span>
+                      <span className="text-[10px] bg-teal-500/20 text-teal-300 px-2 py-0.5 rounded-sm font-mono">Docker Compose Override</span>
+                    </h4>
+                    <pre className="bg-gray-950 p-4 rounded-sm text-sm text-teal-200 overflow-x-auto border border-teal-900/60 font-mono text-xs whitespace-pre-wrap">
+                      {compiledConfigs.vllmComposeOverrideYaml}
+                    </pre>
+                  </div>
+                )}
+
               </div>
               <div className="p-4 border-t border-gray-700 bg-gray-900 flex items-center justify-between">
                 <div>

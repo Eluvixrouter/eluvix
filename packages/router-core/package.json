@@ -123,6 +123,11 @@
       "types": "./dist/paperclip-auth.d.ts",
       "import": "./dist/paperclip-auth.js",
       "default": "./dist/paperclip-auth.js"
+    },
+    "./vllm-recipes": {
+      "types": "./dist/vllm-recipes.d.ts",
+      "import": "./dist/vllm-recipes.js",
+      "default": "./dist/vllm-recipes.js"
     }
   },
   "type": "module",

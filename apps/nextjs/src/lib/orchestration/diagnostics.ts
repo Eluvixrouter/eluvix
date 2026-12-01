@@ -16,7 +16,7 @@ export interface DiagnosticFixAction {
 export interface GraphDiagnostic {
   id: string;
   severity: 'warning' | 'error';
-  code: 'PORT_COLLISION' | 'VRAM_OVERCOMMIT' | 'UNCONNECTED_ENGINE' | 'AIRGAP_VIOLATION';
+  code: 'PORT_COLLISION' | 'VRAM_OVERCOMMIT' | 'UNCONNECTED_ENGINE' | 'AIRGAP_VIOLATION' | 'RECIPE_HARDWARE_ADJUSTED';
   message: string;
   nodeIds: string[];
   details?: Record<string, any>;
@@ -83,6 +83,14 @@ function normalizeHostPort(endpointRaw: string): string | null {
  */
 export function estimateNodeVramGb(node: Node): number {
   const data = (node.data || {}) as Record<string, any>;
+  if (
+    node.type === 'vllmNode' &&
+    typeof data.vllmRecipe?.vramMinimumGb === 'number' &&
+    Number.isFinite(data.vllmRecipe.vramMinimumGb) &&
+    data.vllmRecipe.vramMinimumGb > 0
+  ) {
+    return Number(data.vllmRecipe.vramMinimumGb.toFixed(2));
+  }
   if (node.type === 'audioVoiceNode') {
     return estimateAudioNodeVramGb(data.audio || {});
   }
@@ -274,6 +282,27 @@ export function analyzeGraphDiagnostics(
           },
         });
       }
+    }
+  }
+
+  for (const node of localNodes) {
+    const data = (node.data || {}) as Record<string, any>;
+    if (
+      node.type === 'vllmNode' &&
+      Array.isArray(data.vllmRecipe?.adjusted) &&
+      data.vllmRecipe.adjusted.length > 0
+    ) {
+      const summary = data.vllmRecipe.adjusted
+        .map((a: any) => `${a.param}: requested ${a.requested} -> ${a.used} (${a.reason})`)
+        .join('; ');
+      diagnostics.push({
+        id: `vllm-recipe-adjusted-${node.id}`,
+        severity: 'warning',
+        code: 'RECIPE_HARDWARE_ADJUSTED',
+        message: `vLLM recipe for "${String(data.vllmRecipe.hfId || data.label || node.id)}" adjusted parameters for hardware compatibility: ${summary}`,
+        nodeIds: [node.id],
+        details: { hfId: data.vllmRecipe.hfId, adjusted: data.vllmRecipe.adjusted },
+      });
     }
   }
 

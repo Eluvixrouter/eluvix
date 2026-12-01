@@ -215,7 +215,7 @@ const DESKTOP_UPSTREAM_KNOWN_FIELDS = new Set([
   'antigravity', 'codex', 'claudeCode', 'organization', 'harness',
   'disaggregation', 'confidential', 'quantization', 'fabric', 'crs',
   'vectorcraft', 'artcraft', 'attentionKernel', 'ramalama', 'comfyui',
-  'audio', 'supportsStructuredOutputs',
+  'audio', 'vllmRecipe', 'supportsStructuredOutputs',
 ]);
 
 /**

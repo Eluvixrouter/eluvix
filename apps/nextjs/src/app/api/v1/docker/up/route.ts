@@ -11,6 +11,7 @@ import {
   getServicesByCategory
 } from '@/lib/docker-catalog';
 import { getConfig } from '@/lib/router';
+import { generateVllmRecipeComposeOverrideYaml } from '@eluvix/router-core';
 
 const execFileAsync = util.promisify(execFile);
 
@@ -104,9 +105,49 @@ export async function POST(req: Request) {
       }
     }
 
+    const vllmOverridePath = path.join(rootDir, 'docker', 'runtime-config', 'docker-compose.vllm-recipe.yml');
+    if (targetList.includes('vllm')) {
+      try {
+        const cfg = getConfig();
+        const vllmUpstream = (cfg?.upstreams || []).find(
+          (u: any) => u.type === 'vllm' && u.vllmRecipe?.hfId && u.vllmRecipe?.applyToCompose !== false
+        );
+        if (vllmUpstream?.vllmRecipe) {
+          let port = 8000;
+          try {
+            const parsedUrl = new URL(
+              vllmUpstream.endpoint.includes('://') ? vllmUpstream.endpoint : `http://${vllmUpstream.endpoint}`
+            );
+            if (parsedUrl.port) port = parseInt(parsedUrl.port, 10) || 8000;
+          } catch {}
+          const rawVendor = typeof hardwareInfo?.vendor === 'string' ? hardwareInfo.vendor : undefined;
+          const gpuVendor =
+            rawVendor === 'nvidia' || rawVendor === 'amd' || rawVendor === 'cpu' ? rawVendor : undefined;
+          const overrideYaml = generateVllmRecipeComposeOverrideYaml(vllmUpstream.vllmRecipe, {
+            port,
+            gpuVendor,
+          });
+          fs.mkdirSync(path.dirname(vllmOverridePath), { recursive: true });
+          fs.writeFileSync(vllmOverridePath, overrideYaml, { encoding: 'utf-8', mode: 0o644 });
+        }
+      } catch (recipeErr) {
+        console.warn('[Docker Up] vLLM recipe override sync warning:', recipeErr);
+      }
+    }
+
+    const composeBaseArgs = ['compose'];
+    if (fs.existsSync(vllmOverridePath)) {
+      composeBaseArgs.push('-f', 'docker-compose.yml');
+      const hostOverride = path.join(rootDir, 'docker-compose.override.yml');
+      if (fs.existsSync(hostOverride)) {
+        composeBaseArgs.push('-f', hostOverride);
+      }
+      composeBaseArgs.push('-f', vllmOverridePath);
+    }
+
     const { stdout, stderr } = await execFileAsync(
       'docker',
-      ['compose', '--profile', 'all', 'up', '-d', '--build', ...targetList],
+      [...composeBaseArgs, '--profile', 'all', 'up', '-d', '--build', ...targetList],
       {
         cwd: rootDir,
         timeout: 180000 // 3 minutes

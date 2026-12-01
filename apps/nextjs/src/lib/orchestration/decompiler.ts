@@ -232,6 +232,7 @@ export function decompileConfigToGraph(config: RouterConfig): {
       ...(u.artcraft ? { artcraft: { ...u.artcraft } } : {}),
       ...(u.comfyui ? { comfyui: { ...u.comfyui } } : {}),
       ...(u.audio ? { audio: { ...u.audio } } : {}),
+      ...(u.vllmRecipe ? { vllmRecipe: { ...u.vllmRecipe } } : {}),
     };
 
     if (nodeType === 'antigravityNode' && u.antigravity) {

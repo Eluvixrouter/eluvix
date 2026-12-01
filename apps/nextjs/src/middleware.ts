@@ -146,6 +146,7 @@ export async function middleware(req: NextRequest) {
           normalizedApiPath.startsWith('/api/v1/prompts') ||
           normalizedApiPath.startsWith('/api/v1/webhooks') ||
           normalizedApiPath.startsWith('/api/v1/keys') ||
+          normalizedApiPath.startsWith('/api/v1/vllm/recipes') ||
           normalizedApiPath.startsWith('/api/v1/paperclip'))
       ) {
         return NextResponse.next();

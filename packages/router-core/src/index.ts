@@ -321,6 +321,8 @@ export * from './batches.js';
 export * from './rerank.js';
 export * from './prompt-registry.js';
 export * from './webhooks.js';
+export * from './vllm-recipes.js';
+import type { VllmRecipeConfig } from './vllm-recipes.js';
 import { resolveUpstreamSecret } from './secrets.js';
 import {
   getCachedEngineSignal,
@@ -678,6 +680,7 @@ export interface UpstreamConfig {
   ramalama?: RamalamaConfig;
   comfyui?: ComfyUIConfig;
   audio?: AudioVoiceConfig;
+  vllmRecipe?: VllmRecipeConfig;
   supportsStructuredOutputs?: boolean;
 }
 

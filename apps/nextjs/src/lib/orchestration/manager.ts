@@ -2,7 +2,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { executeSafeCommand } from './executor';
-import { getCachedAntigravityModels, inferModelMetadata, getAppPaths, createNamedApiKey, listNamedApiKeys, resolveBearerToken, revokeNamedApiKey } from '@eluvix/router-core';
+import {
+  getCachedAntigravityModels,
+  inferModelMetadata,
+  getAppPaths,
+  createNamedApiKey,
+  listNamedApiKeys,
+  resolveBearerToken,
+  revokeNamedApiKey,
+  generateVllmRecipeLaunchScript,
+  generateVllmRecipeComposeOverrideYaml,
+  type VllmRecipeConfig,
+} from '@eluvix/router-core';
 import { getConfigPath, redactConfigForApi, saveConfig, validateConfig } from '@/lib/router';
 import {
   DOCKER_SERVICE_CATALOG,
@@ -321,6 +332,31 @@ export class OrchestrationManager {
    * Compose containers (eluvix.json, bifrost.yaml, routing.json, gateway.json)
    * are written and mounted read-only into /config.
    */
+  private findActiveVllmRecipe(
+    validatedConfig: any
+  ): { upstream: any; recipe: VllmRecipeConfig; port: number } | null {
+    const upstreams = Array.isArray(validatedConfig?.upstreams) ? validatedConfig.upstreams : [];
+    const target = upstreams.find(
+      (u: any) => u && u.type === 'vllm' && u.vllmRecipe && typeof u.vllmRecipe.hfId === 'string' && u.vllmRecipe.hfId.trim()
+    );
+    if (!target) return null;
+
+    let port = 8000;
+    if (typeof target.endpoint === 'string' && target.endpoint.trim()) {
+      try {
+        const parsed = new URL(target.endpoint.includes('://') ? target.endpoint : `http://${target.endpoint}`);
+        const p = parseInt(parsed.port || '8000', 10);
+        if (Number.isInteger(p) && p >= 1 && p <= 65535) port = p;
+      } catch {}
+    }
+
+    return {
+      upstream: target,
+      recipe: target.vllmRecipe as VllmRecipeConfig,
+      port,
+    };
+  }
+
   public getRuntimeConfigDir(): string {
     if (process.env.ELUVIX_RUNTIME_CONFIG_DIR) {
       return process.env.ELUVIX_RUNTIME_CONFIG_DIR;
@@ -345,7 +381,8 @@ export class OrchestrationManager {
   public writeDockerRuntimeConfigs(
     req: DeploymentRequest,
     validatedConfig: any,
-    logs: string[]
+    logs: string[],
+    gpuVendor?: 'nvidia' | 'amd' | 'cpu'
   ): string {
     const runtimeDir = this.getRuntimeConfigDir();
     fs.mkdirSync(runtimeDir, { recursive: true });
@@ -364,6 +401,15 @@ export class OrchestrationManager {
       written.push(filename);
     };
 
+    const removeIfExists = (filename: string) => {
+      const fullPath = path.join(runtimeDir, filename);
+      if (fs.existsSync(fullPath)) {
+        try {
+          fs.unlinkSync(fullPath);
+        } catch {}
+      }
+    };
+
     writeArtifact('eluvix.json', JSON.stringify(redactedRouter, null, 2));
     if (typeof req.compiledConfigs?.bifrostYaml === 'string' && req.compiledConfigs.bifrostYaml.trim()) {
       writeArtifact('bifrost.yaml', req.compiledConfigs.bifrostYaml, 0o600);
@@ -380,6 +426,38 @@ export class OrchestrationManager {
         ? req.compiledConfigs.agentGatewayJson
         : '{}'
     );
+
+    const activeRecipe = this.findActiveVllmRecipe(validatedConfig);
+    if (activeRecipe) {
+      const script =
+        typeof req.compiledConfigs?.vllmRecipeSetup === 'string' && req.compiledConfigs.vllmRecipeSetup.trim() && !gpuVendor
+          ? req.compiledConfigs.vllmRecipeSetup
+          : generateVllmRecipeLaunchScript(
+              String(activeRecipe.upstream.id || 'vllm'),
+              String(activeRecipe.upstream.name || 'vLLM Engine'),
+              activeRecipe.recipe,
+              { port: activeRecipe.port, gpuVendor }
+            );
+      writeArtifact('vllm-recipe.sh', script, 0o755);
+
+      if (activeRecipe.recipe.applyToCompose !== false) {
+        const overrideYaml =
+          typeof req.compiledConfigs?.vllmComposeOverrideYaml === 'string' &&
+          req.compiledConfigs.vllmComposeOverrideYaml.trim() &&
+          !gpuVendor
+            ? req.compiledConfigs.vllmComposeOverrideYaml
+            : generateVllmRecipeComposeOverrideYaml(activeRecipe.recipe, {
+                port: activeRecipe.port,
+                gpuVendor,
+              });
+        writeArtifact('docker-compose.vllm-recipe.yml', overrideYaml, 0o644);
+      } else {
+        removeIfExists('docker-compose.vllm-recipe.yml');
+      }
+    } else {
+      removeIfExists('vllm-recipe.sh');
+      removeIfExists('docker-compose.vllm-recipe.yml');
+    }
 
     logs.push(`✓ Written mounted container runtime configs (${written.join(', ')}) to ${runtimeDir}`);
     return runtimeDir;
@@ -476,9 +554,11 @@ export class OrchestrationManager {
    * Runs GPU hardware detection (NVIDIA CUDA / AMD ROCm / CPU) non-fatally so
    * docker-compose.override.yml matches the host before spinning up containers.
    */
-  private async detectHostGpuForDocker(logs: string[]): Promise<void> {
+  private async detectHostGpuForDocker(
+    logs: string[]
+  ): Promise<'nvidia' | 'amd' | 'cpu' | undefined> {
     const scriptPath = path.join(this.repoRoot, 'scripts', 'docker-detect-and-spinup.sh');
-    if (!fs.existsSync(scriptPath)) return;
+    if (!fs.existsSync(scriptPath)) return undefined;
     try {
       const detect = await this.runCommand('bash', [scriptPath, 'detect', '--json'], {
         cwd: this.repoRoot,
@@ -488,6 +568,9 @@ export class OrchestrationManager {
         try {
           const hw = JSON.parse(detect.stdout.trim());
           logs.push(`✓ Hardware acceleration profile: ${hw.vendor || 'cpu'} (${hw.model || 'CPU'})`);
+          if (hw.vendor === 'nvidia' || hw.vendor === 'amd' || hw.vendor === 'cpu') {
+            return hw.vendor;
+          }
         } catch {
           logs.push(`✓ Hardware detection completed.`);
         }
@@ -495,6 +578,26 @@ export class OrchestrationManager {
     } catch {
       logs.push('ℹ️ Hardware detection skipped (non-fatal).');
     }
+    return undefined;
+  }
+
+  /**
+   * Builds the base `docker compose` argument list, conditionally layering
+   * the vLLM Recipe Compose override when an active vLLM upstream enables it.
+   */
+  private getComposeBaseArgs(validatedConfig: any): string[] {
+    const active = this.findActiveVllmRecipe(validatedConfig);
+    const overridePath = path.join(this.getRuntimeConfigDir(), 'docker-compose.vllm-recipe.yml');
+    if (active && active.recipe.applyToCompose !== false && fs.existsSync(overridePath)) {
+      const args = ['compose', '-f', 'docker-compose.yml'];
+      const hostOverride = path.join(this.repoRoot, 'docker-compose.override.yml');
+      if (fs.existsSync(hostOverride)) {
+        args.push('-f', hostOverride);
+      }
+      args.push('-f', overridePath, '--profile', 'all');
+      return args;
+    }
+    return ['compose', '--profile', 'all'];
   }
 
   /**
@@ -731,7 +834,11 @@ export class OrchestrationManager {
       };
     }
 
-    await this.detectHostGpuForDocker(logs);
+    const detectedVendor = await this.detectHostGpuForDocker(logs);
+    const activeRecipeDocker = this.findActiveVllmRecipe(validated.config);
+    if (detectedVendor && activeRecipeDocker && activeRecipeDocker.recipe.applyToCompose !== false) {
+      this.writeDockerRuntimeConfigs(req, validated.config, logs, detectedVendor);
+    }
 
     // Deploy only the minimal compose services required by this graph (plus switchyard)
     const targetSet = new Set<string>(['switchyard', ...getComposeServicesForConfig(validated.config)]);
@@ -740,7 +847,7 @@ export class OrchestrationManager {
 
     const res = await this.runCommand(
       'docker',
-      ['compose', '--profile', 'all', 'up', '-d', '--build', '--force-recreate', ...targetServices],
+      [...this.getComposeBaseArgs(validated.config), 'up', '-d', '--build', '--force-recreate', ...targetServices],
       { cwd: this.repoRoot, timeoutMs: 180000 }
     );
     if (res.stdout.trim()) logs.push(res.stdout.trim());
@@ -756,6 +863,9 @@ export class OrchestrationManager {
     }
 
     const health = await this.waitForComposeServicesHealth(targetServices, logs, 35000);
+    if (health.unhealthy.includes('vllm') && activeRecipeDocker && activeRecipeDocker.recipe.applyToCompose !== false) {
+      logs.push('ℹ️ Note: Real vLLM containers may take several minutes to download weights from Hugging Face. Run `docker compose logs -f vllm` to monitor loading.');
+    }
     await this.syncLiveSwitchyard(validated.config, logs);
 
     const allHealthy = health.unhealthy.length === 0;
@@ -814,7 +924,11 @@ export class OrchestrationManager {
       };
     }
 
-    await this.detectHostGpuForDocker(logs);
+    const detectedVendor = await this.detectHostGpuForDocker(logs);
+    const activeRecipeCompose = this.findActiveVllmRecipe(validated.config);
+    if (detectedVendor && activeRecipeCompose && activeRecipeCompose.recipe.applyToCompose !== false) {
+      this.writeDockerRuntimeConfigs(req, validated.config, logs, detectedVendor);
+    }
 
     // Build target service list: core control plane + topology-required services
     // + any already-running Eluvix compose services. This updates the active
@@ -847,7 +961,7 @@ export class OrchestrationManager {
 
     const res = await this.runCommand(
       'docker',
-      ['compose', '--profile', 'all', 'up', '-d', '--build', '--force-recreate', ...targetServices],
+      [...this.getComposeBaseArgs(validated.config), 'up', '-d', '--build', '--force-recreate', ...targetServices],
       {
         cwd: this.repoRoot,
         timeoutMs: 180000
@@ -867,6 +981,9 @@ export class OrchestrationManager {
     }
 
     const health = await this.waitForComposeServicesHealth(targetServices, logs, 45000);
+    if (health.unhealthy.includes('vllm') && activeRecipeCompose && activeRecipeCompose.recipe.applyToCompose !== false) {
+      logs.push('ℹ️ Note: Real vLLM containers may take several minutes to download weights from Hugging Face. Run `docker compose logs -f vllm` to monitor loading.');
+    }
     await this.syncLiveSwitchyard(validated.config, logs);
 
     const allHealthy = health.unhealthy.length === 0;

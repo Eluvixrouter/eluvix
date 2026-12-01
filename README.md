@@ -29,6 +29,7 @@
 - **Observability 2.0 & Rolling 24h Cloud Spend Guardrails**: Native **Prometheus `0.0.4` metrics exposition (`/api/v1/metrics`)** (including `eluvix_vram_evictions_total` & `eluvix_vram_active_workloads`), rolling 24-hour cloud spend caps in SQLite (`maxDailySpendUsd`), `prefer-local` / `strict-local` / `reject` guardrails, `X-Eluvix-Budget-Fallback: local-sovereign` headers, and a live 24h Spend Meter in `/observability`.
 - **Paperclip Agent Org Integration (`@eluvix/paperclip-adapter` & `@eluvix/paperclip-plugin`)**: Full 3-tier [Paperclip](https://github.com/paperclipai/paperclip) integration featuring `eluvix/*` virtual Switchyard models across `/v1/chat/completions`, `/v1/messages`, `/v1/responses`, `/v1/route-explain`, and `DesktopRouterServer`; an isolated `eluvix_local` OpenCode harness adapter with mid-run virtual tier escalation, `SecretRef` (`env:`, `file:`, `bao:`, `vault:`, `keychain:`) HMAC signing, and authoritative `costStatus: "reported"` correlation; intra-heartbeat trajectory step tiering (`X-Eluvix-Step-Tier`); company/issue episodic memory sub-partitions (`${userId}::pc:${companyId}`); admin Scoped API Key Manager (`/api/v1/keys` & `/configurator` tab) with per-key `companyIds`/`maxTier`/`maxCostPer1kUsd` ceilings; `PaperclipBridgeNode` + Route Simulator Paperclip controls + `paperclip-org-governance` Golden Eval suite; 5 bundled React plugin UI slots; `off | advisory | shadow | auto | auto-with-approval` task assignment with Auto-Assign Safety Fuse, governance webhooks (`paperclip.*`), cached SQLite candidate embeddings (`paperclip_embedding_cache`), and long-horizon `telemetry_daily_rollups` (`docs/paperclip/e2e.md`).
 - **Zero-Trust Confidential Silicon (AMD SEV-SNP / Intel TDX / NVIDIA H100 & B200 CC)**: Enforces hardware-attested TEE routing (`require-dual-attestation`, `require-tee`, `prefer-tee`), verifying **VMPL 0**, **Restricted Injection (`#HV`)**, **384-bit Launch Measurements**, **NVIDIA SPDM 1.2 RIMs**, and **512-bit `REPORT_DATA` binding** (`SHA512(nonce || ephemeral_pubkey)`) with fail-closed HTTP 503 protection and encrypted `tmpfs` model weight unsealing.
+- **Hardware-Tuned vLLM Serving (`recipes.vllm.ai`)**: Browse 567+ official model recipes inside the `vllmNode` editor card, auto-map detected NVIDIA/AMD/Intel/Apple GPUs to `recipes.vllm.ai` hardware profiles via `/api/v1/vllm/recipes`, compile shell-safe `vllm-recipe.sh` manifests, and override Docker Compose with real tuned `vllm/vllm-openai` containers (`build: !reset null`, `vllm_hf_cache`).
 - **Disaggregated LLM Serving (RDMA / RoCEv2)**: Separates compute-bound prompt Prefill ($>2,048\text{ FLOPs/Byte}$) from memory-bound auto-regressive Decode ($16\text{–}32\text{ FLOPs/Byte}$) across 100G/200G/400G/800G fabrics using **vLLM NIXL** and **SGLang Mooncake** layer-pipelined connectors.
 - **DeepSeek MLA & GQA KV-Cache Modeling**: Built-in KV-footprint math modeling Grouped-Query Attention ($160\text{ KiB/tok}$ in FP8) vs. DeepSeek Multi-Head Latent Attention ($34.3\text{ KiB/tok}$ in FP8, a **$4.66\times$ compression**).
 - **Switchyard Prefill-Isolation & Prefix Affinity**: Steers heavy prompts ($\ge 1,024$ tokens) to dedicated prefill workers to eliminate the time-to-first-token bubble, and hashes static system prompt prefixes to pin repeated requests to warm PagedAttention/RadixAttention GPU cache.
@@ -162,7 +163,7 @@ docker compose --profile core --profile inference --profile harnesses --profile 
 Eluvix maintains a comprehensive test suite across the monorepo:
 
 ```bash
-# Test router core (59 active test files, 656 passing tests; 1 opt-in live-ollama smoke skip)
+# Test router core (60 active test files, 660 passing tests; 1 opt-in live-ollama smoke skip)
 npm --prefix packages/router-core test
 
 # Test Paperclip plugin & adapter packages (3 test files, 20 tests)
@@ -171,7 +172,7 @@ npm --prefix packages/paperclip-plugin test && npm --prefix packages/paperclip-a
 # Run offline Paperclip x Eluvix full-stack E2E harness (loopback HTTP + SQLite + adapter + plugin; also run in CI)
 node scripts/paperclip-e2e.mjs
 
-# Test Next.js application & Eluvix Visual Node Routing Editor (27 test files, 246 tests)
+# Test Next.js application & Eluvix Visual Node Routing Editor (28 test files, 249 tests)
 npm --prefix apps/nextjs test
 
 # Test Desktop application (2 test files, 22 tests)
@@ -180,7 +181,7 @@ npm --prefix apps/desktop test
 # Run Golden Routing & Security Regression Eval Suite from CLI
 npx eluvix-eval run suite.json
 
-# Run full monorepo production build (builds only — run the test commands above to verify the suites; 91 passing Vitest files / 944 tests + offline E2E)
+# Run full monorepo production build (builds only — run the test commands above to verify the suites; 93 passing Vitest files / 951 tests + offline E2E)
 pnpm build
 ```
 
