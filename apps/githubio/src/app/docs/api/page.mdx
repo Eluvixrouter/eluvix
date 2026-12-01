@@ -78,6 +78,8 @@ Authorization: Bearer <ADMIN_PASSWORD_OR_NAMED_KEY>
 - `X-Eluvix-Fabric`: Per-request Clos fabric policy override (`prefer-rail-optimized`, `require-collision-free-fabric`).
 - `X-Eluvix-PD-Role`: Per-request disaggregation role preference (`prefill`, `decode`, `disaggregated-conductor`).
 - `X-Eluvix-Effort`: Reasoning effort hint (`low`, `medium`, `high`).
+- `X-Eluvix-Cache-Bypass`: Set to `1` or `true` (or send `Cache-Control: no-store`) to bypass semantic/exact response cache lookup and prevent storing the completion back into cache (ideal for reproducible benchmarking).
+- `X-Eluvix-Skip-Memory`: Set to `1` or `true` to disable both episodic memory recall and memory write-back for hermetic evaluation runs.
 
 #### Request Parameters
 
@@ -92,7 +94,7 @@ Authorization: Bearer <ADMIN_PASSWORD_OR_NAMED_KEY>
 #### Response Headers
 - `X-Eluvix-Upstream`: The upstream ID that executed the request (e.g. `ollama-local`, `vllm-dlb-oooddp-moe`, `openai-cloud`).
 - `X-Eluvix-Complexity`: Numeric complexity score assigned by Switchyard (`1`–`4`).
-- `X-Eluvix-Cache`: Returns `HIT` if served from the semantic response cache, or `MISS` if executed upstream.
+- `X-Eluvix-Cache`: Returns `HIT` if served from the semantic response cache, `BYPASS` if explicitly bypassed (`X-Eluvix-Cache-Bypass` / `Cache-Control: no-store`), or `MISS` / omitted if executed upstream.
 - `X-Eluvix-Memory`: Active context memory provider (e.g. `openviking`, `graphiti`, `lightrag`, `mem0`, `sqlite`, or `none`).
 - `X-Eluvix-Memory-Tokens`: Number of memory context tokens prepended to the prompt.
 - `X-Eluvix-Knowledge`: Active static knowledge base RAG status (`injected`, `empty`, `disabled`).
@@ -269,8 +271,8 @@ Records human preference votes from Playground 2.0 A/B Arena (`{ prompt, chosen,
 
 ## 5b. Sovereign MCP Server & Golden Eval Suites
 
-### `GET / POST /api/v1/mcp`
-Native Model Context Protocol (`2025-06-18`) Streamable-HTTP JSON-RPC 2.0 endpoint (mirrored over stdio via `npx eluvix-mcp`). Exposes 7 sovereign tools (`eluvix_route_explain`, `eluvix_list_models`, `eluvix_smart_complete`, `eluvix_memory_query`, `eluvix_memory_store`, `eluvix_privacy_scrub`, `eluvix_generate_image`) and `eluvix://` resources while enforcing `x-eluvix-hops` loop protection (`>= 2` rejected). `POST` requires the `mcp` scope and refuses readonly keys.
+### `GET / POST / DELETE /api/v1/mcp`
+Native Model Context Protocol (`2025-06-18` / `2025-03-26` / `2024-11-05`) Streamable-HTTP JSON-RPC 2.0 endpoint (mirrored over local stdio via `agy-node` / `node <checkout>/packages/router-core/dist/mcp-stdio.js`, globally linked `eluvix-mcp`, or the `plugins/eluvix` Google Antigravity plugin). Exposes 17 annotated sovereign & Switchyard tools (`eluvix_route_chat`, `eluvix_generate_media`, `eluvix_transcribe_or_speak`, `eluvix_explain_route`, `eluvix_list_models`, `eluvix_privacy_scrub`, `eluvix_embeddings`, `eluvix_rerank`, `eluvix_run_eval`, `eluvix_memory_query`, `eluvix_memory_store`, `eluvix_multica_memory_store`, `eluvix_cluster_telemetry`, `switchyard_capabilities`, `switchyard_classify_task`, `switchyard_explain_route`, `switchyard_recommend_assignee`) and 3 redacted `eluvix://` resources (`eluvix://topology/upstreams`, `eluvix://telemetry/vram-arbiter`, `eluvix://telemetry/bandit-arms`) while enforcing `x-eluvix-hops` loop protection (`>= 2` rejected). `POST` requires the `mcp` scope and refuses readonly keys; plain `GET` returns discovery JSON, while `GET` with `Accept: text/event-stream` and `DELETE` return `405 Allow: POST`. Remote HTTP sessions enforce `allowLocalFileIo: false` (disabling local `output_path`/`output_dir`/`audio_path`).
 
 ### `POST /api/v1/evals/run`
 Executes Golden Routing & Security Regression Eval Suites (including the built-in `paperclip-org-governance` suite; `mode: "dry-run"` for `\$0.00` deterministic routing/DLP/injection/Paperclip bias & `expectedStepTier` assertions, or `mode: "live"` for full upstream regex/judge verification; `readonly` keys are restricted to `dry-run` and `configOverride` upstreams are validated via `ssrf-guard`). Invalid `configOverride` values are rejected with `400` in both live and dry-run modes. Also runnable in CI/CD via `npx eluvix-eval run evals.json`.

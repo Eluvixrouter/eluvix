@@ -18,7 +18,7 @@
 - **Universal Wire-Protocol Gateway (`/v1/messages`, `/v1/responses`, `/v1/embeddings`)**: Drop-in support for **Anthropic Claude Code & SDKs** (`/api/v1/messages` with `x-api-key` auth, `thinking_delta`, `tool_use`), **OpenAI Codex CLI & Agents SDK** (`/api/v1/responses` stateful `previous_response_id` chaining in SQLite honoring `store: false`), **Matryoshka Dimension-Pinned Embeddings** (`/api/v1/embeddings`), and automatic vendor model capability-tier aliasing (`claude-*-haiku*` / `*-mini` &rarr; `$0.00` sovereign local `simple`).
 - **Multica Model Backend (OpenCode)**: Serves Eluvix-routed models to [Multica](https://github.com/multica-ai/multica)-driven OpenCode agents — point the daemon machine's `opencode.json` provider at `http://127.0.0.1:3588/api/v1` with a chat-scoped `elx_` key (spend-capped via `maxDailySpendUsd`), reference models as `eluvix/<model>`, and deliver the key per-agent with `multica agent env set`. The desktop server offers the same contract at `http://127.0.0.1:3001/v1` with its per-install token, including SSE synthesis when an upstream answers JSON to a `stream: true` request. Network integration only — Eluvix never bundles Multica.
 - **Speculative Cascades, Online Thompson Bandit & SFT/DPO Distillation**: Dedicated **`SpeculativeCascadeNode`** (`#draft`, `#verifier`, `#shadow-student`) performing buffer-verify confidence checks before SSE flush (zero corrupted half-streams), **`thompson-bandit`** contextual routing backed by SQLite Beta posteriors, async `#shadow-student` mirroring + Playground Arena voting (`POST /api/v1/distillation/vote`), and one-click `chat` / `sft` / `dpo` JSONL export (`GET /api/v1/export`).
-- **Dual-Transport Sovereign MCP `2025-06-18` Server (`POST /api/v1/mcp` & `eluvix-mcp` CLI)**: Exposes 12 tools (`eluvix_route_chat`, `eluvix_generate_media`, `eluvix_transcribe_or_speak`, `eluvix_explain_route`, `eluvix_memory_query`, `eluvix_memory_store`, `eluvix_multica_memory_store`, `eluvix_cluster_telemetry`, plus `switchyard_*` capability tools) and redacted `eluvix://` resources over Streamable-HTTP and pure-NDJSON `stdio` with `x-eluvix-hops` loop protection. Multica-driven agents connect in reverse over stdio — Eluvix is registered as a workspace MCP server in the Multica library and bound to agents — and Paperclip agents connect over Streamable HTTP through a run-scoped native gateway (an `mcp_remote` tool connection to the Next.js gateway, `mcp`-scoped `elx_` key), so both fleets share one gated memory context. Every memory write passes the forced-strength T5 response gate (injection blocked fail-closed, PII redacted).
+- **Dual-Transport Sovereign MCP `2025-06-18` Server (`POST /api/v1/mcp` & `plugins/eluvix`)**: Exposes 17 annotated tools (`eluvix_route_chat`, `eluvix_generate_media`, `eluvix_transcribe_or_speak`, `eluvix_explain_route`, `eluvix_list_models`, `eluvix_privacy_scrub`, `eluvix_embeddings`, `eluvix_rerank`, `eluvix_run_eval`, `eluvix_memory_query`, `eluvix_memory_store`, `eluvix_multica_memory_store`, `eluvix_cluster_telemetry`, plus `switchyard_*` capability tools) and redacted `eluvix://` resources over Streamable-HTTP (`405` on `GET text/event-stream` & `DELETE`) and pure-NDJSON `stdio` (`agy-node` / `eluvix-mcp`, concurrent dispatch, `notifications/cancelled`, `mtimeMs` config cache, sandboxed media/audio file I/O, and optional `--remote --fallback-local` gateway bridge) with `ELUVIX_HOPS` / `x-eluvix-hops` loop protection. Includes an installable Google Antigravity plugin bundle (`plugins/eluvix/` via `node scripts/install-antigravity-plugin.mjs`), while Multica and Paperclip agents connect over stdio or Streamable HTTP to share one gated memory context. Every memory write passes the forced-strength T5 response gate (injection blocked fail-closed, PII redacted).
 - **Headless Sovereign Audio (`AudioVoiceNode`) & Cooperative GPU VRAM Arbiter**: OpenAI-compatible `POST /api/v1/audio/transcriptions` (Speaches Faster-Whisper `:8005` / `whisper.cpp`) and `POST /api/v1/audio/speech` (Kokoro-FastAPI `:8880` / Piper TTS), plus a **Cooperative GPU VRAM Arbiter** that cleanly unloads idle Ollama models (`keep_alive: 0`) before ComfyUI renders and frees idle ComfyUI VRAM (`POST /free`) before LLM inference without ever stopping containers.
 - **Golden Eval Suites (`eluvix-eval` CLI & In-Editor `EvalGateDrawer`)**: Verify routing assertions, PII redaction, and prompt-injection blocks at `$0.00` cost (`mode: "dry-run"`) or live upstream regex checks (`mode: "live"`) via `POST /api/v1/evals/run`, `npx eluvix-eval run suite.json` (CI exit `0`/`1`), or **Verify Before Apply** inside `/editor`.
 - **Gemini 4 Carbon First-Class Support (1M Context & Granular Effort)**: Flagship integration for `gemini-4-carbon` via Google Antigravity (`agy`) with 1,000,000-token context, 64,000 max output tokens, multimodal vision, and automated thinking effort variants (`-low`, `-medium`, `-high`, `-xhigh`, `-max`).
@@ -163,7 +163,7 @@ docker compose --profile core --profile inference --profile harnesses --profile 
 Eluvix maintains a comprehensive test suite across the monorepo:
 
 ```bash
-# Test router core (60 active test files, 660 passing tests; 1 opt-in live-ollama smoke skip)
+# Test router core (62 active test files, 672 passing tests; 1 opt-in live-ollama smoke skip)
 npm --prefix packages/router-core test
 
 # Test Paperclip plugin & adapter packages (3 test files, 20 tests)
@@ -172,7 +172,7 @@ npm --prefix packages/paperclip-plugin test && npm --prefix packages/paperclip-a
 # Run offline Paperclip x Eluvix full-stack E2E harness (loopback HTTP + SQLite + adapter + plugin; also run in CI)
 node scripts/paperclip-e2e.mjs
 
-# Test Next.js application & Eluvix Visual Node Routing Editor (28 test files, 249 tests)
+# Test Next.js application & Eluvix Visual Node Routing Editor (30 test files, 264 tests)
 npm --prefix apps/nextjs test
 
 # Test Desktop application (2 test files, 22 tests)
@@ -181,7 +181,7 @@ npm --prefix apps/desktop test
 # Run Golden Routing & Security Regression Eval Suite from CLI
 npx eluvix-eval run suite.json
 
-# Run full monorepo production build (builds only — run the test commands above to verify the suites; 93 passing Vitest files / 951 tests + offline E2E)
+# Run full monorepo production build (builds only — run the test commands above to verify the suites; 97 passing Vitest files / 978 tests + offline E2E)
 pnpm build
 ```
 

@@ -1,0 +1,30 @@
+{
+  "mcpServers": {
+    "eluvix": {
+      "command": "agy-node",
+      "args": [
+        "scripts/eluvix-mcp-launcher.mjs"
+      ],
+      "tools": {
+        "eluvix_route_chat": {
+          "eager": true
+        },
+        "eluvix_explain_route": {
+          "eager": true
+        },
+        "eluvix_list_models": {
+          "eager": true
+        },
+        "eluvix_privacy_scrub": {
+          "eager": true
+        },
+        "eluvix_memory_query": {
+          "eager": true
+        },
+        "eluvix_memory_store": {
+          "eager": true
+        }
+      }
+    }
+  }
+}

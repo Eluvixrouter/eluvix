@@ -895,6 +895,30 @@ export class DesktopRouterServer extends EventEmitter {
           bodyPaperclip: (chatReq as any).paperclip,
         });
         const effectiveHops = mergeEffectiveHops(hops, paperclip);
+        const bypassHeader = req.headers['x-eluvix-cache-bypass'];
+        const bypassVal = (Array.isArray(bypassHeader) ? bypassHeader[0] : bypassHeader || '')
+          .trim()
+          .toLowerCase();
+        const cacheControlHeader = req.headers['cache-control'];
+        const cacheControlVal = String(
+          Array.isArray(cacheControlHeader) ? cacheControlHeader[0] : cacheControlHeader || ''
+        )
+          .toLowerCase()
+          .split(',')
+          .map((s: string) => s.trim());
+        const bypassCache =
+          bypassVal === '1' ||
+          bypassVal === 'true' ||
+          bypassVal === 'yes' ||
+          cacheControlVal.includes('no-store');
+        const skipMemoryHeader = req.headers['x-eluvix-skip-memory'];
+        const skipMemoryVal = (
+          Array.isArray(skipMemoryHeader) ? skipMemoryHeader[0] : skipMemoryHeader || ''
+        )
+          .trim()
+          .toLowerCase();
+        const skipMemory =
+          skipMemoryVal === '1' || skipMemoryVal === 'true' || skipMemoryVal === 'yes';
 
         const upstreamResponse = await (async () => {
           try {
@@ -903,6 +927,8 @@ export class DesktopRouterServer extends EventEmitter {
               scope: { userId: 'default', origin: 'client' },
               hops: effectiveHops,
               paperclip,
+              bypassCache,
+              skipMemory,
             });
           } catch (err: any) {
             // Hunt-3 C-L22: a failed chat used to emit no request log at
@@ -1711,6 +1737,15 @@ export class DesktopRouterServer extends EventEmitter {
       // Streamable-HTTP Model Context Protocol (`/v1/mcp` & `/api/v1/mcp`)
       if (pathname === '/v1/mcp' || pathname === '/api/v1/mcp') {
         if (req.method === 'GET') {
+          const acceptHdr = String(req.headers.accept || '');
+          if (acceptHdr.includes('text/event-stream')) {
+            res.writeHead(405, {
+              Allow: 'POST',
+              'mcp-protocol-version': ELUVIX_MCP_PROTOCOL_VERSION,
+            });
+            res.end();
+            return;
+          }
           res.writeHead(200, {
             'Content-Type': 'application/json',
             'mcp-protocol-version': ELUVIX_MCP_PROTOCOL_VERSION,
@@ -1724,6 +1759,15 @@ export class DesktopRouterServer extends EventEmitter {
               resources: ELUVIX_MCP_RESOURCES,
             })
           );
+          return;
+        }
+
+        if (req.method === 'DELETE') {
+          res.writeHead(405, {
+            Allow: 'POST',
+            'mcp-protocol-version': ELUVIX_MCP_PROTOCOL_VERSION,
+          });
+          res.end();
           return;
         }
 
@@ -1774,6 +1818,7 @@ export class DesktopRouterServer extends EventEmitter {
             config: this.config,
             scope: { userId: 'default', origin: 'client' },
             hops: incomingHops,
+            allowLocalFileIo: false,
           });
 
           if (rpcResponse === null) {
@@ -1782,9 +1827,15 @@ export class DesktopRouterServer extends EventEmitter {
             return;
           }
 
+          const negotiatedVersion =
+            !Array.isArray(rpcResponse) &&
+            typeof (rpcResponse as any)?.result?.protocolVersion === 'string'
+              ? (rpcResponse as any).result.protocolVersion
+              : ELUVIX_MCP_PROTOCOL_VERSION;
+
           res.writeHead(200, {
             'Content-Type': 'application/json',
-            'mcp-protocol-version': ELUVIX_MCP_PROTOCOL_VERSION,
+            'mcp-protocol-version': negotiatedVersion,
             'x-eluvix-hops': String(incomingHops + 1),
           });
           res.end(JSON.stringify(rpcResponse));

@@ -31,25 +31,10 @@ export async function GET(req: Request) {
 
   const accept = req.headers.get('accept') || '';
   if (accept.includes('text/event-stream')) {
-    const encoder = new TextEncoder();
-    const stream = new ReadableStream({
-      start(controller) {
-        controller.enqueue(
-          encoder.encode(
-            `event: endpoint\ndata: ${JSON.stringify({
-              protocolVersion: ELUVIX_MCP_PROTOCOL_VERSION,
-              endpoint: '/api/v1/mcp',
-            })}\n\n`
-          )
-        );
-        controller.close();
-      },
-    });
-    return new Response(stream, {
-      status: 200,
+    return new Response(null, {
+      status: 405,
       headers: {
-        'Content-Type': 'text/event-stream; charset=utf-8',
-        'Cache-Control': 'no-cache, no-transform',
+        Allow: 'POST',
         'mcp-protocol-version': ELUVIX_MCP_PROTOCOL_VERSION,
       },
     });
@@ -154,6 +139,7 @@ export async function POST(req: Request) {
     hops: incomingHops,
     proxyBaseUrl,
     signal: req.signal,
+    allowLocalFileIo: false,
   });
 
   if (rpcResponse === null) {
@@ -163,11 +149,44 @@ export async function POST(req: Request) {
     });
   }
 
+  const negotiatedVersion =
+    !Array.isArray(rpcResponse) &&
+    typeof rpcResponse?.result?.protocolVersion === 'string'
+      ? rpcResponse.result.protocolVersion
+      : ELUVIX_MCP_PROTOCOL_VERSION;
+
   return NextResponse.json(rpcResponse, {
     status: 200,
     headers: {
-      'mcp-protocol-version': ELUVIX_MCP_PROTOCOL_VERSION,
+      'mcp-protocol-version': negotiatedVersion,
       'x-eluvix-hops': String(incomingHops + 1),
+    },
+  });
+}
+
+/**
+ * Streamable-HTTP MCP session termination endpoint (`DELETE /api/v1/mcp`).
+ * Eluvix operates stateless JSON-RPC over HTTP and does not track stateful MCP session IDs.
+ */
+export async function DELETE(req: Request) {
+  const caller = await resolveCallerIdentity(req);
+  if (!caller.ok) {
+    return NextResponse.json(
+      {
+        error: {
+          message: 'Incorrect or missing API key provided.',
+          type: 'authentication_error',
+          code: 'invalid_api_key',
+        },
+      },
+      { status: 401 }
+    );
+  }
+  return new Response(null, {
+    status: 405,
+    headers: {
+      Allow: 'POST',
+      'mcp-protocol-version': ELUVIX_MCP_PROTOCOL_VERSION,
     },
   });
 }

@@ -34,28 +34,50 @@ Eluvix integrates with **OpenBao / HashiCorp Vault** secret engines (`/api/secre
 Eluvix natively supports the **Model Context Protocol (MCP)**—acting both as an MCP client/gateway to external tool servers and as a **Sovereign MCP `2025-06-18` Server** that exposes Eluvix's own routing intelligence, DLP scrubber, memory engine, and ComfyUI synthesis to Claude Desktop, Cursor, Windsurf, Google Antigravity (`agy`), OpenCode, and Codex CLI.
 
 ### 1. Eluvix Native Sovereign MCP Server (`POST /api/v1/mcp` & `eluvix-mcp` stdio)
-External AI IDEs and agents can connect to Eluvix over two transports:
-- **Streamable-HTTP JSON-RPC 2.0**: `POST https://127.0.0.1:3588/api/v1/mcp` (authenticated via `Authorization: Bearer` or `x-api-key`).
-- **Stdio CLI Binary**: `node <checkout>/packages/router-core/dist/mcp-stdio.js --user <userId>` (pure NDJSON over `stdout` with diagnostic logs routed to `stderr` so JSON-RPC frames are never corrupted). Once the package is linked globally (`npm link` from `packages/router-core`), the shorter `eluvix-mcp --user <userId>` form works too. Do not use `npx eluvix-mcp`: `@eluvix/router-core` is not published to npm, so `npx` cannot resolve it.
+External AI IDEs and agents can connect to Eluvix over two transports (negotiating `2025-06-18`, `2025-03-26`, or `2024-11-05` during `initialize` and returning server `instructions`):
+- **Streamable-HTTP JSON-RPC 2.0**: `POST http://127.0.0.1:3588/api/v1/mcp` (authenticated via `Authorization: Bearer` or `x-api-key` with an `mcp`-scoped `elx_` key; `GET` returns discovery JSON, while `GET` with `Accept: text/event-stream` and `DELETE` return `405 Allow: POST`). Remote HTTP callers always have local file I/O disabled (`allowLocalFileIo: false`).
+- **Stdio CLI Binary**: `agy-node` or `node <checkout>/packages/router-core/dist/mcp-stdio.js --user <userId>` (or `eluvix-mcp --user <userId>` after `npm link` in `packages/router-core`; do not use `npx eluvix-mcp`, because `@eluvix/router-core` is not published to npm). Supports concurrent requests, `notifications/cancelled`, `EPIPE`-safe shutdown, `mtimeMs` config hot-reload caching, `ELUVIX_HOPS` recursion inheritance, and optional live gateway bridging via `--remote http://127.0.0.1:3588/api/v1/mcp --fallback-local`.
 
 | Sovereign MCP Tool | Capability |
 | :--- | :--- |
-| `eluvix_route_explain` | Dry-runs Switchyard complexity, modality, and budget routing without invoking an upstream (`\$0.00`). |
-| `eluvix_list_models` | Lists configured local & cloud models with capability tags and per-1k token pricing. |
-| `eluvix_smart_complete` | Dispatches a completion through PrivacyGuard, SemanticGuard, and Switchyard (increments `x-eluvix-hops`; blocks recursion when `hops >= 2`). |
-| `eluvix_memory_query` | Queries user-scoped recall across OpenViking, Graphiti, LightRAG, Mem0, or SQLite FTS5. |
-| `eluvix_memory_store` | Persists curated facts or preferences to the caller's scoped memory store. Every write passes the forced-strength T5 response gate (shared with Multica transcript ingestion): injection is blocked fail-closed, PII is redacted. |
-| `eluvix_multica_memory_store` | Same gated write, stamped with the Multica issue/run/agent provenance line (`Multica MUL-123 · run run-1 · agent coder`) — for agents running inside a Multica run. |
-| `eluvix_privacy_scrub` | Redacts API keys, SSNs, emails, credit cards, and custom regexes from untrusted text. |
-| `eluvix_generate_image` | Synthesizes local images/video/3D assets via ComfyUI (`flux-txt2img`, `sdxl-txt2img`, `wan21-txt2vid`, `hunyuan3d-mesh`). |
+| `eluvix_route_chat` | Dispatches a completion through PrivacyGuard, SemanticGuard, and Switchyard (increments `x-eluvix-hops`; blocks recursion when `hops >= 2`). |
+| `eluvix_generate_media` | Synthesizes local images/video/3D assets via ComfyUI (`flux-txt2img`, `sdxl-txt2img`, `wan21-txt2vid`, `hunyuan3d-mesh`). Stdio sessions accept sandboxed `output_path`/`output_dir` and `include_inline_image`. |
+| `eluvix_transcribe_or_speak` | Local Whisper STT (`mode: "transcribe"`, preferring local `audio_path` on stdio) and Kokoro/Piper TTS (`mode: "speak"`, supporting sandboxed `output_path`/`output_dir`). |
+| `eluvix_explain_route` | Dry-runs Switchyard complexity, modality, and budget routing without invoking an upstream (`\$0.00`). |
+| `eluvix_list_models` | Lists configured upstreams, virtual tier aliases, vision support, and `\$0.00` vs per-1k token pricing (pass `probe: true` for live engine discovery). |
+| `eluvix_privacy_scrub` | Runs PrivacyGuard PII redaction (`token`, `asterisk`, `hash`) and PromptGuard injection detection, returning `scrubbed_text` and `safe_for_cloud`. |
+| `eluvix_embeddings` | Routes vector embeddings through PrivacyGuard with Matryoshka dimension pinning. |
+| `eluvix_rerank` | Reranks passages via configured cross-encoder upstreams or the local sovereign BM25/phrase scorer. |
+| `eluvix_run_eval` | Executes built-in Golden Routing & Security Eval Suites (defaults to `\$0.00` `dry-run`). |
+| `eluvix_memory_query` | Queries user-scoped recall across configured backends (Mem0, OpenViking, Graphiti, LightRAG, Cognee, Supermemory, ClaudeMem, or builtin SQLite FTS5). |
+| `eluvix_memory_store` | Persists curated facts or preferences to the caller's scoped memory store through the forced T5 gate (injection blocked fail-closed, PII redacted). |
+| `eluvix_multica_memory_store` | Same T5-gated write, stamped with the Multica issue/run/agent provenance line (`Multica MUL-123 · run run-1 · agent coder`). |
+| `eluvix_cluster_telemetry` | Inspects Cooperative GPU VRAM Arbiter stats, user-scoped rolling spend USD, Thompson Bandit arm counts, and upstream health. |
+| `switchyard_capabilities` | Lists Switchyard fleet upstreams, local/cloud egress class, health, and virtual models. |
+| `switchyard_classify_task` | Classifies a task or issue into modality, complexity, sensitivity, and Switchyard step tier. |
+| `switchyard_explain_route` | Dry-runs Switchyard routing with Paperclip priority and sensitivity signals. |
+| `switchyard_recommend_assignee` | Ranks candidate agents by capability fit, cost, latency, load, and sensitivity. |
 
-Eluvix also serves read-only MCP resources (`eluvix://config/summary` with `apiKey` fields stripped, `eluvix://telemetry/spend-24h`, and `eluvix://upstreams/health`).
+Eluvix also serves 3 read-only MCP resources: `eluvix://topology/upstreams` (`apiKey` fields redacted), `eluvix://telemetry/vram-arbiter`, and `eluvix://telemetry/bandit-arms`.
+
+#### Google Antigravity Plugin (`plugins/eluvix`)
+
+Eluvix ships an installable plugin bundle in `plugins/eluvix/` (`plugin.json`, `mcp_config.json`, portable `scripts/eluvix-mcp-launcher.mjs`, and `skills/eluvix/SKILL.md`):
+
+```bash
+pnpm --filter @eluvix/router-core build
+node scripts/install-antigravity-plugin.mjs
+```
+
+- **Eager vs Lazy Tools**: `mcp_config.json` marks core tools (`eluvix_route_chat`, `eluvix_explain_route`, `eluvix_list_models`, `eluvix_privacy_scrub`, `eluvix_memory_query`, `eluvix_memory_store`) as `eager: true` while media, audio, embeddings, rerank, evals, and `switchyard_*` load lazily.
+- **Streamable HTTP / Hybrid Bridge**: When running the Next.js gateway on port `3588` and sharing live GPU VRAM arbitration (`Ollama` &harr; `ComfyUI`), use `--remote http://127.0.0.1:3588/api/v1/mcp --fallback-local` with `ELUVIX_API_KEY` (or connect directly to `http://127.0.0.1:3588/api/v1/mcp`). Always target `http://127.0.0.1:3588` rather than `https://localhost:3588` because the Next.js `server.mjs` `301` redirect from `localhost` to `127.0.0.1` drops `POST` bodies and `Authorization` headers.
+- **Recursion Guard**: When Eluvix routes back to the Antigravity CLI (`agy`), it increments and passes `ELUVIX_HOPS` into the child process so nested `hops >= 2` MCP tool loops fail safely with `max_hops_exceeded`.
 
 #### Multica agents calling Eluvix
 
 The same server works in reverse for Multica-driven agents: register Eluvix as a workspace MCP server in the Multica library (stdio entry `node <checkout>/packages/router-core/dist/mcp-stdio.js --user <userId>`, or `eluvix-mcp --user <userId>` once linked globally) and bind it to agents with `multica agent mcp add <agent-id> eluvix`. The agent gets `eluvix_route_chat`, `eluvix_memory_query` (scoped to the spawned user id), and `eluvix_multica_memory_store` (T5-gated, provenance-stamped). Identity is the single configured user (`--user` / `ELUVIX_USER_ID`) — spawn one server process per user; there is no per-call auth, so the trust boundary is the operator machine. No admin operations are exposed over MCP.
 
-Paperclip agents reach the same server over Streamable HTTP instead: register Eluvix as an `mcp_remote` tool connection pointing at `http://127.0.0.1:3588/api/v1/mcp` with an `mcp`-scoped `elx_` key sent as a `Bearer` header credential, grant the agent access, and Paperclip's run-scoped native gateway proxies the 12 tools to the agent's Claude or Codex adapter. See the harnesses docs for the full Paperclip wiring. Point the connection at the Next.js gateway, not the desktop daemon: the daemon's `/v1/mcp` accepts only the admin desktop token and serves every caller under the single `default` user.
+Paperclip agents reach the same server over Streamable HTTP instead: register Eluvix as an `mcp_remote` tool connection pointing at `http://127.0.0.1:3588/api/v1/mcp` with an `mcp`-scoped `elx_` key sent as a `Bearer` header credential, grant the agent access, and Paperclip's run-scoped native gateway proxies the 17 tools to the agent's Claude or Codex adapter. See the harnesses docs for the full Paperclip wiring. Point the connection at the Next.js gateway, not the desktop daemon: the daemon's `/v1/mcp` accepts only the admin desktop token and serves every caller under the single `default` user.
 
 ### 2. MCP Tool Node (`mcpToolNode`)
 The visual editor provides dedicated MCP Tool nodes:

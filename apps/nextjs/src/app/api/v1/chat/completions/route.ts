@@ -10,6 +10,20 @@ import { classifyChatError } from '@/lib/chat-error';
 
 export const dynamic = 'force-dynamic';
 
+function isTruthyHeader(value: string | null): boolean {
+  if (!value) return false;
+  const normalized = value.trim().toLowerCase();
+  return normalized === '1' || normalized === 'true' || normalized === 'yes';
+}
+
+function hasCacheControlNoStore(value: string | null): boolean {
+  if (!value) return false;
+  return value
+    .toLowerCase()
+    .split(',')
+    .some((part) => part.trim() === 'no-store');
+}
+
 export async function POST(req: Request) {
   // Verify named elx_ API key if used (Authorization: Bearer or x-api-key)
   const keyAuth = resolveNamedChatApiKey(req);
@@ -211,12 +225,19 @@ export async function POST(req: Request) {
     }
     const { paperclip, effectiveHops } = pcCtx;
 
+    const bypassCache =
+      isTruthyHeader(req.headers.get('x-eluvix-cache-bypass')) ||
+      hasCacheControlNoStore(req.headers.get('cache-control'));
+    const skipMemory = isTruthyHeader(req.headers.get('x-eluvix-skip-memory'));
+
     // Use the core routing logic
     const response = await router.routeChatCompletion(body, {
       signal: req.signal,
       scope,
       hops: effectiveHops,
-      paperclip
+      paperclip,
+      bypassCache,
+      skipMemory,
     });
 
     const contentType = response.headers.get('content-type') || '';

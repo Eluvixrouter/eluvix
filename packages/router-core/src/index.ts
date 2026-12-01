@@ -1126,6 +1126,17 @@ export class Eluvix {
        * with a fixed probe exchange — see hunt-2 suspect S-C2.
        */
       skipMemoryWriteBack?: boolean;
+      /**
+       * Bypass response/semantic cache lookup and do not store this response
+       * back into the cache. Used by benchmark/eval runners via
+       * `X-Eluvix-Cache-Bypass: 1` or `Cache-Control: no-store`.
+       */
+      bypassCache?: boolean;
+      /**
+       * Skip both memory recall and memory write-back for isolated benchmark
+       * runs via `X-Eluvix-Skip-Memory: 1`.
+       */
+      skipMemory?: boolean;
     }
   ): Promise<Response> {
     const hops = mergeEffectiveHops(options?.hops ?? 0, options?.paperclip);
@@ -1370,6 +1381,7 @@ export class Eluvix {
     }
 
     if (
+      !options?.skipMemory &&
       this.contextProvider &&
       this.config.memory?.enabled &&
       lastUserQuery.trim().length > 0 &&
@@ -1588,6 +1600,7 @@ export class Eluvix {
       ? this.config.cache
       : this.config.modelGateway?.caching;
     let cacheKey = '';
+    const explicitCacheBypass = options?.bypassCache === true;
 
     // 0e. System Prompt Prepend & Versioned Prompt Registry Resolution
     let resolvedPromptHeader: string | null = null;
@@ -1902,7 +1915,8 @@ export class Eluvix {
       // tool variants are cached under their own keys.
       const hasActiveTools = Array.isArray(effectiveRequest.tools) && effectiveRequest.tools.length > 0;
       const bypassCache =
-        (cacheConfig as CacheConfig).bypassOnTools === true && (hasActiveTools || scope.origin === 'harness');
+        explicitCacheBypass ||
+        ((cacheConfig as CacheConfig).bypassOnTools === true && (hasActiveTools || scope.origin === 'harness'));
       if (bypassCache) {
         cacheKey = '';
       } else {
@@ -2058,6 +2072,7 @@ export class Eluvix {
       Boolean(this.contextProvider) &&
       Boolean(this.config.memory?.enabled) &&
       this.config.memory?.writeBack !== false &&
+      !options?.skipMemory &&
       !options?.skipMemoryWriteBack &&
       lastUserQuery.trim().length > 0;
 
@@ -2274,9 +2289,15 @@ export class Eluvix {
               headers: consensusRes.headers
             });
             consensusStreamGuard.attach(streamedConsensusRes.headers);
+            if (explicitCacheBypass) {
+              streamedConsensusRes.headers.set('x-eluvix-cache', 'BYPASS');
+            }
             return streamedConsensusRes;
           }
 
+          if (explicitCacheBypass) {
+            consensusRes.headers.set('x-eluvix-cache', 'BYPASS');
+          }
           return consensusRes;
         } catch (err) {
           console.warn('[ConsensusGroup] Consensus execution failed, falling back to standard routing:', err);
@@ -2503,6 +2524,9 @@ export class Eluvix {
                 }
                 acceptedHeaders.set('x-eluvix-upstream', draftUpstream.id);
                 acceptedHeaders.set('x-eluvix-model', draftServedModel);
+                if (explicitCacheBypass) {
+                  acceptedHeaders.set('x-eluvix-cache', 'BYPASS');
+                }
                 acceptedHeaders.set('x-eluvix-cascade', 'draft-accepted');
                 acceptedHeaders.set('x-eluvix-cascade-confidence', String(verification.confidence));
                 acceptedHeaders.set('x-eluvix-complexity', complexity.score.toString());
@@ -3166,6 +3190,9 @@ export class Eluvix {
             });
             streamGuard.attach(newResponse.headers);
             newResponse.headers.set('x-eluvix-upstream', upstream.id);
+            if (explicitCacheBypass) {
+              newResponse.headers.set('x-eluvix-cache', 'BYPASS');
+            }
             if (responseGuardRules) {
               newResponse.headers.set('x-eluvix-guard', 'response-warn');
               newResponse.headers.set('x-eluvix-guard-rules', responseGuardRules.join(','));
@@ -5044,7 +5071,16 @@ export class Eluvix {
     }
 
     if (upstream.type === 'antigravity' || upstream.endpoint.startsWith('cli://')) {
-      return this.forwardAntigravityCli(upstream, effectiveRequest, complexityScore, clientSignal, timeoutMs, scope?.userId ?? 'default', paperclip);
+      return this.forwardAntigravityCli(
+        upstream,
+        effectiveRequest,
+        complexityScore,
+        clientSignal,
+        timeoutMs,
+        scope?.userId ?? 'default',
+        paperclip,
+        hops
+      );
     }
 
     if (upstream.type === 'comfyui') {
@@ -5245,7 +5281,8 @@ export class Eluvix {
     clientSignal?: AbortSignal,
     upstreamTimeoutMs = 60000,
     userId = 'default',
-    paperclip?: PaperclipRequestContext
+    paperclip?: PaperclipRequestContext,
+    hops = 0
   ): Promise<Response> {
     const startTime = Date.now();
     // The config-supplied cliPath is resolved through the central gate:
@@ -5306,7 +5343,10 @@ export class Eluvix {
 
     // Spawn-boundary env scrub (audit H-1 / D3): the agy child never
     // inherits the router's own credentials — see harness/env.ts.
-    const childEnv = buildChildEnv({ HOME: effectiveHome });
+    const childEnv = buildChildEnv({
+      HOME: effectiveHome,
+      ELUVIX_HOPS: String(hops + 1),
+    });
 
     // Real-time SSE Streaming Mode
     if (request.stream) {

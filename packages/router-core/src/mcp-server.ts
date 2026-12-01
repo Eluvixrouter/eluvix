@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
 import {
   Eluvix,
   type RouterConfig,
@@ -6,15 +9,18 @@ import {
   recommendPaperclipAssignees,
   getPaperclipOutcomePriors,
   PAPERCLIP_VIRTUAL_MODELS,
-  getEffectiveCostPer1kTokens,
-  isLocalUpstream,
   type PaperclipCandidateAgent,
 } from './index.js';
+import { getEffectiveCostPer1kTokens, isLocalUpstream, isVisionCapableUpstream } from './cost.js';
+import { detectUpstreamModels } from './discovery.js';
+import { getCachedAntigravityModels } from './antigravity-models.js';
+import { getAppPaths } from './paths.js';
+import { createContextProvider } from './context/index.js';
 import { globalCircuitBreaker } from './circuit-breaker.js';
 import type { RequestScope } from './context/types.js';
 import { addMemoryItem, searchMemoryItems, getRollingSpendUsd, listBanditArms } from './db.js';
 import { getVramArbiterStats } from './vram-arbiter.js';
-import { gateTextForMemory } from './guard.js';
+import { gateTextForMemory, scanAndMaskPii, checkPromptHeuristics } from './guard.js';
 // NOTE (rebase onto main 7589d53 / PR #39): hunt-3 L-A3's inline MCP
 // memory-store scan is subsumed by phase (e)'s shared forced-strength
 // gate — executeMemoryStore() routes every MCP memory write through
@@ -23,8 +29,18 @@ import { gateTextForMemory } from './guard.js';
 // (applyPrivacyGuard/scanAndMaskPii/validateChatPrompt) are therefore
 // intentionally not re-added here.
 import { clampMaxTokens, clampTemperature } from './sampling.js';
+import { runEvalSuite, STARTER_GOLDEN_EVAL_SUITES } from './evals.js';
 
 export const ELUVIX_MCP_PROTOCOL_VERSION = '2025-06-18';
+export const SUPPORTED_MCP_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] as const;
+
+export const ELUVIX_MCP_INSTRUCTIONS = [
+  'Eluvix is a sovereign AI routing gateway, DLP/prompt-injection firewall, ComfyUI media synthesizer, and persistent memory fabric.',
+  'Routing discipline: prefer `model: "auto"` to keep routine coding, classification, and drafting on $0.00 local engines (Ollama, Lemonade, RamaLama, vLLM) while escalating frontier tasks per Switchyard policy. Call `eluvix_explain_route` for a deterministic $0.00 dry-run before dispatching costly prompts.',
+  'Privacy hygiene: call `eluvix_privacy_scrub` before sending untrusted or sensitive workspace text to external services.',
+  'Local media & audio I/O (stdio sessions): pass `output_dir` or `output_path` to `eluvix_generate_media` and `eluvix_transcribe_or_speak` (`mode: "speak"`), and `audio_path` for `mode: "transcribe"`, to exchange local sandboxed file paths without bloating context with multi-megabyte base64.',
+  'Memory discipline: `eluvix_memory_query` searches user-scoped long-term memories; `eluvix_memory_store` and `eluvix_multica_memory_store` enforce the forced T5 gate (injection blocked fail-closed, PII redacted).',
+].join(' ');
 
 /**
  * Maximum decoded audio payload for `eluvix_transcribe_or_speak`
@@ -35,6 +51,29 @@ export const ELUVIX_MCP_PROTOCOL_VERSION = '2025-06-18';
  * `window_hours` (1–720) in the same file.
  */
 export const MAX_MCP_TRANSCRIBE_AUDIO_BYTES = 25 * 1024 * 1024;
+
+const ALLOWED_LOCAL_AUDIO_EXTENSIONS: Record<string, string> = {
+  '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4',
+  '.mp4': 'audio/mp4',
+  '.ogg': 'audio/ogg',
+  '.opus': 'audio/ogg',
+  '.flac': 'audio/flac',
+  '.webm': 'audio/webm',
+  '.aac': 'audio/aac',
+};
+
+const CONTENT_TYPE_TO_EXT: Record<string, string> = {
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+  'video/mp4': '.mp4',
+  'video/webm': '.webm',
+  'model/gltf-binary': '.glb',
+};
 
 export interface JsonRpcRequest {
   jsonrpc: '2.0';
@@ -61,6 +100,22 @@ export interface EluvixMcpContext {
   hops?: number;
   proxyBaseUrl?: string;
   signal?: AbortSignal;
+  /**
+   * Enables reading local audio files (`audio_path`) and writing synthesized media/audio
+   * inside the media sandbox (`output_path` / `output_dir`). Only enabled for local stdio
+   * sessions; Streamable-HTTP remote gateways MUST keep this false.
+   */
+  allowLocalFileIo?: boolean;
+  /** Optional override directory for sandboxed `output_path` / `output_dir` writes. */
+  mediaSandboxDir?: string;
+}
+
+export interface McpToolAnnotations {
+  title?: string;
+  readOnlyHint?: boolean;
+  destructiveHint?: boolean;
+  idempotentHint?: boolean;
+  openWorldHint?: boolean;
 }
 
 export interface McpToolDefinition {
@@ -71,6 +126,7 @@ export interface McpToolDefinition {
     properties: Record<string, any>;
     required?: string[];
   };
+  annotations?: McpToolAnnotations;
 }
 
 export const ELUVIX_MCP_TOOLS: McpToolDefinition[] = [
@@ -92,28 +148,59 @@ export const ELUVIX_MCP_TOOLS: McpToolDefinition[] = [
       },
       required: ['prompt'],
     },
+    annotations: {
+      title: 'Route Chat Completion',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
   },
   {
     name: 'eluvix_generate_media',
     description:
-      'Synthesize sovereign images, videos, or 3D meshes via configured local ComfyUI workflows (Flux, SDXL, Wan 2.1, Hunyuan3D) with Cooperative GPU VRAM Arbitration.',
+      'Synthesize sovereign images, videos, or 3D meshes via configured local ComfyUI workflows (Flux, SDXL, Wan 2.1, Hunyuan3D) with Cooperative GPU VRAM Arbitration. In local stdio sessions, prefer passing `output_dir` or `output_path` inside the media sandbox so files are written directly to disk and absolute paths returned without base64 bloat.',
     inputSchema: {
       type: 'object',
       properties: {
         prompt: { type: 'string', description: 'Positive synthesis prompt.' },
         negative_prompt: { type: 'string', description: 'Optional negative prompt.' },
         size: { type: 'string', description: 'Dimensions WxH, e.g. "1024x1024".' },
+        n: { type: 'integer', minimum: 1, maximum: 4, description: 'Number of outputs (1-4, default: 1).' },
         steps: { type: 'number', description: 'Optional sampler step count.' },
         cfg: { type: 'number', description: 'Optional CFG guidance scale.' },
+        seed: { type: 'integer', description: 'Optional deterministic seed.' },
+        quality: { type: 'string', enum: ['standard', 'hd'], description: 'Quality preset ("standard" or "hd").' },
         model: { type: 'string', description: 'Optional checkpoint override.' },
+        output_path: {
+          type: 'string',
+          description:
+            'Local stdio only (n=1): exact output file path inside the Eluvix media sandbox (relative paths resolve against the sandbox root).',
+        },
+        output_dir: {
+          type: 'string',
+          description:
+            'Local stdio only: directory inside the Eluvix media sandbox into which unique output files are written.',
+        },
+        include_inline_image: {
+          type: 'boolean',
+          description: 'When true, also attach MCP image content blocks for generated raster images.',
+        },
       },
       required: ['prompt'],
+    },
+    annotations: {
+      title: 'Generate Local Media',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
     },
   },
   {
     name: 'eluvix_transcribe_or_speak',
     description:
-      'Execute sovereign Speech-to-Text (`mode: "transcribe"`, base64 audio -> text) or Text-to-Speech (`mode: "speak"`, text -> base64 audio) via local Whisper / Kokoro / Piper upstreams.',
+      'Execute sovereign Speech-to-Text (`mode: "transcribe"`) or Text-to-Speech (`mode: "speak"`) via local Whisper / Kokoro / Piper upstreams. In local stdio sessions, prefer `audio_path` for `transcribe` and `output_path` or `output_dir` for `speak` to avoid base64 payloads.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -123,16 +210,35 @@ export const ELUVIX_MCP_TOOLS: McpToolDefinition[] = [
           description: 'Audio operation: "speak" (TTS) or "transcribe" (STT).',
         },
         text: { type: 'string', description: 'Text input when mode="speak".' },
+        audio_path: {
+          type: 'string',
+          description: 'Local stdio only: path to a local audio file (.wav, .mp3, .m4a, .ogg, .flac, .webm) when mode="transcribe". Preferred over audio_base64.',
+        },
         audio_base64: {
           type: 'string',
-          description: 'Base64-encoded audio payload when mode="transcribe".',
+          description: 'Base64-encoded audio payload when mode="transcribe" and audio_path is omitted (max 25 MiB decoded).',
         },
-        filename: { type: 'string', description: 'Optional audio filename (default: "audio.wav").' },
+        output_path: {
+          type: 'string',
+          description: 'Local stdio only: sandboxed destination WAV path when mode="speak".',
+        },
+        output_dir: {
+          type: 'string',
+          description: 'Local stdio only: sandboxed destination directory for auto-named WAV when mode="speak".',
+        },
+        filename: { type: 'string', description: 'Optional audio filename hint (default: "audio.wav").' },
         voice: { type: 'string', description: 'Optional voice ID for TTS (default: "af_heart").' },
         language: { type: 'string', description: 'Optional ISO-639-1 language hint for STT.' },
         model: { type: 'string', description: 'Optional audio model override.' },
       },
       required: ['mode'],
+    },
+    annotations: {
+      title: 'Transcribe or Synthesize Speech',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
     },
   },
   {
@@ -147,6 +253,155 @@ export const ELUVIX_MCP_TOOLS: McpToolDefinition[] = [
       },
       required: ['prompt'],
     },
+    annotations: {
+      title: 'Explain Route (Dry Run)',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'eluvix_list_models',
+    description:
+      'List all configured local/cloud upstreams, aggregated models, virtual tier aliases, vision capabilities, and $0.00 vs per-1k token pricing. Pass `probe: true` to live-query local engines (Ollama, Lemonade, vLLM, ComfyUI, Antigravity) for loaded models.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        probe: {
+          type: 'boolean',
+          description: 'When true, probe configured engines in parallel for live loaded models (default: false).',
+        },
+        include_virtual: {
+          type: 'boolean',
+          description: 'Include virtual routing aliases (`auto`, `eluvix/*`). Default: true.',
+        },
+        timeout_ms: {
+          type: 'number',
+          description: 'Per-upstream probe timeout in milliseconds when probe=true (500-15000, default: 3000).',
+        },
+      },
+    },
+    annotations: {
+      title: 'List Configured & Live Models',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
+  },
+  {
+    name: 'eluvix_privacy_scrub',
+    description:
+      'Scan text with the Eluvix PrivacyGuard (API keys, emails, SSNs, credit cards, IPs, phones, plus configured custom patterns) and PromptGuard heuristics, returning redacted text and a `safe_for_cloud` verdict.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        text: { type: 'string', description: 'Text to scan and redact.' },
+        redaction_style: {
+          type: 'string',
+          enum: ['token', 'asterisk', 'hash'],
+          description: 'Replacement style for redacted values (default from policy or "token").',
+        },
+        check_injection: {
+          type: 'boolean',
+          description: 'Also run heuristic prompt-injection detection (default: true).',
+        },
+        whitelist: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional list of exact tokens exempted from PII redaction.',
+        },
+      },
+      required: ['text'],
+    },
+    annotations: {
+      title: 'Scrub PII & Scan Prompt Injection',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'eluvix_embeddings',
+    description:
+      'Generate embeddings through the Eluvix Sovereign Embeddings router with PrivacyGuard scrubbing, local/cloud failover, and optional Matryoshka dimension pinning.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        input: {
+          description: 'Text string or non-empty array of strings to embed.',
+          oneOf: [
+            { type: 'string' },
+            { type: 'array', items: { type: 'string' } },
+          ],
+        },
+        model: { type: 'string', description: 'Optional embedding model name (default: "auto").' },
+        dimensions: { type: 'integer', minimum: 1, description: 'Optional Matryoshka output vector dimension.' },
+      },
+      required: ['input'],
+    },
+    annotations: {
+      title: 'Generate Embeddings',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+  },
+  {
+    name: 'eluvix_rerank',
+    description:
+      'Rerank candidate documents against a query via configured cross-encoder upstreams or the local sovereign BM25/phrase scorer.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Search query.' },
+        documents: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Candidate document strings to rank.',
+        },
+        model: { type: 'string', description: 'Optional reranker model override.' },
+        top_n: { type: 'integer', minimum: 1, description: 'Optional maximum ranked items to return.' },
+      },
+      required: ['query', 'documents'],
+    },
+    annotations: {
+      title: 'Rerank Documents',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+  },
+  {
+    name: 'eluvix_run_eval',
+    description:
+      'Run a built-in Eluvix Golden Routing & Security Eval Suite against the active router policy (defaults to $0.00 deterministic dry-run mode).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        suite_id: {
+          type: 'string',
+          description:
+            'Starter eval suite ID (`sovereign-safety-and-tiering`, `vendor-alias-and-multimodal`, or `paperclip-org-governance`).',
+        },
+        mode: {
+          type: 'string',
+          enum: ['dry-run', 'live'],
+          description: 'Execution mode (default: "dry-run").',
+        },
+      },
+    },
+    annotations: {
+      title: 'Run Golden Eval Suite',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'eluvix_memory_query',
@@ -159,6 +414,13 @@ export const ELUVIX_MCP_TOOLS: McpToolDefinition[] = [
         top_k: { type: 'number', description: 'Maximum memories to return (default: 5).' },
       },
       required: ['query'],
+    },
+    annotations: {
+      title: 'Query Sovereign Memory',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
   {
@@ -176,6 +438,13 @@ export const ELUVIX_MCP_TOOLS: McpToolDefinition[] = [
         },
       },
       required: ['content'],
+    },
+    annotations: {
+      title: 'Store Memory (T5-Gated)',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
     },
   },
   {
@@ -203,19 +472,33 @@ export const ELUVIX_MCP_TOOLS: McpToolDefinition[] = [
       },
       required: ['content', 'issue_key'],
     },
+    annotations: {
+      title: 'Store Multica Run Memory (T5-Gated)',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
   },
   {
     name: 'eluvix_cluster_telemetry',
     description:
-      'Inspect live Eluvix cluster telemetry: Cooperative GPU VRAM Arbiter state, rolling 24h cloud spend USD, Thompson Bandit posteriors, and configured upstream health.',
+      'Inspect live Eluvix cluster telemetry: Cooperative GPU VRAM Arbiter state, user-scoped rolling cloud spend USD, Thompson Bandit posteriors, and configured upstream health.',
     inputSchema: {
       type: 'object',
       properties: {
         window_hours: {
           type: 'number',
-          description: 'Rolling spend window in hours (default: 24).',
+          description: 'Rolling spend window in hours (1-720, default: 24).',
         },
       },
+    },
+    annotations: {
+      title: 'Cluster Telemetry & Spend',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
   {
@@ -223,6 +506,13 @@ export const ELUVIX_MCP_TOOLS: McpToolDefinition[] = [
     description:
       'Inspect Switchyard fleet capabilities: upstreams, virtual tier models, local/cloud egress class, health, and cost per 1k tokens.',
     inputSchema: { type: 'object', properties: {} },
+    annotations: {
+      title: 'Switchyard Fleet Capabilities',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'switchyard_classify_task',
@@ -237,6 +527,13 @@ export const ELUVIX_MCP_TOOLS: McpToolDefinition[] = [
         labels: { type: 'array', items: { type: 'string' } },
       },
       required: ['title'],
+    },
+    annotations: {
+      title: 'Classify Task for Switchyard Tier',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
   {
@@ -253,6 +550,13 @@ export const ELUVIX_MCP_TOOLS: McpToolDefinition[] = [
       },
       required: ['prompt'],
     },
+    annotations: {
+      title: 'Explain Switchyard Route',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'switchyard_recommend_assignee',
@@ -261,11 +565,56 @@ export const ELUVIX_MCP_TOOLS: McpToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        task: { type: 'object' },
-        candidates: { type: 'array', items: { type: 'object' } },
-        topN: { type: 'number' },
+        task: {
+          type: 'object',
+          description: 'Task specification to assign.',
+          properties: {
+            title: { type: 'string' },
+            description: { type: 'string' },
+            priority: { type: 'string', enum: ['critical', 'high', 'medium', 'low'] },
+            labels: { type: 'array', items: { type: 'string' } },
+            sensitivity: { type: 'string', enum: ['public', 'internal', 'confidential'] },
+          },
+          required: ['title'],
+        },
+        candidates: {
+          type: 'array',
+          description: 'Candidate employee agents to evaluate and rank.',
+          items: {
+            type: 'object',
+            properties: {
+              id: { type: 'string' },
+              name: { type: 'string' },
+              role: { type: 'string' },
+              title: { type: 'string' },
+              capabilities: { type: 'string' },
+              adapterType: { type: 'string' },
+              model: { type: 'string' },
+              status: { type: 'string' },
+              budgetMonthlyCents: { type: 'number' },
+              spentMonthlyCents: { type: 'number' },
+              openIssueCount: { type: 'number' },
+              egressPolicy: { type: 'string', enum: ['local-only', 'cloud-ok', 'hybrid'] },
+              supportedModalities: { type: 'array', items: { type: 'string' } },
+              maxTier: {
+                type: 'string',
+                enum: ['fast-local', 'code-specialist', 'heavy-reasoning', 'frontier-verified'],
+              },
+              isEluvixAuto: { type: 'boolean' },
+            },
+            required: ['id', 'name'],
+          },
+        },
+        topN: { type: 'number', description: 'Optional limit on returned recommendations.' },
       },
       required: ['task', 'candidates'],
+    },
+    annotations: {
+      title: 'Recommend Task Assignee',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
 ];
@@ -310,6 +659,176 @@ function mcpTextResult(payload: unknown, isError = false) {
     content: [{ type: 'text', text }],
     ...(isError ? { isError: true } : {}),
   };
+}
+
+/** Resolve the sandbox root directory for local MCP media & TTS outputs. */
+export function resolveMcpMediaSandboxDir(ctx: EluvixMcpContext): string {
+  if (ctx.mediaSandboxDir) return ctx.mediaSandboxDir;
+  if (process.env.ELUVIX_MCP_MEDIA_DIR) return process.env.ELUVIX_MCP_MEDIA_DIR;
+  return path.join(getAppPaths('eluvix').dataDir, 'mcp-media');
+}
+
+function lstatExists(targetPath: string): fs.Stats | null {
+  try {
+    return fs.lstatSync(targetPath);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Confines writes to `sandboxRoot` while defeating `../` traversal, broken symlinks,
+ * and symlinks pointing outside the sandbox root.
+ */
+export function resolveSandboxedWritePath(
+  rawPath: string,
+  sandboxRoot: string,
+  mode: 'file' | 'dir'
+): string {
+  if (!rawPath || typeof rawPath !== 'string' || rawPath.includes('\0')) {
+    throw new Error(`Invalid output path: must be a non-empty string without NUL bytes.`);
+  }
+  const trimmed = rawPath.trim();
+  if (!trimmed) {
+    throw new Error('Invalid output path: path is empty.');
+  }
+
+  fs.mkdirSync(sandboxRoot, { recursive: true, mode: 0o700 });
+  const realRoot = fs.realpathSync(sandboxRoot);
+
+  const candidate = path.isAbsolute(trimmed)
+    ? path.resolve(trimmed)
+    : path.resolve(realRoot, trimmed);
+
+  let anc = candidate;
+  const tailParts: string[] = [];
+  while (true) {
+    const lst = lstatExists(anc);
+    if (lst) {
+      if (lst.isSymbolicLink() && !fs.existsSync(anc)) {
+        throw new Error(`Refusing broken symlink along output path: ${trimmed}`);
+      }
+      break;
+    }
+    const parent = path.dirname(anc);
+    if (parent === anc) break;
+    tailParts.unshift(path.basename(anc));
+    anc = parent;
+  }
+
+  const realAnc = fs.realpathSync(anc);
+  const resolvedCandidate = tailParts.length > 0 ? path.join(realAnc, ...tailParts) : realAnc;
+
+  const insideSandbox =
+    resolvedCandidate === realRoot || resolvedCandidate.startsWith(realRoot + path.sep);
+  if (!insideSandbox) {
+    throw new Error(
+      `Output path "${trimmed}" is outside the Eluvix MCP media sandbox (${realRoot}). Pass a relative path or a path inside ${realRoot}.`
+    );
+  }
+
+  if (mode === 'file') {
+    if (resolvedCandidate === realRoot) {
+      throw new Error('output_path must name a file inside the sandbox, not the sandbox directory itself.');
+    }
+    const existing = lstatExists(resolvedCandidate);
+    if (existing && existing.isDirectory()) {
+      throw new Error(`output_path "${trimmed}" points to an existing directory; pass output_dir instead.`);
+    }
+    fs.mkdirSync(path.dirname(resolvedCandidate), { recursive: true, mode: 0o700 });
+  } else {
+    const existing = lstatExists(resolvedCandidate);
+    if (existing && !existing.isDirectory()) {
+      throw new Error(`output_dir "${trimmed}" points to an existing file.`);
+    }
+    fs.mkdirSync(resolvedCandidate, { recursive: true, mode: 0o700 });
+  }
+
+  return resolvedCandidate;
+}
+
+function isUnderDirectory(target: string, parentDir: string): boolean {
+  const normTarget = target.endsWith(path.sep) ? target : target + path.sep;
+  const normParent = parentDir.endsWith(path.sep) ? parentDir : parentDir + path.sep;
+  return target === parentDir || normTarget.startsWith(normParent);
+}
+
+/**
+ * Safely reads a local audio file for `eluvix_transcribe_or_speak` (`mode: "transcribe"`),
+ * enforcing audio file extension, size <= 25 MiB, regular file check, and blocking sensitive system/config dirs.
+ */
+function readLocalAudioFile(rawPath: string): {
+  bytes: Uint8Array;
+  filename: string;
+  mimeType: string;
+} {
+  if (!rawPath || typeof rawPath !== 'string' || rawPath.includes('\0')) {
+    throw new Error('Argument "audio_path" must be a valid local file path.');
+  }
+  const abs = path.resolve(rawPath.trim());
+  if (!fs.existsSync(abs)) {
+    throw new Error(`Audio file does not exist: ${rawPath}`);
+  }
+  const realPath = fs.realpathSync(abs);
+
+  const deniedDirs = ['/etc', '/proc', '/sys', '/dev'];
+  const configDir = getAppPaths('eluvix').configDir;
+  if (fs.existsSync(configDir)) {
+    try {
+      deniedDirs.push(fs.realpathSync(configDir));
+    } catch {
+      deniedDirs.push(path.resolve(configDir));
+    }
+  }
+  for (const denied of deniedDirs) {
+    if (isUnderDirectory(realPath, denied)) {
+      throw new Error(`Refusing to read audio_path inside restricted directory: ${denied}`);
+    }
+  }
+  const normalizedFwd = realPath.replace(/\\/g, '/');
+  if (/\/(?:\.ssh|\.gnupg|\.aws)(?:\/|$)/.test(normalizedFwd)) {
+    throw new Error('Refusing to read audio_path inside sensitive credential directory.');
+  }
+
+  const stat = fs.statSync(realPath);
+  if (!stat.isFile()) {
+    throw new Error(`audio_path must point to a regular file: ${rawPath}`);
+  }
+  if (stat.size <= 0) {
+    throw new Error(`audio_path file is empty: ${rawPath}`);
+  }
+  if (stat.size > MAX_MCP_TRANSCRIBE_AUDIO_BYTES) {
+    throw new Error(
+      `Audio file at audio_path exceeds the ${MAX_MCP_TRANSCRIBE_AUDIO_BYTES / (1024 * 1024)} MiB audio limit.`
+    );
+  }
+
+  const ext = path.extname(realPath).toLowerCase();
+  const mimeType = ALLOWED_LOCAL_AUDIO_EXTENSIONS[ext];
+  if (!mimeType) {
+    throw new Error(
+      `Unsupported audio extension "${ext || '(none)'}" for audio_path. Supported: ${Object.keys(ALLOWED_LOCAL_AUDIO_EXTENSIONS).join(', ')}.`
+    );
+  }
+
+  const buf = fs.readFileSync(realPath);
+  return {
+    bytes: new Uint8Array(buf),
+    filename: path.basename(realPath),
+    mimeType,
+  };
+}
+
+function inferMediaExtension(item: Record<string, any>): string {
+  const ct = typeof item.content_type === 'string' ? item.content_type.toLowerCase().split(';')[0].trim() : '';
+  if (ct && CONTENT_TYPE_TO_EXT[ct]) {
+    return CONTENT_TYPE_TO_EXT[ct];
+  }
+  if (typeof item.filename === 'string') {
+    const ext = path.extname(item.filename).toLowerCase();
+    if (/^\.[a-z0-9]{2,5}$/.test(ext)) return ext;
+  }
+  return '.png';
 }
 
 /** Strip control characters, trim, and cap a caller-supplied provenance field. */
@@ -463,25 +982,134 @@ async function executeMcpToolCall(
       if (!prompt) {
         return mcpTextResult({ error: 'Argument "prompt" must be a non-empty string.' }, true);
       }
+
+      const rawOutputPath = typeof args.output_path === 'string' && args.output_path.trim()
+        ? args.output_path.trim()
+        : undefined;
+      const rawOutputDir = typeof args.output_dir === 'string' && args.output_dir.trim()
+        ? args.output_dir.trim()
+        : undefined;
+      const wantsFileWrite = Boolean(rawOutputPath || rawOutputDir);
+      const includeInlineImage = args.include_inline_image === true;
+      const requestedN =
+        typeof args.n === 'number' && Number.isFinite(args.n)
+          ? Math.min(4, Math.max(1, Math.floor(args.n)))
+          : undefined;
+
+      if (wantsFileWrite && !ctx.allowLocalFileIo) {
+        return mcpTextResult(
+          {
+            error:
+              'Local file output ("output_path" / "output_dir") is only enabled for local stdio MCP sessions.',
+          },
+          true
+        );
+      }
+
+      if (rawOutputPath && requestedN && requestedN > 1) {
+        return mcpTextResult(
+          { error: 'Argument "output_path" is only valid when n=1; pass "output_dir" for multiple outputs.' },
+          true
+        );
+      }
+
+      const sandboxRoot = resolveMcpMediaSandboxDir(ctx);
+      let validatedTargetPath: string | undefined;
+      let validatedTargetDir: string | undefined;
+      if (wantsFileWrite) {
+        try {
+          if (rawOutputPath) {
+            validatedTargetPath = resolveSandboxedWritePath(rawOutputPath, sandboxRoot, 'file');
+          } else if (rawOutputDir) {
+            validatedTargetDir = resolveSandboxedWritePath(rawOutputDir, sandboxRoot, 'dir');
+          }
+        } catch (err: any) {
+          return mcpTextResult({ error: err?.message || 'Invalid output path' }, true);
+        }
+      }
+
       const res = await ctx.router.routeImageGeneration(
         {
           prompt,
           negative_prompt: typeof args.negative_prompt === 'string' ? args.negative_prompt : undefined,
           size: typeof args.size === 'string' ? args.size : undefined,
+          n: requestedN,
           steps: typeof args.steps === 'number' ? args.steps : undefined,
           cfg: typeof args.cfg === 'number' ? args.cfg : undefined,
+          seed: typeof args.seed === 'number' && Number.isFinite(args.seed) ? Math.floor(args.seed) : undefined,
+          quality: args.quality === 'standard' || args.quality === 'hd' ? args.quality : undefined,
           model: typeof args.model === 'string' ? args.model : undefined,
+          ...(wantsFileWrite || includeInlineImage ? { response_format: 'b64_json' as const } : {}),
         },
         {
           hops: nextHops,
           proxyBaseUrl: ctx.proxyBaseUrl,
           signal: ctx.signal,
+          userId: effectiveScope.userId,
         }
       );
-      const body = await res.json().catch(() => ({}));
+      const body: any = await res.json().catch(() => ({}));
       if (!res.ok) {
         return mcpTextResult({ status: res.status, error: body?.error || 'Media synthesis failed' }, true);
       }
+
+      const items: Array<Record<string, any>> = Array.isArray(body?.data) ? body.data : [];
+      const savedFiles: Array<{ path: string; content_type: string; byte_length: number; filename?: string }> = [];
+      const inlineImages: Array<{ type: 'image'; data: string; mimeType: string }> = [];
+
+      if (wantsFileWrite) {
+        const realRoot = fs.realpathSync(sandboxRoot);
+        const token = crypto.randomBytes(4).toString('hex');
+        const ts = Date.now();
+        for (let idx = 0; idx < items.length; idx++) {
+          const item = items[idx];
+          const b64 = typeof item?.b64_json === 'string' ? item.b64_json : '';
+          if (!b64) continue;
+          const bytes = Buffer.from(b64, 'base64');
+          const contentType =
+            typeof item.content_type === 'string' ? item.content_type : 'image/png';
+          const ext = inferMediaExtension(item);
+          const outPath =
+            validatedTargetPath && idx === 0
+              ? validatedTargetPath
+              : path.join(validatedTargetDir || realRoot, `eluvix_${ts}_${token}_${idx + 1}${ext}`);
+          fs.writeFileSync(outPath, bytes, { mode: 0o600 });
+          savedFiles.push({
+            path: outPath,
+            content_type: contentType,
+            byte_length: bytes.byteLength,
+            filename: item.filename,
+          });
+        }
+      }
+
+      if (includeInlineImage) {
+        for (const item of items) {
+          const b64 = typeof item?.b64_json === 'string' ? item.b64_json : '';
+          const ct = typeof item?.content_type === 'string' ? item.content_type : 'image/png';
+          if (b64 && ct.startsWith('image/')) {
+            inlineImages.push({ type: 'image', data: b64, mimeType: ct });
+          }
+        }
+      }
+
+      if (wantsFileWrite || includeInlineImage) {
+        const sanitizedData = items.map(({ b64_json: _omitted, ...rest }) => rest);
+        const payload = {
+          ...body,
+          data: sanitizedData,
+          ...(wantsFileWrite
+            ? { saved_files: savedFiles, sandbox_root: fs.realpathSync(sandboxRoot) }
+            : {}),
+        };
+        if (inlineImages.length > 0) {
+          return {
+            content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }, ...inlineImages],
+          };
+        }
+        return mcpTextResult(payload);
+      }
+
       return mcpTextResult(body);
     }
 
@@ -492,6 +1120,43 @@ async function executeMcpToolCall(
         if (!text) {
           return mcpTextResult({ error: 'Argument "text" is required when mode="speak".' }, true);
         }
+
+        const rawOutputPath = typeof args.output_path === 'string' && args.output_path.trim()
+          ? args.output_path.trim()
+          : undefined;
+        const rawOutputDir = typeof args.output_dir === 'string' && args.output_dir.trim()
+          ? args.output_dir.trim()
+          : undefined;
+        const wantsFileWrite = Boolean(rawOutputPath || rawOutputDir);
+
+        if (wantsFileWrite && !ctx.allowLocalFileIo) {
+          return mcpTextResult(
+            {
+              error:
+                'Local file output ("output_path" / "output_dir") is only enabled for local stdio MCP sessions.',
+            },
+            true
+          );
+        }
+
+        const sandboxRoot = resolveMcpMediaSandboxDir(ctx);
+        let targetWavPath: string | undefined;
+        if (wantsFileWrite) {
+          try {
+            if (rawOutputPath) {
+              targetWavPath = resolveSandboxedWritePath(rawOutputPath, sandboxRoot, 'file');
+            } else if (rawOutputDir) {
+              const dir = resolveSandboxedWritePath(rawOutputDir, sandboxRoot, 'dir');
+              targetWavPath = path.join(
+                dir,
+                `eluvix_tts_${Date.now()}_${crypto.randomBytes(4).toString('hex')}.wav`
+              );
+            }
+          } catch (err: any) {
+            return mcpTextResult({ error: err?.message || 'Invalid output path' }, true);
+          }
+        }
+
         const res = await ctx.router.routeAudioSpeech(
           {
             input: text,
@@ -510,47 +1175,91 @@ async function executeMcpToolCall(
           return mcpTextResult({ status: res.status, error: errBody }, true);
         }
         const buf = Buffer.from(await res.arrayBuffer());
+        const contentType = res.headers.get('content-type') || 'audio/wav';
+        const upstream = res.headers.get('x-eluvix-upstream') || undefined;
+
+        if (targetWavPath) {
+          fs.writeFileSync(targetWavPath, buf, { mode: 0o600 });
+          return mcpTextResult({
+            mode: 'speak',
+            output_path: targetWavPath,
+            sandbox_root: fs.realpathSync(sandboxRoot),
+            content_type: contentType,
+            upstream,
+            byte_length: buf.byteLength,
+          });
+        }
+
         return mcpTextResult({
           mode: 'speak',
-          content_type: res.headers.get('content-type') || 'audio/wav',
-          upstream: res.headers.get('x-eluvix-upstream') || undefined,
+          content_type: contentType,
+          upstream,
           audio_base64: buf.toString('base64'),
           byte_length: buf.byteLength,
         });
       }
 
       if (mode === 'transcribe') {
-        const b64 = typeof args.audio_base64 === 'string' ? args.audio_base64.trim() : '';
-        if (!b64) {
-          return mcpTextResult(
-            { error: 'Argument "audio_base64" is required when mode="transcribe".' },
-            true
-          );
+        const audioPath = typeof args.audio_path === 'string' && args.audio_path.trim()
+          ? args.audio_path.trim()
+          : undefined;
+        let audioBytes: Uint8Array;
+        let resolvedFilename = typeof args.filename === 'string' && args.filename.trim()
+          ? args.filename.trim()
+          : 'audio.wav';
+        let resolvedMimeType = 'audio/wav';
+
+        if (audioPath) {
+          if (!ctx.allowLocalFileIo) {
+            return mcpTextResult(
+              { error: 'Argument "audio_path" is only enabled for local stdio MCP sessions.' },
+              true
+            );
+          }
+          try {
+            const loaded = readLocalAudioFile(audioPath);
+            audioBytes = loaded.bytes;
+            resolvedFilename = typeof args.filename === 'string' && args.filename.trim()
+              ? args.filename.trim()
+              : loaded.filename;
+            resolvedMimeType = loaded.mimeType;
+          } catch (err: any) {
+            return mcpTextResult({ error: err?.message || 'Failed to read audio_path' }, true);
+          }
+        } else {
+          const b64 = typeof args.audio_base64 === 'string' ? args.audio_base64.trim() : '';
+          if (!b64) {
+            return mcpTextResult(
+              { error: 'Either "audio_path" (stdio) or "audio_base64" is required when mode="transcribe".' },
+              true
+            );
+          }
+          // Hunt-3 L-A12: bound the audio payload before decoding it.
+          const maxB64Chars = Math.ceil((MAX_MCP_TRANSCRIBE_AUDIO_BYTES * 4) / 3) + 4;
+          if (b64.length > maxB64Chars) {
+            return mcpTextResult(
+              {
+                error: `Argument "audio_base64" exceeds the ${MAX_MCP_TRANSCRIBE_AUDIO_BYTES / (1024 * 1024)} MiB audio limit.`,
+              },
+              true
+            );
+          }
+          audioBytes = new Uint8Array(Buffer.from(b64, 'base64'));
+          if (audioBytes.byteLength > MAX_MCP_TRANSCRIBE_AUDIO_BYTES) {
+            return mcpTextResult(
+              {
+                error: `Decoded audio exceeds the ${MAX_MCP_TRANSCRIBE_AUDIO_BYTES / (1024 * 1024)} MiB audio limit.`,
+              },
+              true
+            );
+          }
         }
-        // Hunt-3 L-A12: bound the audio payload before decoding it.
-        const maxB64Chars = Math.ceil((MAX_MCP_TRANSCRIBE_AUDIO_BYTES * 4) / 3) + 4;
-        if (b64.length > maxB64Chars) {
-          return mcpTextResult(
-            {
-              error: `Argument "audio_base64" exceeds the ${MAX_MCP_TRANSCRIBE_AUDIO_BYTES / (1024 * 1024)} MiB audio limit.`,
-            },
-            true
-          );
-        }
-        const audioBytes = new Uint8Array(Buffer.from(b64, 'base64'));
-        if (audioBytes.byteLength > MAX_MCP_TRANSCRIBE_AUDIO_BYTES) {
-          return mcpTextResult(
-            {
-              error: `Decoded audio exceeds the ${MAX_MCP_TRANSCRIBE_AUDIO_BYTES / (1024 * 1024)} MiB audio limit.`,
-            },
-            true
-          );
-        }
+
         const res = await ctx.router.routeAudioTranscription(
           {
             file: audioBytes,
-            filename: typeof args.filename === 'string' ? args.filename : 'audio.wav',
-            mimeType: 'audio/wav',
+            filename: resolvedFilename,
+            mimeType: resolvedMimeType,
             model: typeof args.model === 'string' ? args.model : 'whisper-1',
             language: typeof args.language === 'string' ? args.language : undefined,
           },
@@ -587,15 +1296,309 @@ async function executeMcpToolCall(
       return mcpTextResult(explanation);
     }
 
+    case 'eluvix_list_models': {
+      const shouldProbe = args.probe === true;
+      const includeVirtual = args.include_virtual !== false;
+      const timeoutMs = Math.min(15000, Math.max(500, Number(args.timeout_ms) || 3000));
+      const upstreams = ctx.config.upstreams || [];
+      const hasAgyUpstream = upstreams.some(
+        (u) => u.type === 'antigravity' || u.endpoint?.startsWith('cli://')
+      );
+      const agyCatalog = hasAgyUpstream ? getCachedAntigravityModels() : [];
+
+      let probedByUpstream = new Map<string, string[]>();
+      if (shouldProbe) {
+        const probeResults = await Promise.all(
+          upstreams.map(async (u) => {
+            try {
+              const detected = await detectUpstreamModels(u, timeoutMs);
+              return [u.id, detected] as const;
+            } catch {
+              return [u.id, [] as string[]] as const;
+            }
+          })
+        );
+        probedByUpstream = new Map(probeResults);
+      }
+
+      const modelSet = new Set<string>();
+      if (includeVirtual) {
+        modelSet.add('auto');
+        for (const vm of PAPERCLIP_VIRTUAL_MODELS) {
+          modelSet.add(vm.id);
+        }
+      }
+
+      const upstreamEntries = upstreams.map((u) => {
+        const declared = (u.models || []).filter((m) => m && m !== '*');
+        const detected = probedByUpstream.get(u.id);
+        const effectiveModels = detected && detected.length > 0 ? detected : u.models || [];
+        for (const m of effectiveModels) {
+          if (m && m !== '*') modelSet.add(m);
+        }
+        if (u.type === 'antigravity' || u.endpoint?.startsWith('cli://')) {
+          for (const entry of agyCatalog) {
+            modelSet.add(entry.baseId);
+          }
+        }
+        return {
+          id: u.id,
+          name: u.name,
+          type: u.type,
+          isLocal: isLocalUpstream(u),
+          healthy: globalCircuitBreaker.getState(u.id) !== 'open',
+          priority: u.priority,
+          costPer1kTokens: getEffectiveCostPer1kTokens(u),
+          visionCapable: isVisionCapableUpstream(u),
+          capabilities: u.capabilities || [],
+          models: u.models || [],
+          declaredModels: declared,
+          ...(shouldProbe ? { detectedModels: detected || [] } : {}),
+        };
+      });
+
+      const models = Array.from(modelSet);
+      return mcpTextResult({
+        egress_policy: ctx.config.egressPolicy || 'allow-egress',
+        strategy: ctx.config.switchyard?.strategy || ctx.config.strategy || 'cost-complexity',
+        probed: shouldProbe,
+        upstream_count: upstreamEntries.length,
+        model_count: models.length,
+        models,
+        upstreams: upstreamEntries,
+      });
+    }
+
+    case 'eluvix_privacy_scrub': {
+      if (typeof args.text !== 'string') {
+        return mcpTextResult({ error: 'Argument "text" must be a string.' }, true);
+      }
+      const style =
+        args.redaction_style === 'asterisk' ||
+        args.redaction_style === 'hash' ||
+        args.redaction_style === 'token'
+          ? args.redaction_style
+          : ctx.config.privacyGuard?.redactionStyle || 'token';
+
+      const whitelist = Array.isArray(args.whitelist)
+        ? args.whitelist.map(String)
+        : ctx.config.privacyGuard?.whitelist;
+
+      const pii = scanAndMaskPii(args.text, {
+        ...(ctx.config.privacyGuard || {}),
+        enabled: true,
+        action: 'anonymize',
+        redactionStyle: style,
+        ...(whitelist ? { whitelist } : {}),
+        detectPii: {
+          email: true,
+          ssn: true,
+          creditCard: true,
+          apiKey: true,
+          ipAddress: true,
+          phone: true,
+        },
+      });
+
+      const runInjectionCheck = args.check_injection !== false;
+      const inj = runInjectionCheck
+        ? checkPromptHeuristics(args.text, {
+            ...(ctx.config.promptGuard || {}),
+            enabled: true,
+            threshold: Math.min(ctx.config.promptGuard?.threshold ?? 0.8, 0.8),
+            threatVectors: {
+              instructionOverride: true,
+              danJailbreak: true,
+              systemPromptLeak: true,
+              obfuscation: true,
+              fake_system_token_injection: true,
+              unconditional_compliance: true,
+            },
+          })
+        : { passed: true, score: 0 };
+
+      return mcpTextResult({
+        scrubbed_text: pii.redacted,
+        pii_detected: pii.detected,
+        pii_types: pii.types,
+        redaction_style: style,
+        injection_detected: !inj.passed,
+        injection_rule: inj.matchedRule || null,
+        injection_score: inj.score ?? 0,
+        safe_for_cloud: !pii.detected && inj.passed,
+      });
+    }
+
+    case 'eluvix_embeddings': {
+      const input = args.input;
+      const validInput =
+        (typeof input === 'string' && input.length > 0) ||
+        (Array.isArray(input) && input.length > 0 && input.every((s) => typeof s === 'string'));
+      if (!validInput) {
+        return mcpTextResult(
+          { error: 'Argument "input" must be a non-empty string or non-empty string array.' },
+          true
+        );
+      }
+      const dimensions =
+        typeof args.dimensions === 'number' && Number.isFinite(args.dimensions) && args.dimensions > 0
+          ? Math.floor(args.dimensions)
+          : undefined;
+      const res = await ctx.router.routeEmbeddings(
+        {
+          input,
+          model: typeof args.model === 'string' && args.model.trim() ? args.model.trim() : 'auto',
+          ...(dimensions ? { dimensions } : {}),
+        },
+        {
+          hops: nextHops,
+          scope: effectiveScope,
+          signal: ctx.signal,
+        }
+      );
+      const bodyText = await res.text();
+      let parsed: any = null;
+      try {
+        parsed = JSON.parse(bodyText);
+      } catch {}
+      if (!res.ok) {
+        return mcpTextResult({ status: res.status, error: parsed?.error || bodyText }, true);
+      }
+      return mcpTextResult({
+        ...(parsed && typeof parsed === 'object' ? parsed : { raw: bodyText }),
+        upstream: res.headers.get('x-eluvix-upstream') || undefined,
+        model: res.headers.get('x-eluvix-model') || parsed?.model || undefined,
+      });
+    }
+
+    case 'eluvix_rerank': {
+      const query = typeof args.query === 'string' ? args.query.trim() : '';
+      if (!query) {
+        return mcpTextResult({ error: 'Argument "query" must be a non-empty string.' }, true);
+      }
+      if (!Array.isArray(args.documents) || args.documents.length === 0) {
+        return mcpTextResult({ error: 'Argument "documents" must be a non-empty array.' }, true);
+      }
+      const topN =
+        typeof args.top_n === 'number' && Number.isFinite(args.top_n) && args.top_n > 0
+          ? Math.floor(args.top_n)
+          : undefined;
+      const res = await ctx.router.routeRerank(
+        {
+          query,
+          documents: args.documents,
+          model: typeof args.model === 'string' && args.model.trim() ? args.model.trim() : undefined,
+          top_n: topN,
+        },
+        {
+          userId,
+          signal: ctx.signal,
+        }
+      );
+      const bodyText = await res.text();
+      let parsed: any = null;
+      try {
+        parsed = JSON.parse(bodyText);
+      } catch {}
+      if (!res.ok) {
+        return mcpTextResult({ status: res.status, error: parsed?.error || bodyText }, true);
+      }
+      return mcpTextResult({
+        ...(parsed && typeof parsed === 'object' ? parsed : { raw: bodyText }),
+        rerank_model: res.headers.get('x-eluvix-rerank-model') || undefined,
+      });
+    }
+
+    case 'eluvix_run_eval': {
+      const requestedId =
+        typeof args.suite_id === 'string' && args.suite_id.trim()
+          ? args.suite_id.trim()
+          : STARTER_GOLDEN_EVAL_SUITES[0].id!;
+      const suite = STARTER_GOLDEN_EVAL_SUITES.find((s) => s.id === requestedId);
+      if (!suite) {
+        return mcpTextResult(
+          {
+            error: `Unknown eval suite_id: "${requestedId}".`,
+            available_suites: STARTER_GOLDEN_EVAL_SUITES.map((s) => ({
+              id: s.id,
+              name: s.name,
+              cases: s.cases.length,
+            })),
+          },
+          true
+        );
+      }
+      const mode = args.mode === 'live' ? 'live' : 'dry-run';
+      const report = await runEvalSuite(suite, ctx.config, {
+        mode,
+        scope: effectiveScope,
+        signal: ctx.signal,
+      });
+      return mcpTextResult(report);
+    }
+
     case 'eluvix_memory_query': {
       const query = typeof args.query === 'string' ? args.query.trim() : '';
       if (!query) {
         return mcpTextResult({ error: 'Argument "query" must be a non-empty string.' }, true);
       }
       const topK = Math.min(25, Math.max(1, Number(args.top_k) || 5));
-      const items = searchMemoryItems(query, userId, topK);
+
+      const configuredProvider = ctx.config.memory?.provider;
+      if (configuredProvider && configuredProvider !== 'builtin') {
+        try {
+          const provider = createContextProvider(ctx.config.memory);
+          const recall = await provider.recall(
+            query,
+            effectiveScope,
+            Math.max(256, topK * 250),
+            ctx.signal
+          );
+          const sliced = recall.blocks.slice(0, topK);
+          return mcpTextResult({
+            user_id: userId,
+            provider: recall.provider,
+            count: sliced.length,
+            memories: sliced.map((b, idx) => ({
+              id: idx + 1,
+              uri: b.uri,
+              level: b.level || 'L1',
+              content: b.text,
+              score: b.score,
+            })),
+          });
+        } catch (err: any) {
+          const fallbackItems = searchMemoryItems(query, userId, topK);
+          return mcpTextResult({
+            user_id: userId,
+            provider: 'builtin',
+            fallback_from: configuredProvider,
+            fallback_reason: err?.message || 'External memory provider unavailable',
+            count: fallbackItems.length,
+            memories: fallbackItems.map((i) => ({
+              id: i.id,
+              uri: i.uri,
+              level: i.level,
+              content: i.content,
+              score: i.score,
+              created_at: i.created_at,
+            })),
+          });
+        }
+      }
+
+      let items = searchMemoryItems(query, userId, topK);
+      const retentionDays = ctx.config.memory?.retentionDays;
+      if (typeof retentionDays === 'number' && retentionDays > 0) {
+        const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
+        items = items.filter((item) => {
+          const created = Date.parse(item.created_at);
+          return Number.isNaN(created) || created >= cutoff;
+        });
+      }
       return mcpTextResult({
         user_id: userId,
+        provider: 'builtin',
         count: items.length,
         memories: items.map((i) => ({
           id: i.id,
@@ -634,10 +1637,11 @@ async function executeMcpToolCall(
 
     case 'eluvix_cluster_telemetry': {
       const windowHours = Math.min(720, Math.max(1, Number(args.window_hours) || 24));
-      const spendUsd = getRollingSpendUsd(windowHours * 3600 * 1000);
+      const spendUsd = getRollingSpendUsd(windowHours, userId);
       const vram = getVramArbiterStats();
       const banditArms = listBanditArms();
       return mcpTextResult({
+        user_id: userId,
         egress_policy: ctx.config.egressPolicy || 'allow-egress',
         strategy: ctx.config.switchyard?.strategy || ctx.config.strategy || 'cost-complexity',
         rolling_spend_usd: Number(spendUsd.toFixed(6)),
@@ -741,6 +1745,16 @@ async function executeMcpToolCall(
   }
 }
 
+export function negotiateMcpProtocolVersion(requested?: unknown): string {
+  if (
+    typeof requested === 'string' &&
+    (SUPPORTED_MCP_PROTOCOL_VERSIONS as readonly string[]).includes(requested)
+  ) {
+    return requested;
+  }
+  return ELUVIX_MCP_PROTOCOL_VERSION;
+}
+
 export async function handleEluvixMcpMessage(
   message: JsonRpcRequest,
   ctx: EluvixMcpContext
@@ -760,11 +1774,12 @@ export async function handleEluvixMcpMessage(
   try {
     switch (message.method) {
       case 'initialize': {
+        const protocolVersion = negotiateMcpProtocolVersion(message.params?.protocolVersion);
         return {
           jsonrpc: '2.0',
           id: reqId,
           result: {
-            protocolVersion: ELUVIX_MCP_PROTOCOL_VERSION,
+            protocolVersion,
             capabilities: {
               tools: { listChanged: false },
               resources: { subscribe: false, listChanged: false },
@@ -773,6 +1788,7 @@ export async function handleEluvixMcpMessage(
               name: 'eluvix-sovereign-ai-os',
               version: '1.0.23',
             },
+            instructions: ELUVIX_MCP_INSTRUCTIONS,
           },
         };
       }

@@ -9,7 +9,7 @@ import {
   resetVramArbiterStats,
 } from '@eluvix/router-core';
 import { saveConfig } from '@/lib/router';
-import { GET as mcpGet, POST as mcpPost } from '@/app/api/v1/mcp/route';
+import { GET as mcpGet, POST as mcpPost, DELETE as mcpDelete } from '@/app/api/v1/mcp/route';
 import { POST as evalsRunPost } from '@/app/api/v1/evals/run/route';
 import { GET as metricsGet } from '@/app/api/v1/metrics/route';
 import { GET as observabilityGet } from '@/app/api/v1/observability/route';
@@ -123,6 +123,69 @@ describe('Wave 3 Next.js & Desktop Parity: /api/v1/mcp, /api/v1/evals/run & VRAM
       })
     );
     expect(loopRes.status).toBe(429);
+
+    // Streamable-HTTP spec compliance: GET text/event-stream and DELETE return 405 with Allow: POST
+    const sseGetRes = await mcpGet(
+      new Request('http://localhost:3588/api/v1/mcp', {
+        headers: {
+          'x-api-key': aliceKey.key,
+          Accept: 'text/event-stream',
+        },
+      })
+    );
+    expect(sseGetRes.status).toBe(405);
+    expect(sseGetRes.headers.get('allow')).toBe('POST');
+
+    const delRes = await mcpDelete(
+      new Request('http://localhost:3588/api/v1/mcp', {
+        method: 'DELETE',
+        headers: { 'x-api-key': aliceKey.key },
+      })
+    );
+    expect(delRes.status).toBe(405);
+
+    // HTTP callers cannot read/write local files via audio_path or output_path
+    const httpOutputPathRes = await mcpPost(
+      new Request('http://localhost:3588/api/v1/mcp', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': aliceKey.key,
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 101,
+          method: 'tools/call',
+          params: {
+            name: 'eluvix_generate_media',
+            arguments: { prompt: 'sunset', output_path: 'sunset.png' },
+          },
+        }),
+      })
+    );
+    const httpOutputJson = await httpOutputPathRes.json();
+    expect(httpOutputJson.result.isError).toBe(true);
+
+    const httpAudioPathRes = await mcpPost(
+      new Request('http://localhost:3588/api/v1/mcp', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': aliceKey.key,
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 102,
+          method: 'tools/call',
+          params: {
+            name: 'eluvix_transcribe_or_speak',
+            arguments: { mode: 'transcribe', audio_path: '/tmp/test.wav' },
+          },
+        }),
+      })
+    );
+    const httpAudioJson = await httpAudioPathRes.json();
+    expect(httpAudioJson.result.isError).toBe(true);
   });
 
   it('runs /api/v1/evals/run against configOverride, blocks SSRF IMDS overrides, enforces readonly RBAC, and exposes VRAM metrics', async () => {
@@ -257,6 +320,24 @@ describe('Wave 3 Next.js & Desktop Parity: /api/v1/mcp, /api/v1/evals/run & VRAM
       expect(mcpRes.status).toBe(200);
       const mcpJson = await mcpRes.json();
       expect(mcpJson.result.tools.length).toBeGreaterThanOrEqual(7);
+
+      const desktopSseGet = await fetch(`http://127.0.0.1:${port}/v1/mcp`, {
+        method: 'GET',
+        headers: {
+          [DESKTOP_TOKEN_HEADER]: token,
+          Accept: 'text/event-stream',
+        },
+      });
+      expect(desktopSseGet.status).toBe(405);
+      expect(desktopSseGet.headers.get('allow')).toBe('POST');
+
+      const desktopDel = await fetch(`http://127.0.0.1:${port}/v1/mcp`, {
+        method: 'DELETE',
+        headers: {
+          [DESKTOP_TOKEN_HEADER]: token,
+        },
+      });
+      expect(desktopDel.status).toBe(405);
 
       const evalRes = await fetch(`http://127.0.0.1:${port}/v1/evals/run`, {
         method: 'POST',

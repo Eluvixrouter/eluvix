@@ -1,0 +1,31 @@
+{
+  "name": "eluvix",
+  "displayName": "Eluvix Sovereign AI OS",
+  "version": "1.0.23",
+  "description": "Route prompts to $0.00 local models and frontier agents, scrub PII/prompt-injections, synthesize local ComfyUI media and speech, embed & rerank, run Switchyard Golden Evals, and query/store T5-gated sovereign memories.",
+  "author": {
+    "name": "Eluvix"
+  },
+  "homepage": "https://github.com/Eluvixrouter/eluvix",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Eluvixrouter/eluvix"
+  },
+  "license": "MIT",
+  "keywords": [
+    "eluvix",
+    "switchyard",
+    "local-llm",
+    "privacy-guard",
+    "comfyui",
+    "mcp",
+    "memory",
+    "evals"
+  ],
+  "suggestedPrompts": [
+    "Run eluvix_explain_route on a multi-step architecture prompt to verify Switchyard routing at $0.00 cost.",
+    "Use eluvix_privacy_scrub to redact secrets and PII before sending workspace text externally.",
+    "Delegate a local coding subtask via eluvix_route_chat and persist the decision with eluvix_memory_store.",
+    "Synthesize a local image into the Eluvix media sandbox using eluvix_generate_media with output_dir."
+  ]
+}

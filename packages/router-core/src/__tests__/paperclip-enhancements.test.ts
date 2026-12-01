@@ -403,6 +403,16 @@ describe('Paperclip v2.1 Enhancements (#1, #4, #5, #6, #7, #8, #9)', () => {
       success: true,
       costUsd: 5.0,
     });
+    logRequest({
+      model: 'gpt-4o',
+      upstream_id: 'cloud-openai',
+      status: 200,
+      duration_ms: 100,
+      cost_usd: 5.0,
+      user_id: 'forecast-user',
+      pc_agent_id: 'ag-rust',
+      pc_company_id: 'comp-a',
+    });
     registerAlertWebhook({
       name: 'Budget Forecast Hook',
       url: 'http://127.0.0.1:49997/forecast-hook',
