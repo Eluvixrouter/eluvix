@@ -22,24 +22,42 @@ export interface DockerStatusResponse {
 }
 
 let cachedStatus: DockerStatusResponse | null = null;
+let cachedStatusJson: string | null = null;
+let fetchInFlight: Promise<void> | null = null;
 const subscribers: Set<(status: DockerStatusResponse | null) => void> = new Set();
 let pollTimer: NodeJS.Timeout | null = null;
 export const DEFAULT_DOCKER_POLL_INTERVAL = 5000;
 let activeInterval = DEFAULT_DOCKER_POLL_INTERVAL;
 
 async function fetchStatus() {
-  try {
-    const res = await fetch('/api/v1/docker/status');
-    const data = await res.json();
-    cachedStatus = {
-      ...data,
-      dockerAvailable: data.dockerAvailable ?? data.running,
-      containers: data.containers ?? data.services?.filter((s: any) => s.running).map((s: any) => s.container) ?? [],
-    };
-    subscribers.forEach(sub => sub(cachedStatus));
-  } catch (err) {
-    console.error('Failed to fetch Docker status:', err);
-  }
+  if (fetchInFlight) return fetchInFlight;
+
+  fetchInFlight = (async () => {
+    try {
+      const res = await fetch('/api/v1/docker/status');
+      const data = await res.json();
+      const nextStatus: DockerStatusResponse = {
+        ...data,
+        dockerAvailable: data.dockerAvailable ?? data.running,
+        containers: data.containers ?? data.services?.filter((s: any) => s.running).map((s: any) => s.container) ?? [],
+      };
+      const nextJson = JSON.stringify(nextStatus);
+      // Skip subscriber notifications when the serialized payload is identical
+      // so unchanged 3s/5s polls do not re-render every canvas node.
+      if (nextJson === cachedStatusJson) {
+        return;
+      }
+      cachedStatus = nextStatus;
+      cachedStatusJson = nextJson;
+      subscribers.forEach(sub => sub(cachedStatus));
+    } catch (err) {
+      console.error('Failed to fetch Docker status:', err);
+    } finally {
+      fetchInFlight = null;
+    }
+  })();
+
+  return fetchInFlight;
 }
 
 function startPolling(intervalMs: number) {
@@ -73,6 +91,23 @@ export function stopDockerStatusPolling() {
 
 export function getActiveDockerPollInterval() {
   return activeInterval;
+}
+
+export function subscribeDockerStatus(listener: (status: DockerStatusResponse | null) => void): () => void {
+  subscribers.add(listener);
+  return () => {
+    subscribers.delete(listener);
+  };
+}
+
+export function refreshDockerStatus(): Promise<void> {
+  return fetchStatus();
+}
+
+export function resetDockerStatusCache(): void {
+  cachedStatus = null;
+  cachedStatusJson = null;
+  fetchInFlight = null;
 }
 
 export function useDockerStatus(pollingInterval = DEFAULT_DOCKER_POLL_INTERVAL) {

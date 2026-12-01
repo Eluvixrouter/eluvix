@@ -7,6 +7,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import next from 'next';
 import { getOrCreateLocalCert, getOrCreateAuthConfig } from '@eluvix/router-core';
+import { resolveSafeRedirectHost } from './src/lib/redirect-host.mjs';
 
 // The startup banner must print the Next.js version actually installed,
 // not a hardcoded string that rots (audit hunt-3 C-L9: it printed 14.2.35
@@ -156,6 +157,10 @@ function parsePortEnv(raw, fallback, name) {
 }
 
 const nextAuthParsed = parseNextAuthUrl();
+const normalizedNextAuthHost =
+  nextAuthParsed?.hostname && nextAuthParsed.hostname !== '0.0.0.0'
+    ? nextAuthParsed.hostname.replace(/^\[|\]$/g, '').toLowerCase()
+    : null;
 const httpsPort = process.env.PORT
   ? parsePortEnv(process.env.PORT, 3588, 'PORT')
   : nextAuthParsed?.port
@@ -223,16 +228,23 @@ async function startServer() {
     const httpsServer = createHttpsServer(
       { key: certs.key, cert: certs.cert },
       (req, res) => {
-        // Redirect localhost to 127.0.0.1 to avoid NextAuth host mismatch issues
-        if (req.headers.host && req.headers.host.startsWith('localhost:')) {
-          const safePath = sanitizeRedirectPath(req.url);
-          const redirectUrl = `https://${hostname}:${currentPort}${safePath}`;
-          res.writeHead(301, {
-            Location: redirectUrl,
-            'Content-Type': 'text/html'
+        // Redirect localhost to the canonical bind/NEXTAUTH_URL host to avoid NextAuth host mismatch issues
+        if (req.headers.host && (req.headers.host === 'localhost' || req.headers.host.startsWith('localhost:'))) {
+          const redirectHost = resolveSafeRedirectHost({
+            hostHeader: req.headers.host,
+            bindHost: hostname,
+            nextAuthHost: normalizedNextAuthHost,
           });
-          res.end(`Redirecting to <a href="${escapeHtml(redirectUrl)}">${hostname}</a>...\n`);
-          return;
+          if (redirectHost !== 'localhost') {
+            const safePath = sanitizeRedirectPath(req.url);
+            const redirectUrl = `https://${redirectHost}:${currentPort}${safePath}`;
+            res.writeHead(301, {
+              Location: redirectUrl,
+              'Content-Type': 'text/html'
+            });
+            res.end(`Redirecting to <a href="${escapeHtml(redirectUrl)}">${escapeHtml(redirectHost)}</a>...\n`);
+            return;
+          }
         }
 
         if (!req.headers['x-forwarded-proto']) {
@@ -270,10 +282,11 @@ async function startServer() {
         return;
       }
 
-      const rawHost = (req.headers.host || '').split(':')[0].toLowerCase();
-      const safeHost = (rawHost === 'localhost' || rawHost === '127.0.0.1' || rawHost === '::1' || rawHost === hostname)
-        ? (rawHost === 'localhost' ? hostname : rawHost)
-        : hostname;
+      const safeHost = resolveSafeRedirectHost({
+        hostHeader: req.headers.host,
+        bindHost: hostname,
+        nextAuthHost: normalizedNextAuthHost,
+      });
       const safePath = sanitizeRedirectPath(req.url);
       const redirectUrl = `https://${safeHost}:${currentPort}${safePath}`;
       res.writeHead(308, {
@@ -288,10 +301,11 @@ async function startServer() {
     httpServer.headersTimeout = 65000;
 
     httpServer.on('upgrade', (req, socket) => {
-      const rawHost = (req.headers.host || '').split(':')[0].toLowerCase();
-      const safeHost = (rawHost === 'localhost' || rawHost === '127.0.0.1' || rawHost === '::1' || rawHost === hostname)
-        ? (rawHost === 'localhost' ? hostname : rawHost)
-        : hostname;
+      const safeHost = resolveSafeRedirectHost({
+        hostHeader: req.headers.host,
+        bindHost: hostname,
+        nextAuthHost: normalizedNextAuthHost,
+      });
       const safePath = sanitizeRedirectPath(req.url);
       const redirectUrl = `wss://${safeHost}:${currentPort}${safePath}`;
       socket.write(`HTTP/1.1 308 Permanent Redirect\r\nLocation: ${redirectUrl}\r\nConnection: close\r\n\r\n`);
