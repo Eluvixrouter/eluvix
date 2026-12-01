@@ -20,6 +20,40 @@ try {
 }
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// Load .env / .env.local from apps/nextjs and the monorepo root before
+// resolving bind host, port, or auth settings (Next.js's own env loader
+// runs later inside next()). Existing process.env values take precedence.
+function loadEnvFiles() {
+  const dirs = [__dirname, path.resolve(__dirname, '..', '..')];
+  const files = ['.env.local', '.env'];
+  for (const dir of dirs) {
+    for (const file of files) {
+      const envPath = path.join(dir, file);
+      if (!fs.existsSync(envPath)) continue;
+      try {
+        const content = fs.readFileSync(envPath, 'utf8');
+        for (const rawLine of content.split(/\r?\n/)) {
+          const line = rawLine.trim();
+          if (!line || line.startsWith('#')) continue;
+          const eqIdx = line.indexOf('=');
+          if (eqIdx <= 0) continue;
+          const key = line.slice(0, eqIdx).trim().replace(/^export\s+/, '');
+          if (!key || process.env[key] !== undefined) continue;
+          let val = line.slice(eqIdx + 1).trim();
+          if (
+            (val.startsWith('"') && val.endsWith('"')) ||
+            (val.startsWith("'") && val.endsWith("'"))
+          ) {
+            val = val.slice(1, -1);
+          }
+          process.env[key] = val;
+        }
+      } catch {}
+    }
+  }
+}
+loadEnvFiles();
 // Captured before getOrCreateAuthConfig() propagates the stored password
 // into process.env — this is the value the OPERATOR actually set.
 const operatorAdminPassword = process.env.ADMIN_PASSWORD;
@@ -69,9 +103,23 @@ if (operatorAdminPassword && operatorAdminPassword.length < 16) {
   );
 }
 
+function parseNextAuthUrl() {
+  const raw = process.env.NEXTAUTH_URL;
+  if (!raw) return null;
+  try {
+    return new URL(raw);
+  } catch {
+    return null;
+  }
+}
+
 function resolveHost() {
   const envHost = process.env.ELUVIX_HOST;
   if (envHost) return envHost;
+  const nextAuthUrl = parseNextAuthUrl();
+  if (nextAuthUrl?.hostname && nextAuthUrl.hostname !== '0.0.0.0') {
+    return nextAuthUrl.hostname.replace(/^\[|\]$/g, '');
+  }
   const raw = process.env.HOSTNAME || '';
   // Fall back to loopback if HOSTNAME is empty, '0.0.0.0', or a Docker hex container ID
   if (!raw || /^[0-9a-f]{12,}$/i.test(raw) || raw === '0.0.0.0') {
@@ -107,11 +155,17 @@ function parsePortEnv(raw, fallback, name) {
   return n;
 }
 
-const httpsPort = parsePortEnv(process.env.PORT, 3588, 'PORT');
+const nextAuthParsed = parseNextAuthUrl();
+const httpsPort = process.env.PORT
+  ? parsePortEnv(process.env.PORT, 3588, 'PORT')
+  : nextAuthParsed?.port
+    ? parsePortEnv(nextAuthParsed.port, 3588, 'NEXTAUTH_URL port')
+    : 3588;
 // HTTP redirect port (default 3580, or customizable via HTTP_PORT)
 const httpPort = parsePortEnv(process.env.HTTP_PORT, 3580, 'HTTP_PORT');
 
-if (!process.env.NEXTAUTH_URL) {
+const userProvidedNextAuthUrl = Boolean(process.env.NEXTAUTH_URL);
+if (!userProvidedNextAuthUrl) {
   process.env.NEXTAUTH_URL = `https://${hostname}:${httpsPort}`;
 }
 
@@ -269,7 +323,9 @@ async function startServer() {
     });
 
     gateServer.listen(currentPort, hostname, () => {
-      process.env.NEXTAUTH_URL = `https://${hostname}:${currentPort}`;
+      if (!userProvidedNextAuthUrl) {
+        process.env.NEXTAUTH_URL = `https://${hostname}:${currentPort}`;
+      }
 
       console.log(`\n  ▲ Next.js ${nextVersion}`);
       console.log(`  - Local:        https://${hostname}:${currentPort}`);
@@ -332,7 +388,9 @@ async function startServer() {
     });
 
     server.listen(currentHttpPort, hostname, () => {
-      process.env.NEXTAUTH_URL = `http://${hostname}:${currentHttpPort}`;
+      if (!userProvidedNextAuthUrl) {
+        process.env.NEXTAUTH_URL = `http://${hostname}:${currentHttpPort}`;
+      }
       console.log(`\n  ▲ Next.js ${nextVersion}`);
       console.log(`  - Local:        http://${hostname}:${currentHttpPort}`);
       console.log(`  - TLS:          Disabled (loopback bind only — plaintext HTTP is confined to this machine; install mkcert for TLS)`);
