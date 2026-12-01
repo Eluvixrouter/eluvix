@@ -202,7 +202,19 @@ const handle = app.getRequestHandler();
 async function startServer() {
   await app.prepare();
 
-  const certs = getOrCreateLocalCert(['localhost', '127.0.0.1', '::1', 'eluvix.local']);
+  const certDomains = Array.from(
+    new Set(
+      [
+        'localhost',
+        '127.0.0.1',
+        '::1',
+        'eluvix.local',
+        hostname,
+        nextAuthParsed?.hostname?.replace(/^\[|\]$/g, ''),
+      ].filter((d) => d && d !== '0.0.0.0')
+    )
+  );
+  const certs = getOrCreateLocalCert(certDomains);
 
   if (certs) {
     let currentPort = httpsPort;
