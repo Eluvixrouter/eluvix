@@ -8,11 +8,17 @@ function isLocalOrigin(origin: string): boolean {
   try {
     const url = new URL(origin);
     const host = url.hostname.replace(/^\[|\]$/g, '');
+    const configuredHosts = new Set(['localhost', '127.0.0.1', '::1', 'eluvix.local']);
+    for (const raw of [process.env.NEXTAUTH_URL, process.env.BIND_HOST, process.env.ELUVIX_HOST]) {
+      if (!raw) continue;
+      try {
+        const h = raw.includes('://') ? new URL(raw).hostname : raw;
+        const clean = h.replace(/^\[|\]$/g, '');
+        if (clean) configuredHosts.add(clean);
+      } catch {}
+    }
     return (
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host === '::1' ||
-      host === 'eluvix.local' ||
+      configuredHosts.has(host) ||
       url.protocol === 'app:' ||
       url.protocol === 'vscode-webview:'
     );
