@@ -52,7 +52,7 @@ export default function RoutingEditorPage() {
   return (
     <div className="w-full h-screen flex flex-col bg-slate-950 text-slate-100 overflow-hidden font-sans">
       {/* Top Navigation Bar */}
-      <header className="px-6 py-3.5 border-b border-slate-800 bg-slate-900/90 flex justify-between items-center z-20">
+      <header className="px-6 py-3 border-b border-slate-800 bg-slate-900/90 flex flex-wrap justify-between items-center gap-2 z-20 shrink-0">
         <div className="flex items-center gap-4">
           <Link
             href="/"
@@ -77,7 +77,7 @@ export default function RoutingEditorPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="hidden xl:flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800/80 border border-slate-700/80 text-[11px] text-slate-300 font-mono" title={`Layouts directory: ${layoutsDir}`}>
             <span>📁</span>
             <span className="max-w-[200px] truncate">{layoutsDir}</span>

@@ -2591,13 +2591,13 @@ export default function RoutingEditor() {
         {/* Canvas Area */}
         <div className="flex-1 relative flex flex-col min-w-0" ref={reactFlowWrapper}>
           {/* Top Canvas Toolbar */}
-          <div className="h-12 bg-slate-900 border-b border-slate-800 px-4 flex items-center justify-between z-10 shrink-0">
+          <div className="min-h-12 py-1.5 bg-slate-900 border-b border-slate-800 px-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 z-10 shrink-0">
             {/* Left: Current Layout Info */}
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
               <button
                 type="button"
                 onClick={() => setIsLayoutBrowserOpen(true)}
-                className="flex items-center gap-2 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 hover:text-white rounded-lg border border-slate-700 text-xs font-semibold transition"
+                className="flex items-center gap-2 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 hover:text-white rounded-lg border border-slate-700 text-xs font-semibold transition whitespace-nowrap shrink-0"
                 title="Browse and load layouts"
               >
                 <span>📂</span>
@@ -2629,7 +2629,7 @@ export default function RoutingEditor() {
                 <button
                   type="button"
                   onClick={() => setShowDiagnosticsPopover(!showDiagnosticsPopover)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-mono transition ${
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-mono transition whitespace-nowrap shrink-0 ${
                     graphDiagnostics.diagnostics.some((d) => d.severity === 'error')
                       ? 'bg-red-950/70 border-red-500/60 text-red-300'
                       : graphDiagnostics.diagnostics.length > 0
@@ -2712,14 +2712,14 @@ export default function RoutingEditor() {
             </div>
 
             {/* Right: Layout Operations */}
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
               {/* Undo / Redo History */}
-              <div className="hidden md:flex items-center rounded-lg border border-slate-700 bg-slate-800/80 overflow-hidden">
+              <div className="hidden md:flex items-center rounded-lg border border-slate-700 bg-slate-800/80 overflow-hidden shrink-0">
                 <button
                   type="button"
                   onClick={handleUndo}
                   disabled={!graphHistory.canUndo}
-                  className="px-2 py-1.5 text-xs text-slate-200 hover:bg-slate-700 disabled:opacity-35 disabled:hover:bg-transparent transition font-mono"
+                  className="px-2 py-1.5 text-xs text-slate-200 hover:bg-slate-700 disabled:opacity-35 disabled:hover:bg-transparent transition font-mono whitespace-nowrap"
                   title={
                     graphHistory.canUndo
                       ? `Undo: ${graphHistory.undoLabel} (Ctrl+Z / Cmd+Z)`
@@ -2733,7 +2733,7 @@ export default function RoutingEditor() {
                   type="button"
                   onClick={handleRedo}
                   disabled={!graphHistory.canRedo}
-                  className="px-2 py-1.5 text-xs text-slate-200 hover:bg-slate-700 disabled:opacity-35 disabled:hover:bg-transparent transition font-mono"
+                  className="px-2 py-1.5 text-xs text-slate-200 hover:bg-slate-700 disabled:opacity-35 disabled:hover:bg-transparent transition font-mono whitespace-nowrap"
                   title={
                     graphHistory.canRedo
                       ? `Redo: ${graphHistory.redoLabel} (Ctrl+Shift+Z / Cmd+Shift+Z)`
@@ -2748,7 +2748,7 @@ export default function RoutingEditor() {
               <button
                 type="button"
                 onClick={handleAutoLayout}
-                className="px-2.5 py-1.5 rounded-lg text-xs font-medium transition hidden lg:inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-white"
+                className="px-2.5 py-1.5 rounded-lg text-xs font-medium transition hidden lg:inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-white whitespace-nowrap"
                 title="Auto-Layout DAG into semantic ranks & minimize edge crossings (Ctrl+Shift+L / ⇧⌘L)"
               >
                 <span>✨</span>
@@ -2759,7 +2759,7 @@ export default function RoutingEditor() {
               <button
                 type="button"
                 onClick={() => setIsSimulatorOpen((v) => !v)}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition hidden lg:inline-flex items-center gap-1 border ${
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition hidden lg:inline-flex items-center gap-1 border whitespace-nowrap ${
                   isSimulatorOpen || simulatedExplanation
                     ? 'bg-emerald-600/30 border-emerald-400 text-emerald-200 shadow-sm'
                     : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200 hover:text-white'
@@ -2774,7 +2774,7 @@ export default function RoutingEditor() {
               <button
                 type="button"
                 onClick={() => setIsEvalGateOpen((v) => !v)}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition hidden lg:inline-flex items-center gap-1 border ${
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition hidden lg:inline-flex items-center gap-1 border whitespace-nowrap ${
                   isEvalGateOpen
                     ? 'bg-violet-600/30 border-violet-400 text-violet-200 shadow-sm'
                     : lastEvalResult && !lastEvalResult.passed
@@ -2791,7 +2791,7 @@ export default function RoutingEditor() {
               <button
                 type="button"
                 onClick={() => setIsCommandPaletteOpen(true)}
-                className="px-2 py-1.5 rounded-lg text-xs font-mono transition hidden md:inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 hover:text-white"
+                className="px-2 py-1.5 rounded-lg text-xs font-mono transition hidden md:inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 hover:text-white whitespace-nowrap"
                 title="Open Spotlight Command Palette (Ctrl+K / Cmd+K)"
               >
                 <span>🔎</span>
@@ -2801,7 +2801,7 @@ export default function RoutingEditor() {
               <button
                 type="button"
                 onClick={() => setLiveTelemetryEnabled(!liveTelemetryEnabled)}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition hidden 2xl:inline-flex items-center gap-1.5 border ${
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition hidden 2xl:inline-flex items-center gap-1.5 border whitespace-nowrap ${
                   liveTelemetryEnabled
                     ? 'bg-sky-600/30 border-sky-400 text-sky-200 shadow-sm'
                     : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-300'
@@ -2815,7 +2815,7 @@ export default function RoutingEditor() {
               <button
                 type="button"
                 onClick={handleSyncFromLiveConfig}
-                className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg border border-slate-700 text-xs font-medium transition hidden 2xl:inline-flex items-center gap-1"
+                className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg border border-slate-700 text-xs font-medium transition hidden 2xl:inline-flex items-center gap-1 whitespace-nowrap"
                 title="Decompile live eluvix.json configuration onto canvas"
               >
                 <span>🔄</span>
@@ -2824,7 +2824,7 @@ export default function RoutingEditor() {
               <button
                 type="button"
                 onClick={handleFastSave}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 whitespace-nowrap ${
                   isDirty
                     ? 'bg-amber-600 hover:bg-amber-500 text-white shadow-sm'
                     : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'
@@ -2839,7 +2839,7 @@ export default function RoutingEditor() {
               <button
                 type="button"
                 onClick={() => setIsSaveAsOpen(true)}
-                className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg border border-slate-700 text-xs font-medium transition"
+                className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg border border-slate-700 text-xs font-medium transition whitespace-nowrap"
                 title="Save copy with a new name"
               >
                 Save As...
@@ -2850,7 +2850,7 @@ export default function RoutingEditor() {
               <button
                 type="button"
                 onClick={handleNewCanvas}
-                className="px-2.5 py-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg text-xs transition hidden sm:inline-flex"
+                className="px-2.5 py-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg text-xs transition hidden sm:inline-flex whitespace-nowrap"
                 title="Create a new clean canvas"
               >
                 ➕ New
@@ -2859,14 +2859,14 @@ export default function RoutingEditor() {
               <button
                 type="button"
                 onClick={handleExportJson}
-                className="px-2.5 py-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg text-xs transition hidden xl:inline-flex"
+                className="px-2.5 py-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg text-xs transition hidden xl:inline-flex whitespace-nowrap"
                 title="Export Layout JSON to disk"
               >
                 ⬇️ Export
               </button>
 
               <label
-                className="px-2.5 py-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg text-xs transition cursor-pointer hidden xl:inline-flex"
+                className="px-2.5 py-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg text-xs transition cursor-pointer hidden xl:inline-flex whitespace-nowrap"
                 title="Import Layout JSON from disk"
               >
                 ⬆️ Import
@@ -2883,7 +2883,7 @@ export default function RoutingEditor() {
               <button
                 type="button"
                 onClick={onApplyToRouter}
-                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition shadow-sm flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
                 title={nodes.length === 0 ? 'Add at least one node to the canvas before applying' : 'Compile graph & deploy live router configuration'}
                 disabled={nodes.length === 0}
               >
