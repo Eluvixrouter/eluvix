@@ -70,7 +70,7 @@ export default function ConfiguratorPage() {
   const [protocol, setProtocol] = useState<'https' | 'http'>('https');
   const [showApiKey, setShowApiKey] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'opencode' | 'continue' | 'cursor' | 'aider' | 'cline' | 'python' | 'env' | 'keys'>('opencode');
+  const [activeTab, setActiveTab] = useState<'opencode' | 'continue' | 'cursor' | 'cai' | 'cline' | 'python' | 'env' | 'keys'>('opencode');
   const [scopedKeys, setScopedKeys] = useState<ScopedApiKeyEntry[]>([]);
   const [keysLoading, setKeysLoading] = useState(false);
   const [keysError, setKeysError] = useState<string | null>(null);
@@ -414,14 +414,14 @@ export default function ConfiguratorPage() {
     return JSON.stringify({ models }, null, 2);
   }, [selectedModelsList, apiKey, currentBaseUrl]);
 
-  const aiderSnippet = useMemo(() => {
+  const caiSnippet = useMemo(() => {
     const primaryModel = selectedModelsList.find((m) => m.id === 'auto') ? 'auto' : selectedModelsList[0]?.id || 'auto';
-    return `# Run Aider CLI directly:
-aider --openai-api-base "${currentBaseUrl}" \\
+    return `# Run cai (CrewsAIdarr) directly:
+cai --openai-api-base "${currentBaseUrl}" \\
       --openai-api-key "${apiKey}" \\
       --model "openai/${primaryModel}"
 
-# Or add to ~/.aider.conf.yml:
+# Or add to .crewsaidarr.conf.yml:
 openai-api-base: "${currentBaseUrl}"
 openai-api-key: "${apiKey}"
 model: "openai/${primaryModel}"
@@ -512,7 +512,7 @@ print(response.choices[0].message.content)
               </h1>
             </div>
             <p className="text-slate-400 text-sm mt-1">
-              Auto-generate client configurations for OpenCode, Continue, Cursor, Aider, and OpenAI SDKs based on active models.
+              Auto-generate client configurations for OpenCode, Continue, Cursor, CrewsAIdarr (cai), and OpenAI SDKs based on active models.
             </p>
           </div>
 
@@ -801,7 +801,7 @@ print(response.choices[0].message.content)
               { id: 'opencode', label: 'OpenCode', badge: data?.clients.opencode.installed ? 'Installed' : null },
               { id: 'continue', label: 'Continue.dev', badge: data?.clients.continue.installed ? 'Installed' : null },
               { id: 'cursor', label: 'Cursor & Windsurf' },
-              { id: 'aider', label: 'Aider' },
+              { id: 'cai', label: 'CrewsAIdarr (cai)' },
               { id: 'cline', label: 'Cline / Claude Dev' },
               { id: 'python', label: 'Python / OpenAI SDK' },
               { id: 'env', label: 'Shell / .env' },
@@ -1002,26 +1002,26 @@ print(response.choices[0].message.content)
               </div>
             )}
 
-            {/* Aider */}
-            {activeTab === 'aider' && (
+            {/* CrewsAIdarr (cai) */}
+            {activeTab === 'cai' && (
               <div>
                 <div className="flex justify-between items-center mb-4">
                   <div>
-                    <h3 className="text-sm font-bold text-white">Aider CLI Configuration</h3>
+                    <h3 className="text-sm font-bold text-white">CrewsAIdarr (cai) Configuration</h3>
                     <p className="text-xs text-slate-400 mt-1">
-                      Run Aider in your terminal or persist parameters to <code className="text-sky-400">~/.aider.conf.yml</code>.
+                      Run cai in your terminal or persist parameters to <code className="text-sky-400">.crewsaidarr.conf.yml</code>.
                     </p>
                   </div>
                   <button
-                    onClick={() => copyToClipboard(aiderSnippet, 'aider')}
+                    onClick={() => copyToClipboard(caiSnippet, 'cai')}
                     className="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs px-3 py-1.5 rounded-lg border border-slate-700 transition"
                   >
-                    {copiedKey === 'aider' ? '✓ Copied!' : '📋 Copy Snippet'}
+                    {copiedKey === 'cai' ? '✓ Copied!' : '📋 Copy Snippet'}
                   </button>
                 </div>
 
                 <pre className="bg-slate-950 border border-slate-800 rounded-lg p-4 font-mono text-xs text-slate-300 overflow-x-auto">
-                  {aiderSnippet}
+                  {caiSnippet}
                 </pre>
               </div>
             )}
