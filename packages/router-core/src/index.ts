@@ -323,6 +323,8 @@ export * from './prompt-registry.js';
 export * from './webhooks.js';
 export * from './vllm-recipes.js';
 import type { VllmRecipeConfig } from './vllm-recipes.js';
+export * from './vllm-offload.js';
+import type { VllmOffloadConfig } from './vllm-offload.js';
 import { resolveUpstreamSecret } from './secrets.js';
 import {
   getCachedEngineSignal,
@@ -610,7 +612,7 @@ export interface RamalamaConfig {
 
 export interface DisaggregationConfig {
   role?: 'colocated' | 'prefill' | 'decode' | 'pd-disaggregated';
-  kvConnector?: 'NixlConnector' | 'LMCacheConnectorV1' | 'mooncake' | 'nixl' | 'none';
+  kvConnector?: 'NixlConnector' | 'OffloadingConnector' | 'LMCacheConnectorV1' | 'mooncake' | 'nixl' | 'none';
   kvCacheDtype?: 'auto' | 'fp8_e4m3' | 'bf16' | 'nvfp4' | 'mxfp4';
   tensorParallelSize?: number;
   gpuMemoryUtilization?: number;
@@ -681,6 +683,7 @@ export interface UpstreamConfig {
   comfyui?: ComfyUIConfig;
   audio?: AudioVoiceConfig;
   vllmRecipe?: VllmRecipeConfig;
+  vllmOffload?: VllmOffloadConfig;
   supportsStructuredOutputs?: boolean;
 }
 

@@ -12,7 +12,13 @@ import {
   revokeNamedApiKey,
   generateVllmRecipeLaunchScript,
   generateVllmRecipeComposeOverrideYaml,
+  generateVllmOffloadLaunchScript,
+  generateVllmOffloadComposeOverrideYaml,
+  generateLmCacheConfigYaml,
+  isLmCacheActive,
+  normalizeVllmOffloadConfig,
   type VllmRecipeConfig,
+  type VllmOffloadConfig,
 } from '@eluvix/router-core';
 import { getConfigPath, redactConfigForApi, saveConfig, validateConfig } from '@/lib/router';
 import {
@@ -359,6 +365,34 @@ export class OrchestrationManager {
     };
   }
 
+  private findActiveVllmOffload(
+    validatedConfig: any
+  ): { upstream: any; offload: VllmOffloadConfig; model: string; port: number } | null {
+    const upstreams = Array.isArray(validatedConfig?.upstreams) ? validatedConfig.upstreams : [];
+    for (const u of upstreams) {
+      if (!u || u.type !== 'vllm') continue;
+      const offload = normalizeVllmOffloadConfig(u.vllmOffload);
+      if (!offload) continue;
+
+      let port = 8000;
+      if (typeof u.endpoint === 'string' && u.endpoint.trim()) {
+        try {
+          const parsed = new URL(u.endpoint.includes('://') ? u.endpoint : `http://${u.endpoint}`);
+          const p = parseInt(parsed.port || '8000', 10);
+          if (Number.isInteger(p) && p >= 1 && p <= 65535) port = p;
+        } catch {}
+      }
+
+      const model =
+        Array.isArray(u.models) && u.models.length > 0 && typeof u.models[0] === 'string' && u.models[0] !== '*'
+          ? u.models[0]
+          : (u.vllmRecipe?.modelId || u.vllmRecipe?.hfId || 'meta-llama/Llama-3.3-70B-Instruct');
+
+      return { upstream: u, offload, model, port };
+    }
+    return null;
+  }
+
   private findActiveLocalSglang(
     validatedConfig: any
   ): { upstream: any; port: number } | null {
@@ -453,6 +487,11 @@ export class OrchestrationManager {
     );
 
     const activeRecipe = this.findActiveVllmRecipe(validatedConfig);
+    const activeOffload = this.findActiveVllmOffload(validatedConfig);
+    const activeRecipeOffload = activeRecipe
+      ? normalizeVllmOffloadConfig(activeRecipe.upstream.vllmOffload)
+      : undefined;
+
     if (activeRecipe) {
       const script =
         typeof req.compiledConfigs?.vllmRecipeSetup === 'string' && req.compiledConfigs.vllmRecipeSetup.trim() && !gpuVendor
@@ -461,7 +500,11 @@ export class OrchestrationManager {
               String(activeRecipe.upstream.id || 'vllm'),
               String(activeRecipe.upstream.name || 'vLLM Engine'),
               activeRecipe.recipe,
-              { port: activeRecipe.port, gpuVendor }
+              {
+                port: activeRecipe.port,
+                gpuVendor,
+                ...(activeRecipeOffload ? { offload: activeRecipeOffload } : {}),
+              }
             );
       writeArtifact('vllm-recipe.sh', script, 0o755);
 
@@ -474,6 +517,7 @@ export class OrchestrationManager {
             : generateVllmRecipeComposeOverrideYaml(activeRecipe.recipe, {
                 port: activeRecipe.port,
                 gpuVendor,
+                ...(activeRecipeOffload ? { offload: activeRecipeOffload } : {}),
               });
         writeArtifact('docker-compose.vllm-recipe.yml', overrideYaml, 0o644);
       } else {
@@ -481,7 +525,61 @@ export class OrchestrationManager {
       }
     } else {
       removeIfExists('vllm-recipe.sh');
-      removeIfExists('docker-compose.vllm-recipe.yml');
+      if (activeOffload && activeOffload.offload.applyToCompose !== false) {
+        const overrideYaml =
+          typeof req.compiledConfigs?.vllmComposeOverrideYaml === 'string' &&
+          req.compiledConfigs.vllmComposeOverrideYaml.trim() &&
+          !gpuVendor
+            ? req.compiledConfigs.vllmComposeOverrideYaml
+            : generateVllmOffloadComposeOverrideYaml(
+                activeOffload.model,
+                activeOffload.offload,
+                {
+                  port: activeOffload.port,
+                  gpuVendor,
+                  tensorParallelSize: activeOffload.upstream.disaggregation?.tensorParallelSize,
+                  kvCacheDtype: activeOffload.upstream.disaggregation?.kvCacheDtype,
+                }
+              );
+        writeArtifact('docker-compose.vllm-recipe.yml', overrideYaml, 0o644);
+      } else {
+        removeIfExists('docker-compose.vllm-recipe.yml');
+      }
+    }
+
+    if (activeOffload) {
+      const offloadScript =
+        typeof req.compiledConfigs?.vllmOffloadSetup === 'string' &&
+        req.compiledConfigs.vllmOffloadSetup.trim() &&
+        !gpuVendor
+          ? req.compiledConfigs.vllmOffloadSetup
+          : generateVllmOffloadLaunchScript(
+              String(activeOffload.upstream.id || 'vllm'),
+              String(activeOffload.upstream.name || 'vLLM Engine'),
+              activeOffload.model,
+              activeOffload.offload,
+              {
+                port: activeOffload.port,
+                tensorParallelSize: activeOffload.upstream.disaggregation?.tensorParallelSize,
+                kvCacheDtype: activeOffload.upstream.disaggregation?.kvCacheDtype,
+                gpuVendor,
+              }
+            );
+      writeArtifact('vllm-offload.sh', offloadScript, 0o755);
+
+      if (isLmCacheActive(activeOffload.offload)) {
+        const lmcacheYaml = generateLmCacheConfigYaml(activeOffload.offload, {
+          containerMode: true,
+        });
+        if (lmcacheYaml) {
+          writeArtifact('lmcache_config.yaml', lmcacheYaml, 0o644);
+        }
+      } else {
+        removeIfExists('lmcache_config.yaml');
+      }
+    } else {
+      removeIfExists('vllm-offload.sh');
+      removeIfExists('lmcache_config.yaml');
     }
 
     const activeSglang = this.findActiveLocalSglang(validatedConfig);
@@ -687,8 +785,12 @@ export class OrchestrationManager {
   private getComposeBaseArgs(validatedConfig: any): string[] {
     const runtimeDir = this.getRuntimeConfigDir();
     const active = this.findActiveVllmRecipe(validatedConfig);
+    const activeOffload = this.findActiveVllmOffload(validatedConfig);
     const vllmOverridePath = path.join(runtimeDir, 'docker-compose.vllm-recipe.yml');
-    const useVllmOverride = Boolean(active && active.recipe.applyToCompose !== false && fs.existsSync(vllmOverridePath));
+    const wantsVllmOverride = active
+      ? active.recipe.applyToCompose !== false
+      : Boolean(activeOffload && activeOffload.offload.applyToCompose !== false);
+    const useVllmOverride = Boolean(wantsVllmOverride && fs.existsSync(vllmOverridePath));
 
     const activeSglang = this.findActiveLocalSglang(validatedConfig);
     const sglangOverridePath = path.join(runtimeDir, 'docker-compose.sglang.yml');
@@ -960,9 +1062,11 @@ export class OrchestrationManager {
 
     const detectedGpu = await this.detectHostGpuForDocker(logs);
     const activeRecipeDocker = this.findActiveVllmRecipe(validated.config);
+    const activeOffloadDocker = this.findActiveVllmOffload(validated.config);
     const activeSglangDocker = this.findActiveLocalSglang(validated.config);
     const hasActiveVllmRecipeDocker = Boolean(
-      activeRecipeDocker && activeRecipeDocker.recipe.applyToCompose !== false
+      (activeRecipeDocker && activeRecipeDocker.recipe.applyToCompose !== false) ||
+        (!activeRecipeDocker && activeOffloadDocker && activeOffloadDocker.offload.applyToCompose !== false)
     );
     if ((detectedGpu.vendor || detectedGpu.gpuCount) && (hasActiveVllmRecipeDocker || activeSglangDocker)) {
       this.writeDockerRuntimeConfigs(req, validated.config, logs, detectedGpu);
@@ -1061,9 +1165,11 @@ export class OrchestrationManager {
 
     const detectedGpu = await this.detectHostGpuForDocker(logs);
     const activeRecipeCompose = this.findActiveVllmRecipe(validated.config);
+    const activeOffloadCompose = this.findActiveVllmOffload(validated.config);
     const activeSglangCompose = this.findActiveLocalSglang(validated.config);
     const hasActiveVllmRecipeCompose = Boolean(
-      activeRecipeCompose && activeRecipeCompose.recipe.applyToCompose !== false
+      (activeRecipeCompose && activeRecipeCompose.recipe.applyToCompose !== false) ||
+        (!activeRecipeCompose && activeOffloadCompose && activeOffloadCompose.offload.applyToCompose !== false)
     );
     if ((detectedGpu.vendor || detectedGpu.gpuCount) && (hasActiveVllmRecipeCompose || activeSglangCompose)) {
       this.writeDockerRuntimeConfigs(req, validated.config, logs, detectedGpu);

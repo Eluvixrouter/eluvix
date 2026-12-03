@@ -10,6 +10,52 @@ import type {
   VllmRecipeMetadata,
   VllmRecipeStrategySpec,
 } from '@eluvix/router-core/vllm-recipes';
+import {
+  VLLM_OFFLOAD_PRESETS,
+  buildVllmOffloadServeArgs,
+  generateLmCacheConfigYaml,
+  isLmCacheActive,
+  type VllmKvOffloadConnector,
+  type VllmKvRole,
+  type VllmOffloadConfig,
+  type VllmOffloadPresetId,
+  type VllmSecondaryTier,
+  type VllmWeightOffloadMode,
+} from '@eluvix/router-core/vllm-offload';
+
+function mergeOffloadUiState(raw?: VllmOffloadConfig | null): VllmOffloadConfig {
+  return {
+    enabled: Boolean(raw?.enabled),
+    gpuMemoryUtilization: typeof raw?.gpuMemoryUtilization === 'number' ? raw.gpuMemoryUtilization : 0.9,
+    kvOffload: {
+      enabled: raw?.kvOffload?.enabled ?? true,
+      connector: raw?.kvOffload?.connector || 'OffloadingConnector',
+      kvRole: raw?.kvOffload?.kvRole || 'kv_both',
+      cpuBytesToUseGb: raw?.kvOffload?.cpuBytesToUseGb ?? 32,
+      secondaryTiers:
+        Array.isArray(raw?.kvOffload?.secondaryTiers) && raw.kvOffload.secondaryTiers.length > 0
+          ? raw.kvOffload.secondaryTiers
+          : ['STORAGE'],
+      lmcache: {
+        localDiskPath: raw?.kvOffload?.lmcache?.localDiskPath || '/mnt/nvme/lmcache',
+        maxLocalDiskGb: raw?.kvOffload?.lmcache?.maxLocalDiskGb ?? 100,
+        maxLocalCpuGb: raw?.kvOffload?.lmcache?.maxLocalCpuGb ?? 16,
+        chunkSize: raw?.kvOffload?.lmcache?.chunkSize ?? 256,
+        configFilePath: raw?.kvOffload?.lmcache?.configFilePath || './lmcache_config.yaml',
+        saveDecodeCache: raw?.kvOffload?.lmcache?.saveDecodeCache !== false,
+      },
+    },
+    weightOffload: {
+      mode: raw?.weightOffload?.mode || 'none',
+      cpuOffloadGb: raw?.weightOffload?.cpuOffloadGb ?? 32,
+      groupSize: raw?.weightOffload?.groupSize ?? 4,
+      numInGroup: raw?.weightOffload?.numInGroup ?? 2,
+      prefetchStep: raw?.weightOffload?.prefetchStep ?? 1,
+    },
+    nvramMountPath: raw?.nvramMountPath || '/mnt/nvme/vllm-kv',
+    applyToCompose: raw?.applyToCompose !== false,
+  };
+}
 
 const QUICK_VLLM_RECIPES = [
   'Qwen/Qwen3-32B',
@@ -53,7 +99,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
   const [disaggregationRole, setDisaggregationRole] = useState<'colocated' | 'prefill' | 'decode' | 'pd-disaggregated'>(
     data?.disaggregation?.role === 'pd-pair' ? 'pd-disaggregated' : (data?.disaggregation?.role || 'colocated')
   );
-  const [kvConnector, setKvConnector] = useState<'NixlConnector' | 'LMCacheConnectorV1' | 'none'>(
+  const [kvConnector, setKvConnector] = useState<'NixlConnector' | 'OffloadingConnector' | 'LMCacheConnectorV1' | 'none'>(
     data?.disaggregation?.kvConnector || (data?.disaggregation?.role && data.disaggregation.role !== 'colocated' ? 'NixlConnector' : 'none')
   );
   const [kvCacheDtype, setKvCacheDtype] = useState<'auto' | 'fp8_e4m3' | 'bf16' | 'nvfp4' | 'mxfp4'>(
@@ -113,6 +159,11 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
   const [recipeResolving, setRecipeResolving] = useState<boolean>(false);
   const [recipeError, setRecipeError] = useState<string | null>(null);
   const [recipeCopied, setRecipeCopied] = useState<boolean>(false);
+  const [vllmOffload, setVllmOffload] = useState<VllmOffloadConfig>(() =>
+    mergeOffloadUiState(data?.vllmOffload)
+  );
+  const [showOffload, setShowOffload] = useState<boolean>(Boolean(data?.vllmOffload?.enabled));
+  const [offloadCopied, setOffloadCopied] = useState<boolean>(false);
   const catalogLoadedRef = useRef<boolean>(false);
 
   const dataRef = useRef(data);
@@ -167,6 +218,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
       } else {
         setSelectedRecipeHfId('');
       }
+      setVllmOffload(mergeOffloadUiState(data.vllmOffload));
     }
   }
 
@@ -362,6 +414,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
           hub: recipeHub,
           port,
           applyToCompose: applyRecipeToCompose,
+          ...(vllmOffload.enabled ? { offload: vllmOffload } : {}),
         }),
       });
       const json = await res.json();
@@ -649,6 +702,7 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
                         }}
                       >
                         <option value="NixlConnector">NIXL (GPUDirect)</option>
+                        <option value="OffloadingConnector">Tiered Offload (HBM→RAM→NVMe)</option>
                         <option value="LMCacheConnectorV1">LMCache v1</option>
                       </select>
                     </div>
@@ -1015,6 +1069,593 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
             <option value="fa2-cp-async">FlashAttention-2 BF16 (Synchronous mma.sync)</option>
             <option value="pytorch-sdpa">PyTorch Eager SDPA (Fallback)</option>
           </select>
+        </div>
+
+        {/* HBM + NVRAM Offloading (Tiered KV Cache & Weight Offloading) */}
+        <div className="bg-gray-950/90 rounded-sm border border-purple-900/60 p-2 space-y-2">
+          <div className="flex items-center justify-between gap-1">
+            <label className="nodrag flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-purple-300 cursor-pointer">
+              <input
+                type="checkbox"
+                className="nodrag accent-purple-500 w-3 h-3 cursor-pointer"
+                checked={Boolean(vllmOffload.enabled)}
+                onChange={(e) => {
+                  const enabled = e.target.checked;
+                  const next = { ...vllmOffload, enabled };
+                  setVllmOffload(next);
+                  if (enabled) setShowOffload(true);
+                  syncData({ vllmOffload: enabled ? next : undefined });
+                }}
+              />
+              <span>💾 HBM + NVRAM Offload</span>
+            </label>
+            <div className="flex items-center gap-1.5">
+              {vllmOffload.enabled && (
+                <span className="text-[9px] font-mono bg-purple-500/20 text-purple-200 border border-purple-700/50 px-1 rounded-sm">
+                  HBM {Math.round((vllmOffload.gpuMemoryUtilization ?? 0.9) * 100)}%
+                  {vllmOffload.kvOffload?.enabled
+                    ? vllmOffload.kvOffload.connector === 'LMCacheConnectorV1'
+                      ? ' · LMCache'
+                      : ` · Tier ${vllmOffload.kvOffload.cpuBytesToUseGb ?? 32}G`
+                    : ''}
+                  {vllmOffload.weightOffload?.mode === 'uva'
+                    ? ` · UVA ${vllmOffload.weightOffload.cpuOffloadGb ?? 32}G`
+                    : vllmOffload.weightOffload?.mode === 'prefetch'
+                      ? ` · Prefetch ${vllmOffload.weightOffload.numInGroup ?? 2}/${vllmOffload.weightOffload.groupSize ?? 4}`
+                      : ''}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowOffload(!showOffload)}
+                className="nodrag text-[10px] text-purple-300 hover:text-purple-100 underline"
+              >
+                {showOffload ? 'Hide' : 'Configure'}
+              </button>
+            </div>
+          </div>
+
+          {showOffload && (
+            <div className="space-y-2 pt-1.5 border-t border-gray-800">
+              {/* Quick Presets */}
+              <div className="flex flex-wrap gap-1">
+                {(Object.keys(VLLM_OFFLOAD_PRESETS) as VllmOffloadPresetId[]).map((presetId) => {
+                  const preset = VLLM_OFFLOAD_PRESETS[presetId];
+                  return (
+                    <button
+                      key={presetId}
+                      type="button"
+                      title={preset.description}
+                      onClick={() => {
+                        const next = mergeOffloadUiState(preset.config);
+                        setVllmOffload(next);
+                        syncData({ vllmOffload: next });
+                      }}
+                      className="nodrag text-[9px] font-mono px-1.5 py-0.5 rounded-sm border bg-gray-900 border-gray-800 text-purple-200 hover:border-purple-500 transition"
+                    >
+                      {preset.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* HBM Utilization Slider */}
+              <div>
+                <div className="flex justify-between items-center mb-0.5">
+                  <label className="text-[9px] font-semibold text-gray-400">
+                    --gpu-memory-utilization (HBM Reserve)
+                  </label>
+                  <span className="text-[10px] font-mono text-purple-300">
+                    {(vllmOffload.gpuMemoryUtilization ?? 0.9).toFixed(2)}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="0.10"
+                  max="0.98"
+                  step="0.01"
+                  className="nodrag w-full accent-purple-500 cursor-pointer"
+                  value={vllmOffload.gpuMemoryUtilization ?? 0.9}
+                  onChange={(e) => {
+                    const next = {
+                      ...vllmOffload,
+                      enabled: true,
+                      gpuMemoryUtilization: parseFloat(e.target.value),
+                    };
+                    setVllmOffload(next);
+                    syncData({ vllmOffload: next });
+                  }}
+                />
+              </div>
+
+              {/* Tiered KV Cache Offload */}
+              <div className="space-y-1.5 bg-gray-900/70 border border-gray-800 rounded-sm p-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[9px] font-semibold uppercase tracking-wider text-gray-300">
+                    Tiered KV Cache Offload (HBM → RAM → NVRAM)
+                  </span>
+                </div>
+                <select
+                  className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
+                  value={
+                    vllmOffload.kvOffload?.enabled
+                      ? vllmOffload.kvOffload.connector || 'OffloadingConnector'
+                      : 'none'
+                  }
+                  onChange={(e) => {
+                    const connector = e.target.value as VllmKvOffloadConnector;
+                    const kvEnabled = connector !== 'none';
+                    const next: VllmOffloadConfig = {
+                      ...vllmOffload,
+                      enabled: true,
+                      nvramMountPath:
+                        connector === 'LMCacheConnectorV1'
+                          ? vllmOffload.kvOffload?.lmcache?.localDiskPath || '/mnt/nvme/lmcache'
+                          : vllmOffload.nvramMountPath || '/mnt/nvme/vllm-kv',
+                      kvOffload: {
+                        ...(vllmOffload.kvOffload || {}),
+                        enabled: kvEnabled,
+                        connector,
+                      },
+                    };
+                    setVllmOffload(next);
+                    syncData({ vllmOffload: next });
+                  }}
+                >
+                  <option value="none">Disabled (KV Cache in HBM Only)</option>
+                  <option value="OffloadingConnector">
+                    OffloadingConnector (v0.14+ TieringOffloadingSpec)
+                  </option>
+                  <option value="LMCacheConnectorV1">
+                    LMCacheConnectorV1 (NVMe / NVRAM Disk YAML)
+                  </option>
+                </select>
+
+                {vllmOffload.kvOffload?.enabled &&
+                  vllmOffload.kvOffload.connector !== 'none' && (
+                    <div className="space-y-1.5 pt-1">
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <div>
+                          <label className="block text-[9px] text-gray-400 mb-0.5">kv_role</label>
+                          <select
+                            className="nodrag w-full bg-gray-950 border border-gray-700 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
+                            value={vllmOffload.kvOffload.kvRole || 'kv_both'}
+                            onChange={(e) => {
+                              const next: VllmOffloadConfig = {
+                                ...vllmOffload,
+                                enabled: true,
+                                kvOffload: {
+                                  ...(vllmOffload.kvOffload || {}),
+                                  kvRole: e.target.value as VllmKvRole,
+                                },
+                              };
+                              setVllmOffload(next);
+                              syncData({ vllmOffload: next });
+                            }}
+                          >
+                            <option value="kv_both">kv_both</option>
+                            <option value="kv_producer">kv_producer</option>
+                            <option value="kv_consumer">kv_consumer</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[9px] text-gray-400 mb-0.5">
+                            Host RAM Stage (GiB)
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={4096}
+                            className="nodrag w-full bg-gray-950 border border-gray-700 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
+                            value={vllmOffload.kvOffload.cpuBytesToUseGb ?? 32}
+                            onChange={(e) => {
+                              const gb = Math.max(1, parseInt(e.target.value, 10) || 1);
+                              const next: VllmOffloadConfig = {
+                                ...vllmOffload,
+                                enabled: true,
+                                kvOffload: {
+                                  ...(vllmOffload.kvOffload || {}),
+                                  cpuBytesToUseGb: gb,
+                                },
+                              };
+                              setVllmOffload(next);
+                              syncData({ vllmOffload: next });
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      {vllmOffload.kvOffload.connector === 'OffloadingConnector' && (
+                        <>
+                          <div className="flex items-center justify-between text-[9px] text-gray-400">
+                            <span>
+                              cpu_bytes_to_use:{' '}
+                              <code className="text-purple-300">
+                                {(
+                                  Math.max(1, vllmOffload.kvOffload.cpuBytesToUseGb ?? 32) *
+                                  1024 *
+                                  1024 *
+                                  1024
+                                ).toLocaleString()}
+                              </code>{' '}
+                              B
+                            </span>
+                          </div>
+                          <div>
+                            <label className="block text-[9px] text-gray-400 mb-0.5">
+                              secondary_tiers
+                            </label>
+                            <div className="flex gap-1">
+                              {(['STORAGE', 'NVRAM', 'CXL'] as VllmSecondaryTier[]).map((tier) => {
+                                const currentTiers =
+                                  vllmOffload.kvOffload?.secondaryTiers || ['STORAGE'];
+                                const active = currentTiers.includes(tier);
+                                return (
+                                  <button
+                                    key={tier}
+                                    type="button"
+                                    onClick={() => {
+                                      const nextTiers = active
+                                        ? currentTiers.filter((t) => t !== tier)
+                                        : [...currentTiers, tier];
+                                      const safeTiers: VllmSecondaryTier[] =
+                                        nextTiers.length > 0 ? nextTiers : ['STORAGE'];
+                                      const next: VllmOffloadConfig = {
+                                        ...vllmOffload,
+                                        enabled: true,
+                                        kvOffload: {
+                                          ...(vllmOffload.kvOffload || {}),
+                                          secondaryTiers: safeTiers,
+                                        },
+                                      };
+                                      setVllmOffload(next);
+                                      syncData({ vllmOffload: next });
+                                    }}
+                                    className={`nodrag text-[9px] font-mono px-1.5 py-0.5 rounded-sm border ${
+                                      active
+                                        ? 'bg-purple-500/25 border-purple-400 text-purple-200'
+                                        : 'bg-gray-950 border-gray-800 text-gray-400'
+                                    }`}
+                                  >
+                                    {tier}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                          <div>
+                            <label className="block text-[9px] text-gray-400 mb-0.5">
+                              Host NVRAM / NVMe Mount Path
+                            </label>
+                            <input
+                              type="text"
+                              className="nodrag w-full bg-gray-950 border border-gray-700 rounded-sm p-1 text-white font-mono text-[10px] outline-hidden"
+                              value={vllmOffload.nvramMountPath || '/mnt/nvme/vllm-kv'}
+                              onChange={(e) => {
+                                const next: VllmOffloadConfig = {
+                                  ...vllmOffload,
+                                  enabled: true,
+                                  nvramMountPath: e.target.value,
+                                };
+                                setVllmOffload(next);
+                                syncData({ vllmOffload: next });
+                              }}
+                              placeholder="/mnt/nvme/vllm-kv"
+                            />
+                          </div>
+                        </>
+                      )}
+
+                      {vllmOffload.kvOffload.connector === 'LMCacheConnectorV1' && (
+                        <div className="space-y-1.5">
+                          <div>
+                            <label className="block text-[9px] text-gray-400 mb-0.5">
+                              Local NVMe / NVRAM Disk Path (lmcache_config.yaml)
+                            </label>
+                            <input
+                              type="text"
+                              className="nodrag w-full bg-gray-950 border border-gray-700 rounded-sm p-1 text-white font-mono text-[10px] outline-hidden"
+                              value={vllmOffload.kvOffload.lmcache?.localDiskPath || '/mnt/nvme/lmcache'}
+                              onChange={(e) => {
+                                const diskPath = e.target.value;
+                                const next: VllmOffloadConfig = {
+                                  ...vllmOffload,
+                                  enabled: true,
+                                  nvramMountPath: diskPath,
+                                  kvOffload: {
+                                    ...(vllmOffload.kvOffload || {}),
+                                    lmcache: {
+                                      ...(vllmOffload.kvOffload?.lmcache || {}),
+                                      localDiskPath: diskPath,
+                                    },
+                                  },
+                                };
+                                setVllmOffload(next);
+                                syncData({ vllmOffload: next });
+                              }}
+                              placeholder="/mnt/nvme/lmcache"
+                            />
+                          </div>
+                          <div className="grid grid-cols-3 gap-1">
+                            <div>
+                              <label className="block text-[9px] text-gray-400 mb-0.5">Disk (GiB)</label>
+                              <input
+                                type="number"
+                                min={1}
+                                max={65536}
+                                className="nodrag w-full bg-gray-950 border border-gray-700 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
+                                value={vllmOffload.kvOffload.lmcache?.maxLocalDiskGb ?? 100}
+                                onChange={(e) => {
+                                  const next: VllmOffloadConfig = {
+                                    ...vllmOffload,
+                                    enabled: true,
+                                    kvOffload: {
+                                      ...(vllmOffload.kvOffload || {}),
+                                      lmcache: {
+                                        ...(vllmOffload.kvOffload?.lmcache || {}),
+                                        maxLocalDiskGb: Math.max(1, parseInt(e.target.value, 10) || 100),
+                                      },
+                                    },
+                                  };
+                                  setVllmOffload(next);
+                                  syncData({ vllmOffload: next });
+                                }}
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[9px] text-gray-400 mb-0.5">CPU (GiB)</label>
+                              <input
+                                type="number"
+                                min={1}
+                                max={4096}
+                                className="nodrag w-full bg-gray-950 border border-gray-700 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
+                                value={vllmOffload.kvOffload.lmcache?.maxLocalCpuGb ?? 16}
+                                onChange={(e) => {
+                                  const next: VllmOffloadConfig = {
+                                    ...vllmOffload,
+                                    enabled: true,
+                                    kvOffload: {
+                                      ...(vllmOffload.kvOffload || {}),
+                                      lmcache: {
+                                        ...(vllmOffload.kvOffload?.lmcache || {}),
+                                        maxLocalCpuGb: Math.max(1, parseInt(e.target.value, 10) || 16),
+                                      },
+                                    },
+                                  };
+                                  setVllmOffload(next);
+                                  syncData({ vllmOffload: next });
+                                }}
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[9px] text-gray-400 mb-0.5">Chunk</label>
+                              <input
+                                type="number"
+                                min={16}
+                                max={4096}
+                                className="nodrag w-full bg-gray-950 border border-gray-700 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
+                                value={vllmOffload.kvOffload.lmcache?.chunkSize ?? 256}
+                                onChange={(e) => {
+                                  const next: VllmOffloadConfig = {
+                                    ...vllmOffload,
+                                    enabled: true,
+                                    kvOffload: {
+                                      ...(vllmOffload.kvOffload || {}),
+                                      lmcache: {
+                                        ...(vllmOffload.kvOffload?.lmcache || {}),
+                                        chunkSize: Math.max(16, parseInt(e.target.value, 10) || 256),
+                                      },
+                                    },
+                                  };
+                                  setVllmOffload(next);
+                                  syncData({ vllmOffload: next });
+                                }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+              </div>
+
+              {/* Model Weight Offloading */}
+              <div className="space-y-1.5 bg-gray-900/70 border border-gray-800 rounded-sm p-1.5">
+                <span className="block text-[9px] font-semibold uppercase tracking-wider text-gray-300">
+                  Model Weight Offloading (Weights &gt; HBM)
+                </span>
+                <select
+                  className="nodrag w-full bg-gray-950 border border-gray-700 focus:border-purple-500 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
+                  value={vllmOffload.weightOffload?.mode || 'none'}
+                  onChange={(e) => {
+                    const mode = e.target.value as VllmWeightOffloadMode;
+                    const next: VllmOffloadConfig = {
+                      ...vllmOffload,
+                      enabled: true,
+                      weightOffload: {
+                        ...(vllmOffload.weightOffload || {}),
+                        mode,
+                      },
+                    };
+                    setVllmOffload(next);
+                    syncData({ vllmOffload: next });
+                  }}
+                >
+                  <option value="none">None (Model Weights Fit in HBM)</option>
+                  <option value="uva">Zero-Copy UVA / CXL (--cpu-offload-gb)</option>
+                  <option value="prefetch">Async Layerwise Prefetch (--offload-backend prefetch)</option>
+                </select>
+
+                {vllmOffload.weightOffload?.mode === 'uva' && (
+                  <div>
+                    <label className="block text-[9px] text-gray-400 mb-0.5">
+                      --cpu-offload-gb (Host RAM / CXL NVRAM GiB)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={4096}
+                      className="nodrag w-full bg-gray-950 border border-gray-700 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
+                      value={vllmOffload.weightOffload.cpuOffloadGb ?? 32}
+                      onChange={(e) => {
+                        const next: VllmOffloadConfig = {
+                          ...vllmOffload,
+                          enabled: true,
+                          weightOffload: {
+                            ...(vllmOffload.weightOffload || {}),
+                            mode: 'uva',
+                            cpuOffloadGb: Math.max(1, parseInt(e.target.value, 10) || 32),
+                          },
+                        };
+                        setVllmOffload(next);
+                        syncData({ vllmOffload: next });
+                      }}
+                    />
+                  </div>
+                )}
+
+                {vllmOffload.weightOffload?.mode === 'prefetch' && (
+                  <div className="grid grid-cols-3 gap-1">
+                    <div>
+                      <label className="block text-[9px] text-gray-400 mb-0.5">group_size</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={256}
+                        className="nodrag w-full bg-gray-950 border border-gray-700 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
+                        value={vllmOffload.weightOffload.groupSize ?? 4}
+                        onChange={(e) => {
+                          const groupSize = Math.max(1, parseInt(e.target.value, 10) || 4);
+                          const next: VllmOffloadConfig = {
+                            ...vllmOffload,
+                            enabled: true,
+                            weightOffload: {
+                              ...(vllmOffload.weightOffload || {}),
+                              mode: 'prefetch',
+                              groupSize,
+                            },
+                          };
+                          setVllmOffload(next);
+                          syncData({ vllmOffload: next });
+                        }}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[9px] text-gray-400 mb-0.5">num_in_group</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={256}
+                        className="nodrag w-full bg-gray-950 border border-gray-700 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
+                        value={vllmOffload.weightOffload.numInGroup ?? 2}
+                        onChange={(e) => {
+                          const numInGroup = Math.max(1, parseInt(e.target.value, 10) || 2);
+                          const next: VllmOffloadConfig = {
+                            ...vllmOffload,
+                            enabled: true,
+                            weightOffload: {
+                              ...(vllmOffload.weightOffload || {}),
+                              mode: 'prefetch',
+                              numInGroup,
+                            },
+                          };
+                          setVllmOffload(next);
+                          syncData({ vllmOffload: next });
+                        }}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[9px] text-gray-400 mb-0.5">prefetch_step</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={64}
+                        className="nodrag w-full bg-gray-950 border border-gray-700 rounded-sm p-1 text-white text-[10px] font-mono outline-hidden"
+                        value={vllmOffload.weightOffload.prefetchStep ?? 1}
+                        onChange={(e) => {
+                          const prefetchStep = Math.max(1, parseInt(e.target.value, 10) || 1);
+                          const next: VllmOffloadConfig = {
+                            ...vllmOffload,
+                            enabled: true,
+                            weightOffload: {
+                              ...(vllmOffload.weightOffload || {}),
+                              mode: 'prefetch',
+                              prefetchStep,
+                            },
+                          };
+                          setVllmOffload(next);
+                          syncData({ vllmOffload: next });
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Apply to Compose Toggle */}
+              <label className="nodrag flex items-center justify-between text-[10px] bg-gray-900/70 border border-gray-800 rounded-sm px-2 py-1 cursor-pointer">
+                <span className="text-gray-300">Apply to Docker Compose Override</span>
+                <input
+                  type="checkbox"
+                  className="nodrag accent-purple-500 w-3 h-3"
+                  checked={vllmOffload.applyToCompose !== false}
+                  onChange={(e) => {
+                    const next: VllmOffloadConfig = {
+                      ...vllmOffload,
+                      applyToCompose: e.target.checked,
+                    };
+                    setVllmOffload(next);
+                    if (next.enabled) {
+                      syncData({ vllmOffload: next });
+                    }
+                  }}
+                />
+              </label>
+
+              {/* Live vllm serve CLI Preview */}
+              {(() => {
+                const previewCfg: VllmOffloadConfig = { ...vllmOffload, enabled: true };
+                const cliPreview = [
+                  'vllm',
+                  'serve',
+                  selectedModel !== '*' ? selectedModel : '<model_name>',
+                  ...buildVllmOffloadServeArgs(previewCfg),
+                ].join(' ');
+                const lmcPreview = isLmCacheActive(previewCfg)
+                  ? generateLmCacheConfigYaml(previewCfg, { containerMode: false })
+                  : undefined;
+                return (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[9px] text-gray-400">
+                      <span>Generated vLLM CLI Flags</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                            void navigator.clipboard.writeText(cliPreview);
+                            setOffloadCopied(true);
+                            setTimeout(() => setOffloadCopied(false), 1500);
+                          }
+                        }}
+                        className="nodrag text-purple-300 hover:text-purple-100"
+                      >
+                        {offloadCopied ? 'Copied!' : 'Copy'}
+                      </button>
+                    </div>
+                    <pre className="nodrag bg-gray-900 border border-gray-800 rounded-sm p-1.5 text-[9px] font-mono text-purple-200 overflow-x-auto max-h-24 whitespace-pre-wrap break-all">
+                      {cliPreview}
+                    </pre>
+                    {lmcPreview && (
+                      <pre className="nodrag bg-gray-900 border border-purple-900/50 rounded-sm p-1.5 text-[9px] font-mono text-gray-300 overflow-x-auto max-h-20 whitespace-pre-wrap">
+                        {lmcPreview}
+                      </pre>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+          )}
         </div>
 
         {/* vLLM Recipes (recipes.vllm.ai) Hardware-Tuned Launch Builder */}

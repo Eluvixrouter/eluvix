@@ -215,7 +215,7 @@ Actively probes local network interfaces (Ollama on `11434`, vLLM on `8000`, Lem
 Searches the `recipes.vllm.ai` catalog (`?q=<query>&provider=<provider>&limit=<n>&includeTaxonomy=1`) or retrieves full variant/feature metadata for a single validated Hugging Face ID (`?hfId=<org>/<repo>`), alongside auto-detected host GPU taxonomy mapping.
 
 ### `POST /api/v1/vllm/recipes/resolve`
-Resolves a hardware-tuned launch configuration from `recipes.vllm.ai` (`{ "hfId": "<org>/<repo>", "hardware": "auto", "variant": "awq", "strategy": "single_node_tp", "features": ["reasoning"], "port": 8000, "applyToCompose": true }`) and returns the normalized `VllmRecipeConfig`, shell-safe `launchScript` (`vllm-recipe.sh`), and `composeOverrideYaml` (`docker-compose.vllm-recipe.yml`).
+Resolves a hardware-tuned launch configuration from `recipes.vllm.ai` (`{ "hfId": "<org>/<repo>", "hardware": "auto", "variant": "awq", "strategy": "single_node_tp", "features": ["reasoning"], "port": 8000, "applyToCompose": true, "offload": { "enabled": true, ... } }`) and returns the normalized `VllmRecipeConfig`, shell-safe `launchScript` (`vllm-recipe.sh`), `composeOverrideYaml` (`docker-compose.vllm-recipe.yml`), and optional `lmcacheConfigYaml` when `LMCacheConnectorV1` offloading is enabled.
 
 ---
 

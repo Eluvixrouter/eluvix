@@ -1,11 +1,19 @@
 import { Node, Edge } from '@xyflow/react';
 import { estimateAudioNodeVramGb } from '@eluvix/router-core/audio';
+import {
+  estimateVllmOffloadVramAdjustment,
+  isVllmOffloadActive,
+  type VllmOffloadConfig,
+} from '@eluvix/router-core/vllm-offload';
 
 export type DiagnosticFixKind =
   | 'reassign-port'
   | 'set-comfy-lowvram'
   | 'connect-to-switchyard'
-  | 'enable-quantization';
+  | 'enable-quantization'
+  | 'enable-vllm-offload'
+  | 'align-vllm-offload-connector'
+  | 'fix-vllm-offload-prefetch';
 
 export interface DiagnosticFixAction {
   kind: DiagnosticFixKind;
@@ -16,7 +24,13 @@ export interface DiagnosticFixAction {
 export interface GraphDiagnostic {
   id: string;
   severity: 'warning' | 'error';
-  code: 'PORT_COLLISION' | 'VRAM_OVERCOMMIT' | 'UNCONNECTED_ENGINE' | 'AIRGAP_VIOLATION' | 'RECIPE_HARDWARE_ADJUSTED';
+  code:
+    | 'PORT_COLLISION'
+    | 'VRAM_OVERCOMMIT'
+    | 'UNCONNECTED_ENGINE'
+    | 'AIRGAP_VIOLATION'
+    | 'RECIPE_HARDWARE_ADJUSTED'
+    | 'VLLM_OFFLOAD_CONFLICT';
   message: string;
   nodeIds: string[];
   details?: Record<string, any>;
@@ -89,7 +103,15 @@ export function estimateNodeVramGb(node: Node): number {
     Number.isFinite(data.vllmRecipe.vramMinimumGb) &&
     data.vllmRecipe.vramMinimumGb > 0
   ) {
-    return Number(data.vllmRecipe.vramMinimumGb.toFixed(2));
+    const vramMin = data.vllmRecipe.vramMinimumGb;
+    if (isVllmOffloadActive(data.vllmOffload)) {
+      return estimateVllmOffloadVramAdjustment(
+        vramMin * 0.8,
+        vramMin * 0.2,
+        data.vllmOffload as VllmOffloadConfig
+      ).totalGb;
+    }
+    return Number(vramMin.toFixed(2));
   }
   if (node.type === 'audioVoiceNode') {
     return estimateAudioNodeVramGb(data.audio || {});
@@ -152,6 +174,14 @@ export function estimateNodeVramGb(node: Node): number {
   const weightsGb = paramsB * bytesPerParam;
   const ctxTokens = Number(data.maxContextTokens || data.ramalama?.ctxSize || 8192);
   const kvCacheGb = Math.max(0.5, (ctxTokens / 8192) * (paramsB / 7) * 0.8);
+
+  if (node.type === 'vllmNode' && isVllmOffloadActive(data.vllmOffload)) {
+    return estimateVllmOffloadVramAdjustment(
+      weightsGb,
+      kvCacheGb,
+      data.vllmOffload as VllmOffloadConfig
+    ).totalGb;
+  }
 
   return Number((weightsGb + kvCacheGb).toFixed(2));
 }
@@ -303,6 +333,74 @@ export function analyzeGraphDiagnostics(
         nodeIds: [node.id],
         details: { hfId: data.vllmRecipe.hfId, adjusted: data.vllmRecipe.adjusted },
       });
+    }
+
+    if (node.type === 'vllmNode') {
+      if (isVllmOffloadActive(data.vllmOffload)) {
+        const offloadCfg = data.vllmOffload as VllmOffloadConfig;
+        const kvConn = offloadCfg.kvOffload?.connector;
+        if (
+          data.disaggregation?.role &&
+          data.disaggregation.role !== 'colocated' &&
+          data.disaggregation.kvConnector === 'NixlConnector' &&
+          offloadCfg.kvOffload?.enabled === true &&
+          (kvConn === 'OffloadingConnector' || kvConn === 'LMCacheConnectorV1')
+        ) {
+          diagnostics.push({
+            id: `vllm-offload-connector-conflict-${node.id}`,
+            severity: 'warning',
+            code: 'VLLM_OFFLOAD_CONFLICT',
+            message: `vLLM node "${String(data.label || node.id)}" configures Disaggregation kvConnector="NixlConnector" while HBM+NVRAM Offloading selects "${kvConn}". Align connectors so --kv-transfer-config does not collide.`,
+            nodeIds: [node.id],
+            details: { disaggConnector: data.disaggregation.kvConnector, offloadConnector: kvConn },
+            fixAction: {
+              kind: 'align-vllm-offload-connector',
+              label: `Use ${kvConn}`,
+              description: `Aligns disaggregation.kvConnector with vllmOffload.kvOffload.connector (${kvConn}).`,
+            },
+          });
+        }
+
+        if (
+          offloadCfg.weightOffload?.mode === 'prefetch' &&
+          Number(offloadCfg.weightOffload.numInGroup) >
+            Number(offloadCfg.weightOffload.groupSize || 4)
+        ) {
+          const groupSize = Math.max(1, Number(offloadCfg.weightOffload.groupSize || 4));
+          diagnostics.push({
+            id: `vllm-offload-prefetch-bounds-${node.id}`,
+            severity: 'error',
+            code: 'VLLM_OFFLOAD_CONFLICT',
+            message: `vLLM node "${String(data.label || node.id)}" async prefetch offload num_in_group (${offloadCfg.weightOffload.numInGroup}) exceeds offload_group_size (${groupSize}).`,
+            nodeIds: [node.id],
+            details: { numInGroup: offloadCfg.weightOffload.numInGroup, groupSize },
+            fixAction: {
+              kind: 'fix-vllm-offload-prefetch',
+              label: 'Clamp Prefetch Group Count',
+              description: 'Sets offload_num_in_group within offload_group_size bounds.',
+            },
+          });
+        }
+      } else {
+        const qFmt = String(data.quantization?.format || '').toLowerCase();
+        if ((qFmt === 'nvfp4' || qFmt === 'mxfp4') && perNodeVramGb[node.id] > vramBudgetGb) {
+          const overcommitGb = Number((perNodeVramGb[node.id] - vramBudgetGb).toFixed(2));
+          diagnostics.push({
+            id: `vllm-offload-recommended-${node.id}`,
+            severity: 'warning',
+            code: 'VRAM_OVERCOMMIT',
+            message: `4-bit quantized vLLM node "${String(data.label || node.id)}" still requires ~${perNodeVramGb[node.id]} GB VRAM (> ${vramBudgetGb} GB budget). Enable HBM + NVRAM Offloading to spill excess weights and KV blocks.`,
+            nodeIds: [node.id],
+            details: { nodeVramGb: perNodeVramGb[node.id], vramBudgetGb, overcommitGb },
+            fixAction: {
+              kind: 'enable-vllm-offload',
+              label: 'Enable HBM + NVRAM Offloading',
+              description:
+                'Enables --gpu-memory-utilization 0.90, TieringOffloadingSpec KV spill to STORAGE/NVRAM, and zero-copy UVA --cpu-offload-gb.',
+            },
+          });
+        }
+      }
     }
   }
 
@@ -524,6 +622,88 @@ export function applyDiagnosticFix(
       nodes: nextNodes,
       edges,
       summary: 'Applied 4-bit quantization (nvfp4), --lowvram on ComfyUI, and 8K context cap on local engines.',
+    };
+  }
+
+  if (kind === 'enable-vllm-offload') {
+    const affectedSet = new Set(diagnostic.nodeIds);
+    const overcommitGb = Number(diagnostic.details?.overcommitGb || 16);
+    const recommendedCpuOffloadGb = Math.max(16, Math.ceil(overcommitGb + 8));
+    const nextNodes = nodes.map((n) => {
+      if (!affectedSet.has(n.id) || n.type !== 'vllmNode') return n;
+      const data = { ...(n.data || {}) } as Record<string, any>;
+      data.vllmOffload = {
+        enabled: true,
+        gpuMemoryUtilization: 0.9,
+        kvOffload: {
+          enabled: true,
+          connector: 'OffloadingConnector',
+          kvRole: 'kv_both',
+          cpuBytesToUseGb: 32,
+          secondaryTiers: ['STORAGE'],
+        },
+        weightOffload: {
+          mode: 'uva',
+          cpuOffloadGb: recommendedCpuOffloadGb,
+        },
+        nvramMountPath: '/mnt/nvme/vllm-kv',
+        applyToCompose: true,
+      };
+      return { ...n, data };
+    });
+
+    return {
+      nodes: nextNodes,
+      edges,
+      summary: `Enabled HBM + NVRAM Offloading (TieringOffloadingSpec + ${recommendedCpuOffloadGb} GB UVA weight spill).`,
+    };
+  }
+
+  if (kind === 'align-vllm-offload-connector') {
+    const affectedSet = new Set(diagnostic.nodeIds);
+    const nextNodes = nodes.map((n) => {
+      if (!affectedSet.has(n.id) || n.type !== 'vllmNode') return n;
+      const data = { ...(n.data || {}) } as Record<string, any>;
+      const targetConnector =
+        data.vllmOffload?.kvOffload?.connector || 'OffloadingConnector';
+      data.disaggregation = {
+        ...(data.disaggregation || {}),
+        kvConnector: targetConnector,
+      };
+      return { ...n, data };
+    });
+
+    return {
+      nodes: nextNodes,
+      edges,
+      summary: 'Aligned vLLM disaggregation KV connector with HBM + NVRAM offload connector.',
+    };
+  }
+
+  if (kind === 'fix-vllm-offload-prefetch') {
+    const affectedSet = new Set(diagnostic.nodeIds);
+    const nextNodes = nodes.map((n) => {
+      if (!affectedSet.has(n.id) || n.type !== 'vllmNode') return n;
+      const data = { ...(n.data || {}) } as Record<string, any>;
+      const prevOffload = (data.vllmOffload || {}) as VllmOffloadConfig;
+      const prevWeight = prevOffload.weightOffload || {};
+      const groupSize = Math.max(1, Number(prevWeight.groupSize || 4));
+      data.vllmOffload = {
+        ...prevOffload,
+        weightOffload: {
+          ...prevWeight,
+          mode: 'prefetch',
+          groupSize,
+          numInGroup: Math.max(1, Math.floor(groupSize / 2)),
+        },
+      };
+      return { ...n, data };
+    });
+
+    return {
+      nodes: nextNodes,
+      edges,
+      summary: 'Clamped vLLM async prefetch offload num_in_group within group_size bounds.',
     };
   }
 

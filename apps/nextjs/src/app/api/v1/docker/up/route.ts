@@ -12,7 +12,13 @@ import {
   isLocalComposeEndpoint
 } from '@/lib/docker-catalog';
 import { getConfig } from '@/lib/router';
-import { generateVllmRecipeComposeOverrideYaml } from '@eluvix/router-core';
+import {
+  generateLmCacheConfigYaml,
+  generateVllmOffloadComposeOverrideYaml,
+  generateVllmRecipeComposeOverrideYaml,
+  isLmCacheActive,
+  normalizeVllmOffloadConfig,
+} from '@eluvix/router-core';
 import { generateSglangComposeOverrideYaml } from '@/lib/orchestration/sglang-compose';
 
 const execFileAsync = util.promisify(execFile);
@@ -115,28 +121,71 @@ export async function POST(req: Request) {
 
     const cfg = getConfig();
     const vllmOverridePath = path.join(rootDir, 'docker', 'runtime-config', 'docker-compose.vllm-recipe.yml');
+    const lmcacheConfigPath = path.join(rootDir, 'docker', 'runtime-config', 'lmcache_config.yaml');
     if (targetList.includes('vllm')) {
       try {
-        const vllmUpstream = (cfg?.upstreams || []).find(
+        const upstreams = Array.isArray(cfg?.upstreams) ? cfg.upstreams : [];
+        const vllmRecipeUpstream = upstreams.find(
           (u: any) => u.type === 'vllm' && u.vllmRecipe?.hfId && u.vllmRecipe?.applyToCompose !== false
         );
-        if (vllmUpstream?.vllmRecipe) {
-          let port = 8000;
+        const vllmOffloadUpstream = upstreams.find(
+          (u: any) => u.type === 'vllm' && Boolean(normalizeVllmOffloadConfig(u.vllmOffload))
+        );
+        const parseVllmPort = (ep: unknown): number => {
+          if (typeof ep !== 'string' || !ep.trim()) return 8000;
           try {
-            const parsedUrl = new URL(
-              vllmUpstream.endpoint.includes('://') ? vllmUpstream.endpoint : `http://${vllmUpstream.endpoint}`
-            );
-            if (parsedUrl.port) port = parseInt(parsedUrl.port, 10) || 8000;
-          } catch {}
-          const overrideYaml = generateVllmRecipeComposeOverrideYaml(vllmUpstream.vllmRecipe, {
+            const parsedUrl = new URL(ep.includes('://') ? ep : `http://${ep}`);
+            return parseInt(parsedUrl.port || '8000', 10) || 8000;
+          } catch {
+            return 8000;
+          }
+        };
+
+        if (vllmRecipeUpstream?.vllmRecipe) {
+          const offload = normalizeVllmOffloadConfig(vllmRecipeUpstream.vllmOffload);
+          const port = parseVllmPort(vllmRecipeUpstream.endpoint);
+          const overrideYaml = generateVllmRecipeComposeOverrideYaml(vllmRecipeUpstream.vllmRecipe, {
             port,
             gpuVendor,
+            ...(offload ? { offload } : {}),
           });
           fs.mkdirSync(path.dirname(vllmOverridePath), { recursive: true });
           fs.writeFileSync(vllmOverridePath, overrideYaml, { encoding: 'utf-8', mode: 0o644 });
+          if (offload && isLmCacheActive(offload)) {
+            const lmcYaml = generateLmCacheConfigYaml(offload, { containerMode: true });
+            if (lmcYaml) {
+              fs.writeFileSync(lmcacheConfigPath, lmcYaml, { encoding: 'utf-8', mode: 0o644 });
+            }
+          }
+        } else if (vllmOffloadUpstream) {
+          const offload = normalizeVllmOffloadConfig(vllmOffloadUpstream.vllmOffload)!;
+          if (offload.applyToCompose !== false) {
+            const port = parseVllmPort(vllmOffloadUpstream.endpoint);
+            const model =
+              Array.isArray(vllmOffloadUpstream.models) &&
+              vllmOffloadUpstream.models[0] &&
+              vllmOffloadUpstream.models[0] !== '*'
+                ? String(vllmOffloadUpstream.models[0])
+                : 'meta-llama/Llama-3.3-70B-Instruct';
+            const overrideYaml = generateVllmOffloadComposeOverrideYaml(model, offload, {
+              port,
+              gpuVendor,
+              tensorParallelSize: vllmOffloadUpstream.disaggregation?.tensorParallelSize,
+              kvCacheDtype: vllmOffloadUpstream.disaggregation?.kvCacheDtype,
+            });
+            fs.mkdirSync(path.dirname(vllmOverridePath), { recursive: true });
+            fs.writeFileSync(vllmOverridePath, overrideYaml, { encoding: 'utf-8', mode: 0o644 });
+          }
+          if (isLmCacheActive(offload)) {
+            const lmcYaml = generateLmCacheConfigYaml(offload, { containerMode: true });
+            if (lmcYaml) {
+              fs.mkdirSync(path.dirname(lmcacheConfigPath), { recursive: true });
+              fs.writeFileSync(lmcacheConfigPath, lmcYaml, { encoding: 'utf-8', mode: 0o644 });
+            }
+          }
         }
       } catch (recipeErr) {
-        console.warn('[Docker Up] vLLM recipe override sync warning:', recipeErr);
+        console.warn('[Docker Up] vLLM recipe/offload override sync warning:', recipeErr);
       }
     }
 

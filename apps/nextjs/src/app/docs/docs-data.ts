@@ -788,6 +788,21 @@ ramalama serve --port 8080 --network=none --selinux=true ollama://qwen2.5-coder:
           title: 'vLLM Recipes (recipes.vllm.ai) Hardware-Tuned Serving',
           body: 'Select any model from the 567+ recipes.vllm.ai catalog inside the vLLM Engine node or resolve via POST /api/v1/vllm/recipes/resolve (GET /api/v1/vllm/recipes lists models and taxonomy). Eluvix auto-maps detectGpuHardware() to hardware profiles (h100, h200, b200, rtx_4090, rtx_5090, mi300x, apple_64gb, xeon6), extracts min VRAM and quantized model IDs, generates hardened vllm-recipe.sh scripts, and writes docker/runtime-config/docker-compose.vllm-recipe.yml (with build: !reset null, ipc: host, and named volume vllm_hf_cache) so Docker Compose launches the real hardware-tuned vLLM image.',
         },
+        {
+          title: 'vLLM HBM + NVRAM Offloading (Tiered KV Cache & Weight Offloading)',
+          body: 'Configure vLLM across GPU HBM and host RAM / NVMe / NVRAM / CXL tiers directly inside the vLLM Engine card ("HBM + NVRAM Offload") or via upstream.vllmOffload. Supports native vLLM v0.14+ / V1 TieringOffloadingSpec (OffloadingConnector spilling evicted KV blocks from HBM through a pinned host RAM buffer to STORAGE/NVRAM), LMCacheConnectorV1 with generated lmcache_config.yaml (LMCACHE_CONFIG_FILE), Zero-Copy UVA weight offloading (--cpu-offload-gb) for CXL/NVRAM-as-RAM, and async layerwise weight prefetching (--offload-backend prefetch --offload-group-size --offload-num-in-group --offload-prefetch-step). Composes seamlessly with recipes.vllm.ai and emits vllm-offload.sh, lmcache_config.yaml, and Docker Compose volume overrides.',
+          code: {
+            language: 'bash',
+            content: `# Tiered KV Cache Offloading (HBM -> Host RAM -> NVRAM/Storage)
+vllm serve <model_name> \\
+  --gpu-memory-utilization 0.90 \\
+  --kv-transfer-config '{"kv_connector":"OffloadingConnector","kv_role":"kv_both","kv_connector_extra_config":{"spec_name":"TieringOffloadingSpec","cpu_bytes_to_use":34359738368,"secondary_tiers":["STORAGE"]}}'
+
+# Model Weight Offloading (UVA / CXL or Async Layerwise Prefetch)
+vllm serve <model_name> --gpu-memory-utilization 0.90 --cpu-offload-gb 32
+vllm serve <model_name> --gpu-memory-utilization 0.90 --offload-backend prefetch --offload-group-size 4 --offload-num-in-group 2 --offload-prefetch-step 1`,
+          },
+        },
       ],
     },
   },

@@ -338,6 +338,61 @@ function upstreamProblem(upstream: any): string | null {
       return `invalid harness.kind "${upstream.harness.kind}"`;
     }
   }
+  if (upstream.vllmOffload !== undefined) {
+    const off = upstream.vllmOffload;
+    if (!off || typeof off !== 'object' || Array.isArray(off)) {
+      return '"vllmOffload" must be an object';
+    }
+    if (off.gpuMemoryUtilization !== undefined) {
+      if (
+        typeof off.gpuMemoryUtilization !== 'number' ||
+        !Number.isFinite(off.gpuMemoryUtilization) ||
+        off.gpuMemoryUtilization <= 0 ||
+        off.gpuMemoryUtilization > 1
+      ) {
+        return '"vllmOffload.gpuMemoryUtilization" must be a finite number in (0, 1]';
+      }
+    }
+    if (off.kvOffload !== undefined) {
+      if (!off.kvOffload || typeof off.kvOffload !== 'object' || Array.isArray(off.kvOffload)) {
+        return '"vllmOffload.kvOffload" must be an object';
+      }
+      if (
+        off.kvOffload.connector !== undefined &&
+        !['none', 'OffloadingConnector', 'LMCacheConnectorV1'].includes(off.kvOffload.connector)
+      ) {
+        return `invalid vllmOffload.kvOffload.connector "${String(off.kvOffload.connector)}"`;
+      }
+      if (
+        off.kvOffload.kvRole !== undefined &&
+        !['kv_both', 'kv_producer', 'kv_consumer'].includes(off.kvOffload.kvRole)
+      ) {
+        return `invalid vllmOffload.kvOffload.kvRole "${String(off.kvOffload.kvRole)}"`;
+      }
+      const lmcPath = off.kvOffload.lmcache?.localDiskPath;
+      if (typeof lmcPath === 'string' && lmcPath.trim()) {
+        if (!/^\/[a-zA-Z0-9._\/-]+$/.test(lmcPath.trim()) || lmcPath.split('/').includes('..')) {
+          return `unsafe vllmOffload.kvOffload.lmcache.localDiskPath "${lmcPath}"`;
+        }
+      }
+    }
+    if (off.weightOffload !== undefined) {
+      if (!off.weightOffload || typeof off.weightOffload !== 'object' || Array.isArray(off.weightOffload)) {
+        return '"vllmOffload.weightOffload" must be an object';
+      }
+      if (
+        off.weightOffload.mode !== undefined &&
+        !['none', 'uva', 'prefetch'].includes(off.weightOffload.mode)
+      ) {
+        return `invalid vllmOffload.weightOffload.mode "${String(off.weightOffload.mode)}"`;
+      }
+    }
+    if (typeof off.nvramMountPath === 'string' && off.nvramMountPath.trim()) {
+      if (!/^\/[a-zA-Z0-9._\/-]+$/.test(off.nvramMountPath.trim()) || off.nvramMountPath.split('/').includes('..')) {
+        return `unsafe vllmOffload.nvramMountPath "${off.nvramMountPath}"`;
+      }
+    }
+  }
   return null;
 }
 

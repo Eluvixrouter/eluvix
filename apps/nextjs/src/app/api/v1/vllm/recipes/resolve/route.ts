@@ -3,9 +3,12 @@ import {
   detectGpuHardware,
   type GpuInfo,
   fetchVllmRecipeMetadata,
+  generateLmCacheConfigYaml,
   generateVllmRecipeComposeOverrideYaml,
   generateVllmRecipeLaunchScript,
+  isLmCacheActive,
   mapGpuInfoToVllmRecipeHardware,
+  normalizeVllmOffloadConfig,
   resolveVllmRecipe,
   sanitizeVllmRecipeSlug,
   toVllmRecipeConfig,
@@ -114,16 +117,23 @@ export async function POST(req: Request) {
             ? 'cpu'
             : undefined;
 
+    const offload = normalizeVllmOffloadConfig(body.offload);
+
     const launchScript = generateVllmRecipeLaunchScript(
       'vllm',
       metadata?.title || validHfId,
       recipe,
-      { port: parsedPort, gpuVendor }
+      { port: parsedPort, gpuVendor, ...(offload ? { offload } : {}) }
     );
     const composeOverrideYaml = generateVllmRecipeComposeOverrideYaml(recipe, {
       port: parsedPort,
       gpuVendor,
+      ...(offload ? { offload } : {}),
     });
+    const lmcacheConfigYaml =
+      offload && isLmCacheActive(offload)
+        ? generateLmCacheConfigYaml(offload, { containerMode: false })
+        : undefined;
 
     return NextResponse.json({
       success: true,
@@ -132,6 +142,7 @@ export async function POST(req: Request) {
       metadata,
       launchScript,
       composeOverrideYaml,
+      ...(lmcacheConfigYaml ? { lmcacheConfigYaml } : {}),
       detectedGpu,
       hardwareMapping,
     });
