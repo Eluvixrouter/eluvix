@@ -11,7 +11,7 @@ The **Client Configurator** (`/configurator`) is an interactive tool built direc
 | **OpenCode** | `~/.config/opencode/opencode.json` | Model presets, context limits, one-click local auto-apply |
 | **Continue.dev** | `~/.continue/config.json` | Tab autocomplete & chat models array, one-click auto-apply |
 | **Cursor & Windsurf** | OpenAI Compatible Settings | Dedicated Base URL, API key, and model copy buttons |
-| **Aider** | `~/.aider.conf.yml` or CLI flags | Quick run shell one-liner and YAML config snippet |
+| **CrewsAIdarr (cai)** | `.crewsaidarr.conf.yml` or CLI flags | Quick run shell one-liner and YAML config snippet |
 | **Cline / Claude Dev** | Custom OpenAI Compatible Provider | JSON schema for direct import into Cline settings |
 | **Python / LiteLLM / LangChain** | `openai` Python SDK | Streaming and completion code examples |
 | **Shell & .env** | Environment variables | `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `NODE_EXTRA_CA_CERTS` |
@@ -131,3 +131,49 @@ The model is then referenced as `eluvix/qwen2.5-coder` when creating the agent o
 The Multica server runs in-cluster (VOW Helm install) while the Multica daemon and Eluvix run on the same operator machine, so OpenCode reaches Eluvix over loopback: `http://127.0.0.1:3588/api/v1` — plain HTTP on loopback stays plain by design. Use `https://127.0.0.1:3588/api/v1` with `NODE_EXTRA_CA_CERTS="$HOME/.local/share/mkcert/rootCA.pem"` only if the tool requires TLS. Runs execute on the daemon machine, not in the cluster — the cluster only hosts the Multica server.
 
 Verify with `opencode models Eluvix` on the daemon machine, then assign a Multica issue to the agent and watch the run tokens flow through Eluvix routing, cost caps, and observability.
+
+## CrewsAIdarr (cai) as a Multica agent
+
+`cai` (CrewsAIdarr, install `crewsaidarr==0.1.0`) points at Eluvix the same way any OpenAI-compatible client does — no provider config file, just two environment variables delivered per agent through Multica's own `custom_env` injection. This is env delivery only: there is no `cai` agent type in Multica yet. That is Phase 6 work — a Go `Backend` driver plus a migration widening the `runtime_profile.protocol_family` CHECK constraint. A custom runtime profile cannot substitute, because profiles may only be based on a backend Multica already supports. The env file and commands below are ready to use the moment a `cai`-capable agent exists.
+
+### 1. Mint a chat-scoped key
+
+Same as OpenCode §1 above: mint an `elx_...` key with the `chat` scope and a `maxDailySpendUsd` cap in the Scoped Keys tab. One key per agent — caps are enforced per key *owner*, so agents sharing a `userId` share one budget.
+
+### 2. Write the per-agent env file
+
+`eluvix-env.json` on the operator machine (mode `0600` — it holds a live key):
+
+```json
+{
+  "OPENAI_API_BASE": "http://127.0.0.1:3588/api/v1",
+  "OPENAI_API_KEY": "elx_..."
+}
+```
+
+Only these two keys. Never put an ambient `OPENAI_API_BASE` on the daemon — the daemon's environment is inherited by every agent it spawns, so an ambient value would point every agent at Eluvix whether intended or not. Never put vendor keys or the Eluvix admin password in `custom_env`. A repo `.env` cannot redirect the endpoint either — crewsaidarr blocks repo `.env` files from setting credential- or endpoint-bearing variables (`*_API_KEY`, `*_API_BASE`, `*_TOKEN`).
+
+### 3. Deliver it to the agent
+
+```bash
+# At agent creation
+multica agent create --custom-env-file ./eluvix-env.json
+# Or afterwards (replaces the whole set; keys set to **** keep their value)
+multica agent env set <agent-id> --custom-env-stdin < ./eluvix-env.json
+# Inspect (values masked unless --show-values)
+multica agent env get <agent-id>
+```
+
+Multica layers `custom_env` onto the child process environment at spawn; keys the daemon blocklists (`MULTICA_*`, `HOME`, `PATH`, `USER`, `SHELL`, `TERM`, `TMPDIR` / `TMP` / `TEMP`, `CODEX_HOME`, …) are skipped with a warning. `OPENAI_API_BASE` and `OPENAI_API_KEY` are not blocklisted. Secrets are sealed per workspace at rest (`agent.custom_env_sealed`).
+
+### 4. The one-shot command the agent runs
+
+```bash
+cai --model openai/auto --message "<task>" --yes --no-check-update --no-git --no-auto-commits
+```
+
+`--yes` pre-approves file tools only (not shell); `--no-auto-commits` keeps diffs in the working tree for review instead of committing them; `--no-check-update` stops the PyPI version check; `--no-git` runs without a repo when there is none. The exit code is not a pass/fail signal — a dead gateway retries for ~70 s and still exits 0 — so always check the git diff. See the live-verification runbook in `docs/crewsaidarr-client-runbook.md`.
+
+### Topology
+
+Same as OpenCode above: the Multica server runs in-cluster while the daemon and Eluvix share the operator machine, so `cai` reaches Eluvix over loopback `http://127.0.0.1:3588/api/v1`. Runs execute on the daemon machine, not in the cluster.
