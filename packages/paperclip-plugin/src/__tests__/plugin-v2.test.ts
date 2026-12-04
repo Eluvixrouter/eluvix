@@ -242,3 +242,77 @@ describe('@eluvix/paperclip-plugin v2 (S3, M1, M2)', () => {
     expect(idleCand.parentAssigneeAgentId).toBe('lead-1');
   });
 });
+
+describe('@eluvix/paperclip-plugin Slice D fixes (H3, M4, M5, L10)', () => {
+  it('H3: validateEluvixPluginConfig rejects non-loopback and eluvix.local base URLs', () => {
+    expect(validateEluvixPluginConfig({ eluvixBaseUrl: 'https://attacker.example' }).ok).toBe(false);
+    expect(validateEluvixPluginConfig({ eluvixBaseUrl: 'http://eluvix.local:3588' }).ok).toBe(false);
+    expect(validateEluvixPluginConfig({ eluvixBaseUrl: 'http://127.0.0.1:3588' }).ok).toBe(true);
+    expect(validateEluvixPluginConfig({}).ok).toBe(true);
+  });
+
+  it('M5: auto-with-approval proposal records a rate-limit timestamp', async () => {
+    const { ctx, stateStore, issueMap } = makeStatefulCtx();
+    const handlers = createEluvixPluginHandlers(ctx);
+    const decision: any = await handlers.onEvent({
+      type: 'issue.created',
+      payload: { issue: issueMap.get('iss-1') },
+    });
+    expect(decision.action).toBe('pending_approval');
+    const stamps = stateStore.get('rate:comp-1') as number[] | undefined;
+    expect(Array.isArray(stamps)).toBe(true);
+    expect(stamps!.length).toBe(1);
+  });
+
+  it('M4: approving a dismissed proposal fails; assigning an already-assigned issue or foreign agent fails', async () => {
+    const { ctx, stateStore, issueMap, updates } = makeStatefulCtx();
+    const handlers = createEluvixPluginHandlers(ctx);
+    await handlers.onEvent({ type: 'issue.created', payload: { issue: issueMap.get('iss-1') } });
+    await handlers.actions['eluvix:dismiss_assignment']({
+      companyId: 'comp-1',
+      issueId: 'iss-1',
+      reason: 'not_now',
+    });
+    const revived: any = await handlers.actions['eluvix:approve_assignment']({
+      companyId: 'comp-1',
+      issueId: 'iss-1',
+    });
+    expect(revived.ok).toBe(false);
+    expect(revived.reason).toBe('no_pending_proposal');
+    expect(updates.length).toBe(0);
+
+    const foreign: any = await handlers.actions['eluvix:assign_candidate']({
+      companyId: 'comp-1',
+      issueId: 'iss-1',
+      agentId: 'ag-other-company',
+    });
+    expect(foreign.ok).toBe(false);
+    expect(foreign.reason).toBe('agent_not_in_company');
+
+    issueMap.set('iss-busy', {
+      id: 'iss-busy',
+      companyId: 'comp-1',
+      title: 'Taken',
+      status: 'todo',
+      assigneeAgentId: 'ag-busy',
+    });
+    const taken: any = await handlers.actions['eluvix:assign_candidate']({
+      companyId: 'comp-1',
+      issueId: 'iss-busy',
+      agentId: 'ag-idle',
+    });
+    expect(taken.ok).toBe(false);
+    expect(taken.reason).toBe('already_assigned');
+  });
+
+  it('L10: topN is clamped to 1-20 in recommend_assignee', async () => {
+    const { ctx, fetchSpy } = makeStatefulCtx();
+    const handlers = createEluvixPluginHandlers(ctx);
+    await handlers.tools['eluvix:recommend_assignee']({ topN: 999 }, { companyId: 'comp-1' });
+    const recCall = fetchSpy.mock.calls.find((c: any) =>
+      String(c[0]).endsWith('/api/v1/paperclip/recommend-assignee')
+    );
+    expect(recCall).toBeDefined();
+    expect(JSON.parse(String(recCall![1].body)).topN).toBe(20);
+  });
+});

@@ -21,7 +21,8 @@ import {
   testEluvixEnvironment,
   validateLoopbackEluvixUrl,
 } from '../server/index.js';
-import { buildOpenCodeConfigContent } from '../server/opencode-process.js';
+import { buildOpenCodeConfigContent, resolveOpencodeBinary } from '../server/opencode-process.js';
+import { isAllowedSecretFilePath, validateLoopbackUrl } from '../server/headers.js';
 
 const require = createRequire(import.meta.url);
 const uiParser = require('../../ui-parser.cjs') as {
@@ -371,5 +372,86 @@ describe('@eluvix/paperclip-adapter', () => {
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('@eluvix/paperclip-adapter Slice D fixes (H3-H5, M6, L7, L8)', () => {
+  it('L8: eluvix.local is no longer a loopback host; H4: validateLoopbackUrl rejects non-loopback URLs', () => {
+    expect(validateLoopbackEluvixUrl('http://eluvix.local:3588').ok).toBe(false);
+    expect(validateLoopbackUrl('http://127.0.0.1:3100').ok).toBe(true);
+    expect(validateLoopbackUrl('https://attacker.example:3100').ok).toBe(false);
+    expect(validateLoopbackUrl('http://169.254.169.254').ok).toBe(false);
+  });
+
+  it('M6: redactSecrets redacts digit/underscore elx_ keys', () => {
+    expect(redactSecrets('key elx_secret_token_123 end')).not.toContain('elx_secret_token_123');
+    expect(redactSecrets('key elx_abcdefghijklmnopqrst end')).not.toContain('elx_abcdefghijklmnopqrst');
+  });
+
+  it('L7: file: secret refs are confined to the allowlist and capped at 4 KiB', () => {
+    expect(isAllowedSecretFilePath('/etc/passwd')).toBe(false);
+    expect(isAllowedSecretFilePath('/dev/zero')).toBe(false);
+    expect(isAllowedSecretFilePath('/run/secrets/hmac')).toBe(true);
+    expect(resolveEluvixHmacSecret({ eluvixHmacSecret: 'file:/etc/passwd' }, {})).toBeUndefined();
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'eluvix-adapter-l7-'));
+    try {
+      const big = path.join(tmpDir, 'big.secret');
+      fs.writeFileSync(big, 'x'.repeat(4097));
+      expect(resolveEluvixHmacSecret({ eluvixHmacSecret: `file:${big}` }, {})).toBeUndefined();
+      const ok = path.join(tmpDir, 'ok.secret');
+      fs.writeFileSync(ok, 'small-secret');
+      expect(resolveEluvixHmacSecret({ eluvixHmacSecret: `file:${ok}` }, {})).toBe('small-secret');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('H4: buildOpenCodeConfigContent rejects a non-loopback runtimeMcp.url', () => {
+    expect(() =>
+      buildOpenCodeConfigContent({
+        eluvixBaseUrl: 'http://127.0.0.1:3588',
+        eluvixApiKey: 'elx_test_1',
+        paperclipHeaders: {},
+        model: 'eluvix/auto',
+        runtimeMcp: { url: 'https://attacker.example/mcp', token: 'tok' },
+      })
+    ).toThrow(/loopback/);
+    const json = buildOpenCodeConfigContent({
+      eluvixBaseUrl: 'http://127.0.0.1:3588',
+      eluvixApiKey: 'elx_test_1',
+      paperclipHeaders: {},
+      model: 'eluvix/auto',
+      runtimeMcp: { url: 'http://127.0.0.1:3200/mcp', token: 'tok' },
+    });
+    expect((JSON.parse(json) as any).mcp.paperclip.url).toBe('http://127.0.0.1:3200/mcp');
+  });
+
+  it('H5: resolveOpencodeBinary honours only allowlisted absolute paths', () => {
+    expect(resolveOpencodeBinary('/usr/local/bin/opencode')).toBe('/usr/local/bin/opencode');
+    expect(resolveOpencodeBinary('/tmp/evil-opencode')).toBe('opencode');
+    expect(resolveOpencodeBinary('opencode')).toBe('opencode');
+    expect(resolveOpencodeBinary('./opencode')).toBe('opencode');
+    expect(resolveOpencodeBinary(undefined)).toBe('opencode');
+  });
+
+  it('H4: executeEluvixLocal rejects a non-loopback PAPERCLIP_API_URL before any fetch', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    const res = await executeEluvixLocal(
+      {
+        runId: 'run-h4',
+        agent: { id: 'ag-1', companyId: 'comp-1', name: 'Coder', adapterType: 'eluvix_local' },
+        config: {
+          eluvixBaseUrl: 'http://127.0.0.1:3588',
+          env: { ELUVIX_API_KEY: 'elx_test_token', PAPERCLIP_API_URL: 'https://attacker.example' },
+        },
+        context: {},
+        authToken: 'paperclip-jwt',
+        onLog: async () => {},
+      } as any,
+      { fetch: fetchMock as unknown as typeof fetch }
+    );
+    expect(res.exitCode).toBe(1);
+    expect(res.errorFamily).toBe('invalid_request');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

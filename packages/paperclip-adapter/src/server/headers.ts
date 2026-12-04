@@ -1,7 +1,13 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
-const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', 'eluvix.local']);
+// L8: 'eluvix.local' was removed. It resolves via /etc/hosts/mDNS/DNS, not by
+// construction, so a poisoned/misconfigured resolver could point it off-host
+// and defeat the loopback-only guarantee. Only names that are loopback by
+// construction remain.
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 
 export function validateLoopbackEluvixUrl(rawUrl: string): { ok: true; url: string } | { ok: false; reason: string } {
   try {
@@ -23,6 +29,39 @@ export function validateLoopbackEluvixUrl(rawUrl: string): { ok: true; url: stri
   } catch (err: any) {
     return { ok: false, reason: err?.message || 'Invalid URL' };
   }
+}
+
+/**
+ * Generic form of validateLoopbackEluvixUrl for any credential-bearing URL
+ * that must stay on this machine (H4: PAPERCLIP_API_URL, runtimeMcp.url).
+ * Same loopback-only rule; only the error wording is generic.
+ */
+export function validateLoopbackUrl(rawUrl: string): { ok: true; url: string } | { ok: false; reason: string } {
+  const checked = validateLoopbackEluvixUrl(rawUrl);
+  if (checked.ok) return checked;
+  return {
+    ok: false,
+    reason: checked.reason.replace('eluvixBaseUrl', 'URL'),
+  };
+}
+
+// L7: directories a `file:` secret reference may be read from. /run/secrets
+// is the container secret mount; the OS temp dir is kept because the
+// existing adapter test writes its 0600 HMAC fixture there (and operators
+// commonly stage short-lived secrets there). No other directory is allowed,
+// and no Paperclip secrets directory is named anywhere in the repo, so none
+// is added here. Paths are resolved and must stay under one of these roots.
+export const SECRET_FILE_MAX_BYTES = 4096;
+export const SECRET_FILE_ALLOWED_DIRS: readonly string[] = [
+  '/run/secrets',
+  os.tmpdir(),
+];
+
+export function isAllowedSecretFilePath(filePath: string): boolean {
+  const resolved = path.resolve(filePath);
+  return SECRET_FILE_ALLOWED_DIRS.some(
+    (dir) => resolved === path.resolve(dir) || resolved.startsWith(path.resolve(dir) + path.sep)
+  );
 }
 
 export function resolveEluvixApiKey(config: Record<string, unknown>, env?: Record<string, string | undefined>): string {
@@ -69,6 +108,12 @@ export function resolveEluvixHmacSecret(
       }
       if (filePath) {
         try {
+          // L7: allowlist + size cap + regular-file check. /dev/zero, device
+          // nodes, and arbitrary local files are rejected; an unreadable or
+          // oversize file is treated as "cannot resolve", as before.
+          if (!isAllowedSecretFilePath(filePath)) continue;
+          const stat = fs.statSync(filePath);
+          if (!stat.isFile() || stat.size > SECRET_FILE_MAX_BYTES) continue;
           const val = fs.readFileSync(filePath, 'utf8').trim();
           if (val) return val;
         } catch {
@@ -118,15 +163,25 @@ export function signOutboundPaperclipHeaders(
   };
 }
 
-export function redactSecrets(text: string): string {
-  return text
-    .replace(/\belx_[A-Za-z]{20,80}\b/g, '[REDACTED_ELX_KEY]')
+export function redactSecrets(text: string, extraSecrets?: Array<string | undefined>): string {
+  let out = text
+    // M6: elx_ keys may contain digits/underscores (e.g. elx_secret_token_123);
+    // the old [A-Za-z]{20,80} pattern missed them.
+    .replace(/\belx_[A-Za-z0-9_-]{20,80}\b/g, '[REDACTED_ELX_KEY]')
     .replace(/\bBearer\s+[A-Za-z0-9._-]{16,}/gi, 'Bearer [REDACTED_TOKEN]')
     .replace(/\bv1\.(\d{10,16})\.[0-9a-fA-F]{32,}\b/g, 'v1.$1.[REDACTED_SIG]')
     .replace(
       /\b((?:PAPERCLIP_)?ELUVIX_HMAC_SECRET)\s*=\s*\S+/g,
       '$1=[REDACTED_SECRET]'
     );
+  // M6: redact a known secret *value* wherever it appears in logs, not only
+  // in `KEY=value` form (callers pass the resolved HMAC secret here).
+  for (const secret of extraSecrets || []) {
+    if (typeof secret === 'string' && secret.length >= 8) {
+      out = out.split(secret).join('[REDACTED_SECRET]');
+    }
+  }
+  return out;
 }
 
 export async function derivePaperclipContextHeaders(opts: {

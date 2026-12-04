@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type {
   AdapterExecutionContext,
   AdapterExecutionResult,
@@ -9,14 +10,51 @@ import {
   resolveEluvixHmacSecret,
   signOutboundPaperclipHeaders,
   validateLoopbackEluvixUrl,
+  validateLoopbackUrl,
 } from './headers.js';
 import { mapEluvixErrorToPaperclipFamily } from './errors.js';
 import {
   buildOpenCodeConfigContent,
+  resolveOpencodeBinary,
   spawnOpenCodeServer,
   type SpawnedOpenCodeServer,
 } from './opencode-process.js';
 import { fetchEluvixUsageForRun } from './usage.js';
+
+// H5: config-supplied env keys that must never reach the child process.
+// PATH would let config redirect binary resolution; LD_PRELOAD /
+// LD_LIBRARY_PATH / DYLD_* inject code into the child; NODE_OPTIONS injects
+// Node flags; OPENCODE_* would let config override the adapter's own
+// OpenCode settings (the adapter re-adds the two OPENCODE_* keys it owns
+// after sanitising). The safe PATH/HOME/TMPDIR below come from the
+// operator's process env, never from config env.
+const DANGEROUS_CHILD_ENV_KEYS = ['PATH', 'LD_PRELOAD', 'LD_LIBRARY_PATH', 'NODE_OPTIONS'];
+function sanitizeConfigEnv(envMap: Record<string, string | undefined>): Record<string, string | undefined> {
+  const out: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(envMap)) {
+    if (
+      DANGEROUS_CHILD_ENV_KEYS.includes(k) ||
+      k.startsWith('DYLD_') ||
+      k.startsWith('OPENCODE_')
+    ) {
+      continue;
+    }
+    out[k] = v;
+  }
+  return out;
+}
+
+// H5: confine the run cwd under the Paperclip workspace root, taken as the
+// adapter process's own cwd (no separate workspace-root setting exists in
+// the repo). Anything outside it falls back to the root.
+function confineCwd(configuredCwd: string): string {
+  const workspaceRoot = path.resolve(process.cwd());
+  const resolved = path.resolve(configuredCwd);
+  if (resolved === workspaceRoot || resolved.startsWith(workspaceRoot + path.sep)) {
+    return resolved;
+  }
+  return workspaceRoot;
+}
 
 export interface ExecuteDeps {
   fetch?: typeof globalThis.fetch;
@@ -85,6 +123,44 @@ export async function executeEluvixLocal(
     };
   }
 
+  // M6: resolve the HMAC secret before any logging/error path so its value
+  // can be redacted wherever it might appear (see redactSecrets calls).
+  const hmacSecret = resolveEluvixHmacSecret(ctx.config, envMap);
+  const redact = (text: string): string => redactSecrets(text, hmacSecret ? [hmacSecret] : []);
+
+  // H4: validate PAPERCLIP_API_URL with the same loopback check as
+  // eluvixBaseUrl BEFORE any fetch carries the Paperclip JWT to it.
+  const rawPaperclipApiUrl =
+    envMap.PAPERCLIP_API_URL || process.env.PAPERCLIP_API_URL || 'http://127.0.0.1:3100';
+  const paperclipUrlCheck = validateLoopbackUrl(rawPaperclipApiUrl);
+  if (!paperclipUrlCheck.ok) {
+    return {
+      exitCode: 1,
+      signal: null,
+      timedOut: false,
+      errorMessage: `Invalid PAPERCLIP_API_URL: ${paperclipUrlCheck.reason}`,
+      errorFamily: 'invalid_request',
+    };
+  }
+  const paperclipApiUrl = paperclipUrlCheck.url;
+
+  // H4 (runtimeMcp.url): validate before the URL + Bearer token are put
+  // into the OpenCode config. buildOpenCodeConfigContent also validates
+  // and throws, but failing here gives a clean invalid_request result
+  // before any server is spawned.
+  if (ctx.runtimeMcp?.url) {
+    const runtimeMcpCheck = validateLoopbackUrl(ctx.runtimeMcp.url);
+    if (!runtimeMcpCheck.ok) {
+      return {
+        exitCode: 1,
+        signal: null,
+        timedOut: false,
+        errorMessage: `Invalid runtimeMcp.url: ${runtimeMcpCheck.reason}`,
+        errorFamily: 'invalid_request',
+      };
+    }
+  }
+
   // Pre-flight health check
   try {
     const healthRes = await fetchFn(`${eluvixBaseUrl}/api/health`, {
@@ -106,15 +182,15 @@ export async function executeEluvixLocal(
       exitCode: 1,
       signal: null,
       timedOut: false,
-      errorMessage: `Eluvix unreachable at ${eluvixBaseUrl}: ${err?.message || 'network error'}`,
+      // M6: redact the health-check error before returning it — err.message
+      // is surfaced to callers/logs and could embed a secret.
+      errorMessage: redact(`Eluvix unreachable at ${eluvixBaseUrl}: ${err?.message || 'network error'}`),
       errorFamily: 'transient_upstream',
       retryNotBefore: new Date(Date.now() + 15_000).toISOString(),
     };
   }
 
   const taskId = typeof ctx.context?.taskId === 'string' ? ctx.context.taskId : undefined;
-  const paperclipApiUrl =
-    envMap.PAPERCLIP_API_URL || process.env.PAPERCLIP_API_URL || 'http://127.0.0.1:3100';
 
   const pcHeaders = await derivePaperclipContextHeaders({
     runId: ctx.runId,
@@ -128,7 +204,7 @@ export async function executeEluvixLocal(
 
   const model = String(ctx.config.model || 'eluvix/auto');
   const egressPolicy = String(ctx.config.egressPolicy || 'inherit');
-  const cwd = String(ctx.config.cwd || process.cwd());
+  const cwd = confineCwd(String(ctx.config.cwd || process.cwd()));
   const stepTiering = ctx.config.stepTiering !== false;
   const escalateOnFailure = ctx.config.escalateOnFailure !== false;
   const approvalPolicy =
@@ -140,7 +216,9 @@ export async function executeEluvixLocal(
       ? ctx.config.autoApproveTools
       : undefined;
 
-  const binary = String(ctx.config.opencodeBinary || 'opencode');
+  const binary = resolveOpencodeBinary(
+    typeof ctx.config.opencodeBinary === 'string' ? ctx.config.opencodeBinary : undefined
+  );
   const timeoutSec = Math.max(30, Number(ctx.config.timeoutSec || 1800));
 
   let server: SpawnedOpenCodeServer | null = null;
@@ -178,7 +256,6 @@ export async function executeEluvixLocal(
   let exitCode = 0;
   let errorMessage: string | null = null;
   const maxAttempts = escalateOnFailure ? 3 : 1;
-  const hmacSecret = resolveEluvixHmacSecret(ctx.config, envMap);
 
   try {
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -201,11 +278,15 @@ export async function executeEluvixLocal(
         autoApproveTools,
       });
 
+      // H5: config env is sanitised BEFORE spreading — the safe PATH/HOME/
+      // TMPDIR (operator process env) can no longer be overridden by
+      // config env, and the adapter-owned OPENCODE_* keys are set last.
+      const safeEnvMap = sanitizeConfigEnv(envMap);
       const childEnv: Record<string, string | undefined> = {
         PATH: process.env.PATH,
         HOME: process.env.HOME,
         TMPDIR: process.env.TMPDIR,
-        ...envMap,
+        ...safeEnvMap,
         OPENCODE_DISABLE_PROJECT_CONFIG: '1',
         OPENCODE_CONFIG_CONTENT: opencodeConfigContent,
         PAPERCLIP_AGENT_ID: ctx.agent.id,
@@ -224,7 +305,7 @@ export async function executeEluvixLocal(
           env: childEnv,
           signal: timeoutController.signal,
           onLog: async (stream, chunk) => {
-            await ctx.onLog(stream, redactSecrets(chunk));
+            await ctx.onLog(stream, redact(chunk));
           },
         });
         const serverBaseUrl = server.baseUrl || (server as any).url;
@@ -270,7 +351,7 @@ export async function executeEluvixLocal(
                 from: activeModel,
                 to: nextTier,
                 status: msgRes.status,
-                reason: redactSecrets(errText || `HTTP ${msgRes.status}`),
+                reason: redact(errText || `HTTP ${msgRes.status}`),
               }) + '\n'
             );
             escalatedFrom = activeModel;
@@ -281,7 +362,7 @@ export async function executeEluvixLocal(
 
           const mapped = mapEluvixErrorToPaperclipFamily(msgRes.status, undefined, errText);
           exitCode = 1;
-          errorMessage = redactSecrets(errText || `OpenCode message failed (${msgRes.status})`);
+          errorMessage = redact(errText || `OpenCode message failed (${msgRes.status})`);
           return {
             exitCode,
             signal: null,
@@ -306,11 +387,15 @@ export async function executeEluvixLocal(
           } else if (part?.type === 'tool-invocation' || part?.type === 'tool') {
             await ctx.onLog(
               'stdout',
-              JSON.stringify({
-                type: 'tool_call',
-                name: part.toolName || part.name || 'tool',
-                input: part.input || part.args || {},
-              }) + '\n'
+              // M6: tool-call inputs were logged unredacted (assistant text
+              // was already redacted); wrap the whole payload.
+              redact(
+                JSON.stringify({
+                  type: 'tool_call',
+                  name: part.toolName || part.name || 'tool',
+                  input: part.input || part.args || {},
+                })
+              ) + '\n'
             );
           }
         }
@@ -335,7 +420,7 @@ export async function executeEluvixLocal(
               type: 'escalation',
               from: activeModel,
               to: nextTier,
-              reason: redactSecrets(err?.message || 'Execution error'),
+              reason: redact(err?.message || 'Execution error'),
             }) + '\n'
           );
           escalatedFrom = activeModel;
@@ -344,7 +429,7 @@ export async function executeEluvixLocal(
           continue;
         }
         exitCode = 1;
-        errorMessage = redactSecrets(err?.message || 'Execution failed');
+        errorMessage = redact(err?.message || 'Execution failed');
         break;
       } finally {
         if (server) {

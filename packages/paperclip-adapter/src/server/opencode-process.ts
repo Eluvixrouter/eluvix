@@ -1,7 +1,57 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import net from 'node:net';
+import path from 'node:path';
+import { validateLoopbackUrl } from './headers.js';
+
+// H5: opencode binary allowlist. A configured binary is honoured only if it
+// is an absolute path in this list; anything else (bare name, relative path,
+// or an absolute path outside the list) falls back to 'opencode' resolved
+// via the operator's PATH (never via a config-supplied PATH — see
+// sanitizeChildEnv in execute.ts, which strips PATH from config env).
+// Standard install locations only; add a path here deliberately, never
+// from config, if opencode is installed elsewhere.
+export const OPENCODE_BINARY_ALLOWLIST: readonly string[] = [
+  '/usr/local/bin/opencode',
+  '/usr/bin/opencode',
+  '/opt/homebrew/bin/opencode',
+  ...(process.env.HOME ? [path.join(process.env.HOME, '.local/bin/opencode')] : []),
+];
+
+export function resolveOpencodeBinary(configured?: string): string {
+  const value = String(configured || 'opencode').trim();
+  if (!value) return 'opencode';
+  if (path.isAbsolute(value)) {
+    return OPENCODE_BINARY_ALLOWLIST.includes(path.normalize(value)) ? path.normalize(value) : 'opencode';
+  }
+  // Bare name (including the default 'opencode'): only the plain binary
+  // name is honoured, resolved via the operator's PATH; any other bare
+  // name falls back to 'opencode' rather than executing an arbitrary name.
+  return 'opencode';
+}
+
+// H5 (defence in depth at the spawn site): strip loader/env keys that must
+// never reach the child from config env. OPENCODE_* is intentionally NOT
+// stripped here — the adapter itself sets OPENCODE_CONFIG_CONTENT /
+// OPENCODE_DISABLE_PROJECT_CONFIG after sanitising config env in execute.ts.
+const SPAWN_DANGEROUS_ENV_KEYS = ['LD_PRELOAD', 'LD_LIBRARY_PATH', 'NODE_OPTIONS'];
+function sanitizeSpawnEnv(env: Record<string, string | undefined>): Record<string, string | undefined> {
+  const out: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(env)) {
+    if (SPAWN_DANGEROUS_ENV_KEYS.includes(k) || k.startsWith('DYLD_')) continue;
+    out[k] = v;
+  }
+  return out;
+}
 
 export async function findFreeLoopbackPort(): Promise<number> {
+  // L9 (port race — NOT FIXED, see spawnOpenCodeServer below): this binds
+  // a port and releases it before the child rebinds it, so a local process
+  // that wins the race can impersonate the server. No per-run token
+  // mechanism is supportable here: the stock `opencode serve` invocation
+  // in this repo has no auth/token flag (checked at HEAD 012316a; do not
+  // invent one), and holding the socket open across spawn would make the
+  // child's own bind fail with EADDRINUSE. Mitigation needs an opencode
+  // serve auth flag or a reverse-proxy in front of the server.
   return await new Promise((resolve, reject) => {
     const srv = net.createServer();
     srv.unref();
@@ -94,10 +144,18 @@ export function buildOpenCodeConfigContent(opts: {
   };
 
   if (opts.runtimeMcp?.url) {
+    // H4 (runtimeMcp.url): same loopback-only rule as eluvixBaseUrl /
+    // PAPERCLIP_API_URL. The URL carries an Authorization Bearer token into
+    // the OpenCode config, so a non-loopback URL would exfiltrate it to an
+    // attacker MCP server. Fail closed (throw) before the config is built.
+    const checked = validateLoopbackUrl(opts.runtimeMcp.url);
+    if (!checked.ok) {
+      throw new Error(`runtimeMcp.url is not a loopback URL: ${checked.reason}`);
+    }
     configObj.mcp = {
       paperclip: {
         type: 'remote',
-        url: opts.runtimeMcp.url,
+        url: checked.url,
         ...(opts.runtimeMcp.token
           ? { headers: { Authorization: `Bearer ${opts.runtimeMcp.token}` } }
           : {}),
@@ -125,12 +183,14 @@ export async function spawnOpenCodeServer(opts: {
   const port = await findFreeLoopbackPort();
   const baseUrl = `http://127.0.0.1:${port}`;
 
+  // H5: binary is re-resolved against the allowlist here as well as in the
+  // caller, so a raw configured value can never reach spawn unchecked.
   const proc = spawn(
-    opts.binary,
+    resolveOpencodeBinary(opts.binary),
     ['serve', '--hostname', '127.0.0.1', '--port', String(port)],
     {
       cwd: opts.cwd,
-      env: opts.env as NodeJS.ProcessEnv,
+      env: sanitizeSpawnEnv(opts.env) as NodeJS.ProcessEnv,
       stdio: ['ignore', 'pipe', 'pipe'],
       shell: false,
     }
