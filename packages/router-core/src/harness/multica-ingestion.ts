@@ -509,7 +509,7 @@ export async function sweepMulticaIngestion(
     let runner;
     let cfg;
     try {
-      cfg = resolveMulticaConfig(upstream);
+      cfg = await resolveMulticaConfig(upstream);
       const pat = await resolveMulticaPat(upstream);
       runner = await createMulticaRunner(upstream, cfg, pat, 0);
     } catch (err) {

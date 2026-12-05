@@ -19,7 +19,8 @@ import {
   toArtCraftHarnessMcpServers,
   resolveArtCraftAutoApproveTools,
 } from '../artcraft-mcp.js';
-import { fetchWithSafeRedirects } from '../fetch-policy.js';
+import { fetchWithSafeRedirects, readCappedJson, readCappedText } from '../fetch-policy.js';
+import { resolveUpstreamSecret } from '../secrets.js';
 
 function resolveEffectiveTrueForgeMcpAndAutoApprove(
   upstream: UpstreamConfig,
@@ -469,8 +470,18 @@ export async function forwardTrueForgeHarness(
     'x-eluvix-prefix-hash': kvPrefixHash,
     'x-eluvix-switchyard-tier': String(synthesisTier.tier),
   };
-  if (upstream.apiKey) {
-    headers['Authorization'] = `Bearer ${upstream.apiKey}`;
+  // M10: resolve SecretRefs (env:/file:/vault:/bao:/keychain:) before
+  // sending the key. The raw reference string must never go out as a
+  // Bearer token: it both fails auth and discloses the secret's location.
+  // An unresolvable reference sends no Authorization header at all
+  // (resolveUpstreamSecret returns undefined) instead of leaking the
+  // literal reference. Same pattern as the main chat path (index.ts)
+  // and the Multica adapter.
+  const resolvedApiKey = upstream.apiKey
+    ? await resolveUpstreamSecret(upstream.apiKey)
+    : undefined;
+  if (resolvedApiKey) {
+    headers['Authorization'] = `Bearer ${resolvedApiKey}`;
   }
 
   const controller = new AbortController();
@@ -509,7 +520,7 @@ export async function forwardTrueForgeHarness(
       if (!sessionRes.ok) {
         return { errorRes: sessionRes };
       }
-      const sessionData: any = await sessionRes.json();
+      const sessionData: any = await readCappedJson(sessionRes);
       return { id: String(sessionData?.id || sessionData?.sessionId || `tf-${Date.now()}`) };
     };
 
@@ -556,7 +567,8 @@ export async function forwardTrueForgeHarness(
     if (!turnRes.ok && usedCachedSession && (await isSessionGoneResponse(turnRes))) {
       sessionCache.delete(cacheKey);
       try {
-        await turnRes.text();
+        // Drain the stale error body under the cap (M9) before retrying.
+        await readCappedText(turnRes);
       } catch {}
       const created = await createSession();
       if ('errorRes' in created) {
@@ -595,7 +607,7 @@ export async function forwardTrueForgeHarness(
     // If TrueForge returned direct JSON instead of SSE
     if (contentType.includes('application/json')) {
       clearTimeout(timer);
-      const data: any = await turnRes.json();
+      const data: any = await readCappedJson(turnRes);
       const rawText = String(
         data?.output || data?.content || data?.choices?.[0]?.message?.content || ''
       );

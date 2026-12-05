@@ -194,6 +194,22 @@ function pickIssueKey(value: unknown): string | undefined {
   return strField(rec, ['identifier', 'key', 'issueKey', 'issue_key', 'id']);
 }
 
+/**
+ * S1: server-returned issue keys / run ids are placed positionally in
+ * CLI argv (spawned with shell:false, so there is no shell injection —
+ * but a value starting with `--` would be parsed as a CLI flag by the
+ * Multica binary). Reject anything outside the identifier alphabet
+ * before it can reach argv. Real Multica keys look like `MUL-123` and
+ * run ids are UUID/hex-ish; both fit `^[A-Za-z0-9_-]+$`.
+ */
+function assertSafeMulticaIdentifier(value: string, label: string): void {
+  if (!/^[A-Za-z0-9_-]+$/.test(value)) {
+    throw new Error(
+      `Refusing to pass unsafe Multica ${label} to the CLI: ${JSON.stringify(value)}`
+    );
+  }
+}
+
 function normalizeRun(value: unknown): MulticaRun | null {
   const rec = asRecord(value);
   if (!rec) return null;
@@ -260,14 +276,14 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
  * would otherwise make the CLI — holding the user's PAT — call an
  * arbitrary internal address (e.g. cloud metadata).
  */
-export function resolveMulticaConfig(
+export async function resolveMulticaConfig(
   upstream: UpstreamConfig,
   scope?: RequestScope
-): MulticaResolvedConfig {
+): Promise<MulticaResolvedConfig> {
   const harnessCfg = upstream.harness || { kind: 'multica' as const };
   const mc: MulticaHarnessConfig = (harnessCfg as { multica?: MulticaHarnessConfig }).multica || {};
   const serverUrl = (mc.serverUrl || upstream.endpoint || MULTICA_DEFAULT_SERVER_URL).trim();
-  const check = validateUpstreamHttpEndpoint(serverUrl, { allowLoopbackAndLan: true });
+  const check = await validateUpstreamHttpEndpoint(serverUrl, { allowLoopbackAndLan: true });
   if (!check.ok) {
     throw new Error(
       `Multica server URL rejected by the SSRF guard: ${check.reason || 'invalid endpoint'}`
@@ -527,6 +543,9 @@ export async function multicaCreateIssue(
       `multica issue create returned no issue key: ${JSON.stringify(out).slice(0, 500)}`
     );
   }
+  // S1: the key came from the server — validate before it is stored and
+  // later placed in CLI argv.
+  assertSafeMulticaIdentifier(key, 'issue key');
   const rec = asRecord(out);
   return {
     key,
@@ -545,6 +564,7 @@ export async function multicaAssignIssue(
   timeoutMs: number,
   signal?: AbortSignal
 ): Promise<unknown> {
+  assertSafeMulticaIdentifier(issueKey, 'issue key');
   return runJson(
     runner,
     ['issue', 'assign', issueKey, '--to', agentName],
@@ -562,6 +582,7 @@ export async function multicaGetIssue(
   timeoutMs: number,
   signal?: AbortSignal
 ): Promise<MulticaIssue> {
+  assertSafeMulticaIdentifier(issueKey, 'issue key');
   const out = await runJson(
     runner,
     ['issue', 'get', issueKey],
@@ -571,6 +592,8 @@ export async function multicaGetIssue(
     'issue get'
   );
   const key = pickIssueKey(out) || issueKey;
+  // S1: the returned key may have come from the server.
+  assertSafeMulticaIdentifier(key, 'issue key');
   const rec = asRecord(out);
   return {
     key,
@@ -588,6 +611,7 @@ export async function multicaListRuns(
   timeoutMs: number,
   signal?: AbortSignal
 ): Promise<MulticaRun[]> {
+  assertSafeMulticaIdentifier(issueKey, 'issue key');
   const out = await runJson(
     runner,
     ['issue', 'runs', issueKey],
@@ -610,6 +634,8 @@ export async function multicaRunMessages(
   signal?: AbortSignal,
   since?: number
 ): Promise<MulticaMessage[]> {
+  assertSafeMulticaIdentifier(issueKey, 'issue key');
+  assertSafeMulticaIdentifier(runId, 'run id');
   const args = ['issue', 'run-messages', runId, '--issue', issueKey];
   if (typeof since === 'number' && Number.isFinite(since) && since > 0) {
     args.push('--since', String(Math.floor(since)));
@@ -640,6 +666,8 @@ export async function multicaSteerRun(
   timeoutMs: number,
   signal?: AbortSignal
 ): Promise<unknown> {
+  assertSafeMulticaIdentifier(issueKey, 'issue key');
+  assertSafeMulticaIdentifier(runId, 'run id');
   const idempotencyKey = `eluvix-steer-${randomUUID()}`;
   return runJson(
     runner,
@@ -669,6 +697,7 @@ export async function multicaAddComment(
   timeoutMs: number,
   signal?: AbortSignal
 ): Promise<unknown> {
+  assertSafeMulticaIdentifier(issueKey, 'issue key');
   return runJson(
     runner,
     ['issue', 'comment', 'add', issueKey, '--content-stdin'],
@@ -687,6 +716,8 @@ export async function multicaCancelRun(
   timeoutMs: number,
   signal?: AbortSignal
 ): Promise<unknown> {
+  assertSafeMulticaIdentifier(issueKey, 'issue key');
+  assertSafeMulticaIdentifier(runId, 'run id');
   return runJson(
     runner,
     ['issue', 'cancel-task', runId, '--issue', issueKey],
@@ -706,6 +737,8 @@ export async function multicaRerunRun(
   timeoutMs: number,
   signal?: AbortSignal
 ): Promise<unknown> {
+  assertSafeMulticaIdentifier(issueKey, 'issue key');
+  assertSafeMulticaIdentifier(runId, 'run id');
   const args = ['issue', 'rerun-task', runId, '--issue', issueKey];
   if (fresh) args.push('--fresh');
   return runJson(runner, args, undefined, timeoutMs, signal, 'issue rerun-task');
@@ -761,7 +794,7 @@ export async function forwardMulticaHarness(
     );
   }
 
-  const cfg = resolveMulticaConfig(upstream, scope);
+  const cfg = await resolveMulticaConfig(upstream, scope);
   if (cfg.approvals === 'never') {
     throw new Error('Multica dispatch refused by approval policy "never"');
   }

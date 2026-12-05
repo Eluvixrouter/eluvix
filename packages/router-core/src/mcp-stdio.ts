@@ -3,7 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { Eluvix, getAppPaths, type RouterConfig } from './index.js';
-import { validateUpstreamHttpEndpoint } from './ssrf-guard.js';
+import {
+  validateUpstreamHttpEndpoint,
+  validateUpstreamHttpEndpointLexical,
+} from './ssrf-guard.js';
 import { handleEluvixMcpPayload } from './mcp-server.js';
 
 export const DEFAULT_STDIO_MAX_CONCURRENT = 16;
@@ -49,7 +52,10 @@ export function parseStdioCliOptions(argv: string[] = process.argv.slice(2)): St
   }
 
   if (remoteUrl) {
-    const check = validateUpstreamHttpEndpoint(remoteUrl, { allowLoopbackAndLan: true });
+    // Sync CLI arg parsing cannot await the DNS-aware validator; the
+    // lexical check applies here. The URL is re-validated DNS-aware in
+    // forwardPayloadToRemote before the fetch.
+    const check = validateUpstreamHttpEndpointLexical(remoteUrl, { allowLoopbackAndLan: true });
     if (!check.ok) {
       throw new Error(`Invalid --remote MCP gateway URL ("${remoteUrl}"): ${check.reason}`);
     }
@@ -199,6 +205,17 @@ async function forwardPayloadToRemote(
     fetchImpl: typeof fetch;
   }
 ): Promise<unknown | null> {
+  // M7: DNS-aware validation before the credential-bearing POST — the
+  // parse-time check is lexical only, and a DNS name resolving to a
+  // metadata address must not receive the MCP apiKey.
+  const remoteCheck = await validateUpstreamHttpEndpoint(opts.remoteUrl, {
+    allowLoopbackAndLan: true,
+  });
+  if (!remoteCheck.ok) {
+    throw new Error(
+      `Refusing to forward MCP payload to remote gateway: ${remoteCheck.reason || 'blocked SSRF or cloud metadata target'}`
+    );
+  }
   const res = await opts.fetchImpl(opts.remoteUrl, {
     method: 'POST',
     headers: {

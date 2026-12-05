@@ -266,7 +266,7 @@ export async function probeEngineLoadSignal(
   if (cached) return cached;
 
   const trimmed = (upstream.endpoint || '').trim().replace(/\/+$/, '').replace(/\/v1$/, '');
-  const ssrf = validateUpstreamHttpEndpoint(trimmed, { allowLoopbackAndLan: true });
+  const ssrf = await validateUpstreamHttpEndpoint(trimmed, { allowLoopbackAndLan: true });
   if (!ssrf.ok) return undefined;
 
   const fetchFn = options?.fetchImpl || globalThis.fetch;

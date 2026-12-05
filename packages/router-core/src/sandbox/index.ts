@@ -1,4 +1,6 @@
 import vm from 'node:vm';
+import { validateUpstreamHttpEndpoint } from '../ssrf-guard.js';
+import { fetchWithSafeRedirects, readCappedJson, readCappedText } from '../fetch-policy.js';
 
 export interface SandboxConfig {
   enabled?: boolean;
@@ -8,6 +10,18 @@ export interface SandboxConfig {
   networkPolicy?: 'none' | 'local-only' | 'bridge';
   allowNetwork?: boolean;
   timeoutSec?: number;
+  /**
+   * Bearer token for the sidecar's token gate (`SANDBOX_AUTH_TOKEN` /
+   * `EXPECTED_INTERNAL_TOKEN` on the server). Sent as
+   * `Authorization: Bearer <token>` when set.
+   */
+  authToken?: string;
+  /**
+   * When true, refuse to call the sidecar at all unless `authToken` is
+   * configured. The sidecar itself fails closed when its token is unset
+   * (H1 server side); this is the client-side half of that contract.
+   */
+  requireAuth?: boolean;
   memoryLimitMb?: number;
   cpuCores?: number;
 }
@@ -42,11 +56,50 @@ export async function executeInSandbox(
     };
   }
 
+  // L3 (client side of H1): validate the sidecar endpoint before POSTing
+  // arbitrary agent code to it. The DNS-aware guard refuses
+  // cloud-metadata / link-local / 0.0.0.0 targets (including DNS names
+  // resolving to one); loopback/LAN stay permitted because the default
+  // sidecar is `http://localhost:3986`.
+  const endpointCheck = await validateUpstreamHttpEndpoint(endpoint, {
+    allowLoopbackAndLan: true,
+  });
+  if (!endpointCheck.ok) {
+    return {
+      exitCode: 1,
+      stdout: '',
+      stderr: `Sandbox endpoint rejected by the SSRF guard: ${endpointCheck.reason || 'blocked SSRF or cloud metadata target'}`,
+      durationMs: Date.now() - start,
+      runtimeUsed: `${runtime}-sidecar`
+    };
+  }
+
+  // Fail closed when the deployment requires sidecar auth but no token
+  // was configured for this call.
+  if (config?.requireAuth && !config?.authToken) {
+    return {
+      exitCode: 1,
+      stdout: '',
+      stderr: 'Sandbox execution requires an auth token (requireAuth is set but no authToken was configured)',
+      durationMs: Date.now() - start,
+      runtimeUsed: `${runtime}-sidecar`
+    };
+  }
+
   // Remote or sidecar sandbox execution (docker-local, daytona, e2b)
   try {
-    const res = await fetch(`${endpoint}/v1/execute`, {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (config?.authToken) {
+      headers['Authorization'] = `Bearer ${config.authToken}`;
+    }
+    // Enforce the timeout client-side too: `timeoutMs` was previously
+    // only sent in the request body (the server enforces it), so a
+    // hung/unresponsive sidecar hung the caller as well.
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    const combinedSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+    const res = await fetchWithSafeRedirects(`${endpoint}/v1/execute`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         code,
         runtime,
@@ -57,10 +110,10 @@ export async function executeInSandbox(
         memoryLimitMb: config?.memoryLimitMb ?? 512,
         cpuCores: config?.cpuCores ?? 1
       }),
-      signal
+      signal: combinedSignal
     });
     if (res.ok) {
-      const data: any = await res.json();
+      const data: any = await readCappedJson(res);
       return {
         exitCode: typeof data.exitCode === 'number' ? data.exitCode : 0,
         stdout: String(data.stdout || ''),
@@ -70,7 +123,7 @@ export async function executeInSandbox(
         runtimeUsed: `${runtime}-sidecar`
       };
     }
-    const errText = await res.text().catch(() => res.statusText);
+    const errText = await readCappedText(res, 65536).catch(() => res.statusText);
     return {
       exitCode: 1,
       stdout: '',

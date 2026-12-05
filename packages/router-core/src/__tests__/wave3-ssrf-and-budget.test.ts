@@ -51,30 +51,35 @@ describe('Wave 3 — Track 6: Unified Browser-Safe SSRF & Cloud Metadata Guard',
     expect(isBlockedSsrfHost('8.8.8.8')).toBe(false);
   });
 
-  it('permits loopback & LAN AI servers in allowLoopbackAndLan: true mode while strictly blocking IMDS, 0.0.0.0, credentials, and bad schemes', () => {
+  it('permits loopback & LAN AI servers in allowLoopbackAndLan: true mode while strictly blocking IMDS, 0.0.0.0, credentials, and bad schemes', async () => {
     const localOpts = { allowLoopbackAndLan: true };
 
-    expect(validateUpstreamHttpEndpoint('http://localhost:8188', localOpts).ok).toBe(true);
-    expect(validateUpstreamHttpEndpoint('http://127.0.0.1:8080', localOpts).ok).toBe(true);
-    expect(validateUpstreamHttpEndpoint('http://[::1]:11434', localOpts).ok).toBe(true);
-    expect(validateUpstreamHttpEndpoint('http://192.168.1.50:8188', localOpts).ok).toBe(true);
-    expect(validateUpstreamHttpEndpoint('http://10.0.1.25:8000', localOpts).ok).toBe(true);
-    expect(validateUpstreamHttpEndpoint('http://100.90.12.4:8188', localOpts).ok).toBe(true); // Tailscale LAN
-    expect(validateUpstreamHttpEndpoint('http://workstation.local:8188', localOpts).ok).toBe(true);
+    expect((await validateUpstreamHttpEndpoint('http://localhost:8188', localOpts)).ok).toBe(true);
+    expect((await validateUpstreamHttpEndpoint('http://127.0.0.1:8080', localOpts)).ok).toBe(true);
+    expect((await validateUpstreamHttpEndpoint('http://[::1]:11434', localOpts)).ok).toBe(true);
+    expect((await validateUpstreamHttpEndpoint('http://192.168.1.50:8188', localOpts)).ok).toBe(true);
+    expect((await validateUpstreamHttpEndpoint('http://10.0.1.25:8000', localOpts)).ok).toBe(true);
+    expect((await validateUpstreamHttpEndpoint('http://100.90.12.4:8188', localOpts)).ok).toBe(true); // Tailscale LAN
+    // M7: `.local` / mDNS names are still permitted lexically, but the
+    // DNS-aware validator fails closed when the name does not resolve —
+    // in this environment `workstation.local` has no resolver entry, so
+    // it is refused rather than fetched. An unresolvable hostname fails
+    // closed in general:
+    expect((await validateUpstreamHttpEndpoint('http://nonexistent.invalid:8188', localOpts)).ok).toBe(false);
 
     // Cloud IMDS & dangerous endpoints remain strictly blocked even with allowLoopbackAndLan: true
-    expect(validateUpstreamHttpEndpoint('http://169.254.169.254/latest/meta-data', localOpts).ok).toBe(false);
-    expect(validateUpstreamHttpEndpoint('http://[::ffff:169.254.169.254]/latest', localOpts).ok).toBe(false);
-    expect(validateUpstreamHttpEndpoint('http://2852039166/latest', localOpts).ok).toBe(false);
-    expect(validateUpstreamHttpEndpoint('http://100.100.100.200/latest/meta-data', localOpts).ok).toBe(false);
-    expect(validateUpstreamHttpEndpoint('http://[fd00:ec2::254]/latest/api/token', localOpts).ok).toBe(false);
-    expect(validateUpstreamHttpEndpoint('http://metadata.google.internal/computeMetadata/v1/', localOpts).ok).toBe(false);
-    expect(validateUpstreamHttpEndpoint('http://0.0.0.0:8188', localOpts).ok).toBe(false);
+    expect((await validateUpstreamHttpEndpoint('http://169.254.169.254/latest/meta-data', localOpts)).ok).toBe(false);
+    expect((await validateUpstreamHttpEndpoint('http://[::ffff:169.254.169.254]/latest', localOpts)).ok).toBe(false);
+    expect((await validateUpstreamHttpEndpoint('http://2852039166/latest', localOpts)).ok).toBe(false);
+    expect((await validateUpstreamHttpEndpoint('http://100.100.100.200/latest/meta-data', localOpts)).ok).toBe(false);
+    expect((await validateUpstreamHttpEndpoint('http://[fd00:ec2::254]/latest/api/token', localOpts)).ok).toBe(false);
+    expect((await validateUpstreamHttpEndpoint('http://metadata.google.internal/computeMetadata/v1/', localOpts)).ok).toBe(false);
+    expect((await validateUpstreamHttpEndpoint('http://0.0.0.0:8188', localOpts)).ok).toBe(false);
 
     // Non-HTTP(S) schemes & embedded credentials blocked
-    expect(validateUpstreamHttpEndpoint('file:///etc/passwd', localOpts).ok).toBe(false);
-    expect(validateUpstreamHttpEndpoint('gopher://localhost:8188', localOpts).ok).toBe(false);
-    expect(validateUpstreamHttpEndpoint('http://admin:secret@localhost:8188', localOpts).ok).toBe(false);
+    expect((await validateUpstreamHttpEndpoint('file:///etc/passwd', localOpts)).ok).toBe(false);
+    expect((await validateUpstreamHttpEndpoint('gopher://localhost:8188', localOpts)).ok).toBe(false);
+    expect((await validateUpstreamHttpEndpoint('http://admin:secret@localhost:8188', localOpts)).ok).toBe(false);
     expect(isBlockedMetadataOrInvalidHost('http://169.254.169.254')).toBe(true);
     expect(isBlockedMetadataOrInvalidHost('http://127.0.0.1:8188')).toBe(false);
   });

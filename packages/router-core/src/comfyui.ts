@@ -1,6 +1,12 @@
 import { escapeShellArg, sanitizeSafeIdentifier, sanitizePositiveInt } from './shell-utils.js';
 import type { HarnessMcpServerConfig } from './harness/types.js';
 import { validateUpstreamHttpEndpoint } from './ssrf-guard.js';
+import {
+  fetchWithSafeRedirects,
+  readCappedBytes,
+  readCappedJson,
+  readCappedText,
+} from './fetch-policy.js';
 
 export type ComfyWorkflowPreset =
   | 'sdxl-txt2img'
@@ -370,7 +376,7 @@ export async function executeComfyWorkflow(
     signal?: AbortSignal;
   }
 ): Promise<ComfyExecutionResult> {
-  const endpointCheck = validateUpstreamHttpEndpoint(endpoint, { allowLoopbackAndLan: true });
+  const endpointCheck = await validateUpstreamHttpEndpoint(endpoint, { allowLoopbackAndLan: true });
   if (!endpointCheck.ok) {
     throw new Error(`Blocked unsafe ComfyUI endpoint: ${endpointCheck.reason}`);
   }
@@ -379,7 +385,7 @@ export async function executeComfyWorkflow(
   const pollIntervalMs = options?.pollIntervalMs ?? 500;
   const deadline = Date.now() + timeoutMs;
 
-  const promptRes = await fetch(`${base}/prompt`, {
+  const promptRes = await fetchWithSafeRedirects(`${base}/prompt`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -390,11 +396,11 @@ export async function executeComfyWorkflow(
   });
 
   if (!promptRes.ok) {
-    const errText = await promptRes.text().catch(() => '');
+    const errText = await readCappedText(promptRes, 65536).catch(() => '');
     throw new Error(`ComfyUI /prompt failed (${promptRes.status}): ${errText || promptRes.statusText}`);
   }
 
-  const promptJson = (await promptRes.json()) as { prompt_id?: string };
+  const promptJson = (await readCappedJson(promptRes)) as { prompt_id?: string };
   const promptId = String(promptJson?.prompt_id || '').trim();
   if (!promptId) {
     throw new Error('ComfyUI /prompt response did not include a prompt_id');
@@ -408,14 +414,14 @@ export async function executeComfyWorkflow(
     }
 
     try {
-      const histRes = await fetch(`${base}/history/${encodeURIComponent(promptId)}`, {
+      const histRes = await fetchWithSafeRedirects(`${base}/history/${encodeURIComponent(promptId)}`, {
         method: 'GET',
         headers: { Accept: 'application/json' },
         signal: options?.signal,
       });
 
       if (histRes.ok) {
-        const histJson = (await histRes.json()) as Record<string, any>;
+        const histJson = (await readCappedJson(histRes)) as Record<string, any>;
         const entry = histJson?.[promptId] || histJson;
         const outputs = entry?.outputs;
         if (outputs && typeof outputs === 'object' && Object.keys(outputs).length > 0) {
@@ -546,12 +552,12 @@ export async function fetchComfyMediaAsBase64(
   viewUrl: string,
   options?: { signal?: AbortSignal; maxBytes?: number }
 ): Promise<{ b64Json: string; contentType: string; byteLength: number }> {
-  const viewCheck = validateUpstreamHttpEndpoint(viewUrl, { allowLoopbackAndLan: true });
+  const viewCheck = await validateUpstreamHttpEndpoint(viewUrl, { allowLoopbackAndLan: true });
   if (!viewCheck.ok) {
     throw new Error(`Blocked unsafe ComfyUI media URL: ${viewCheck.reason}`);
   }
   const maxBytes = options?.maxBytes ?? MAX_MEDIA_BYTES;
-  const res = await fetch(viewUrl, {
+  const res = await fetchWithSafeRedirects(viewUrl, {
     method: 'GET',
     signal: options?.signal,
   });
@@ -559,11 +565,11 @@ export async function fetchComfyMediaAsBase64(
     throw new Error(`ComfyUI /view fetch failed (${res.status}): ${res.statusText}`);
   }
   const contentType = res.headers.get('content-type') || 'image/png';
-  const ab = await res.arrayBuffer();
-  if (ab.byteLength > maxBytes) {
-    throw new Error(`ComfyUI media artifact exceeds max size (${ab.byteLength} > ${maxBytes} bytes)`);
-  }
-  const buf = Buffer.from(ab);
+  // M9: enforce the cap incrementally while reading — the old code buffered
+  // the whole body with arrayBuffer() first and only then checked its size,
+  // so an oversize artifact was already fully in memory before refusal.
+  const bytes = await readCappedBytes(res, maxBytes);
+  const buf = Buffer.from(bytes);
   return {
     b64Json: buf.toString('base64'),
     contentType,
@@ -597,7 +603,7 @@ export async function probeComfyUISystemStatus(
   endpoint: string,
   timeoutMs = 4000
 ): Promise<ComfySystemStatus> {
-  const endpointCheck = validateUpstreamHttpEndpoint(endpoint, { allowLoopbackAndLan: true });
+  const endpointCheck = await validateUpstreamHttpEndpoint(endpoint, { allowLoopbackAndLan: true });
   if (!endpointCheck.ok) {
     return {
       online: false,
@@ -613,12 +619,12 @@ export async function probeComfyUISystemStatus(
 
   try {
     const [statsRes, queueRes] = await Promise.all([
-      fetch(`${base}/system_stats`, {
+      fetchWithSafeRedirects(`${base}/system_stats`, {
         method: 'GET',
         headers: { Accept: 'application/json' },
         signal: controller.signal,
       }),
-      fetch(`${base}/queue`, {
+      fetchWithSafeRedirects(`${base}/queue`, {
         method: 'GET',
         headers: { Accept: 'application/json' },
         signal: controller.signal,
@@ -635,7 +641,7 @@ export async function probeComfyUISystemStatus(
       };
     }
 
-    const statsJson = (await statsRes.json()) as Record<string, any>;
+    const statsJson = (await readCappedJson(statsRes)) as Record<string, any>;
     const sys = statsJson?.system || {};
     const rawDevices = Array.isArray(statsJson?.devices) ? statsJson.devices : [];
     const devices = rawDevices.map((d: any) => ({
@@ -649,7 +655,7 @@ export async function probeComfyUISystemStatus(
     let queuePending = 0;
     if (queueRes && queueRes.ok) {
       try {
-        const qJson = (await queueRes.json()) as Record<string, any>;
+        const qJson = (await readCappedJson(queueRes)) as Record<string, any>;
         if (Array.isArray(qJson?.queue_running)) queueRunning = qJson.queue_running.length;
         if (Array.isArray(qJson?.queue_pending)) queuePending = qJson.queue_pending.length;
       } catch {}
