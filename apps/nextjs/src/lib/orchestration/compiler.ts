@@ -48,6 +48,15 @@ import {
   type VllmRecipeConfig,
 } from '@eluvix/router-core/vllm-recipes';
 import {
+  buildVllmOffloadServeArgs,
+  generateLmCacheConfigYaml,
+  generateVllmOffloadComposeOverrideYaml,
+  generateVllmOffloadLaunchScript,
+  isLmCacheActive,
+  normalizeVllmOffloadConfig,
+  type VllmOffloadConfig,
+} from '@eluvix/router-core/vllm-offload';
+import {
   analyzeGraphDiagnostics,
   type GraphDiagnosticsReport
 } from './diagnostics';
@@ -66,6 +75,8 @@ export interface CompilationResult {
   disaggregatedSetup: string;
   vllmRecipeSetup?: string;
   vllmComposeOverrideYaml?: string;
+  vllmOffloadSetup?: string;
+  lmcacheConfigYaml?: string;
   confidentialSetup?: string;
   crsSetup?: string;
   vectorcraftSetup?: string;
@@ -212,6 +223,8 @@ export function compileGraph(nodes: Node[], edges: Edge[]): CompilationResult {
   const audioSetupScript = generateAudioSetup(audioVoiceNodes);
   const vllmRecipeSetup = generateVllmRecipeSetup(vllmNodes);
   const vllmComposeOverrideYaml = generateVllmComposeOverride(vllmNodes);
+  const vllmOffloadSetup = generateVllmOffloadSetup(vllmNodes);
+  const lmcacheConfigYaml = generateVllmLmCacheConfig(vllmNodes);
   const diagnostics = analyzeGraphDiagnostics(nodes, edges);
 
   return {
@@ -228,6 +241,8 @@ export function compileGraph(nodes: Node[], edges: Edge[]): CompilationResult {
     disaggregatedSetup: generateDisaggregatedLaunchScripts(vllmNodes, sglangNodes),
     ...(vllmRecipeSetup ? { vllmRecipeSetup } : {}),
     ...(vllmComposeOverrideYaml ? { vllmComposeOverrideYaml } : {}),
+    ...(vllmOffloadSetup ? { vllmOffloadSetup } : {}),
+    ...(lmcacheConfigYaml ? { lmcacheConfigYaml } : {}),
     confidentialSetup: generateConfidentialAttestationSetup(confidentialEnclaveNodes, localEngineNodes),
     crsSetup: generateCrsSetup(crsNodes, allUpstreamCapableNodes),
     vectorcraftSetup: vcSetupScript,
@@ -557,6 +572,8 @@ function generateEluvixConfig(
       type === 'vllm' && vllmRecipeRaw && typeof vllmRecipeRaw.hfId === 'string' && vllmRecipeRaw.hfId.trim()
         ? { ...vllmRecipeRaw }
         : undefined;
+    const vllmOffloadCfg: VllmOffloadConfig | undefined =
+      type === 'vllm' ? normalizeVllmOffloadConfig((node.data as any)?.vllmOffload) : undefined;
     const selected = node.data?.selectedModel && node.data.selectedModel !== '*'
       ? [String(node.data.selectedModel)]
       : (discovered.length > 0
@@ -830,7 +847,8 @@ function generateEluvixConfig(
       ...(ramalamaCfg ? { ramalama: ramalamaCfg } : {}),
       ...(comfyuiCfg ? { comfyui: comfyuiCfg } : {}),
       ...(audioCfg ? { audio: audioCfg } : {}),
-      ...(vllmRecipeCfg ? { vllmRecipe: vllmRecipeCfg } : {})
+      ...(vllmRecipeCfg ? { vllmRecipe: vllmRecipeCfg } : {}),
+      ...(vllmOffloadCfg ? { vllmOffload: vllmOffloadCfg } : {})
     });
   });
 
@@ -2684,6 +2702,21 @@ export function generateDisaggregatedLaunchScripts(vllmNodes: Node[], sglangNode
         );
         parts.push('');
       }
+
+      const offloadCfg = normalizeVllmOffloadConfig((node.data as any)?.vllmOffload);
+      if (offloadCfg) {
+        const offloadArgs = buildVllmOffloadServeArgs(offloadCfg);
+        parts.push(`# HBM + NVRAM Offload Profile (${offloadCfg.kvOffload?.enabled ? offloadCfg.kvOffload.connector : 'kv:off'} | weights:${offloadCfg.weightOffload?.mode || 'none'})`);
+        if (isLmCacheActive(offloadCfg)) {
+          parts.push(`export LMCACHE_CONFIG_FILE=${escapeShellArg(offloadCfg.kvOffload?.lmcache?.configFilePath || './lmcache_config.yaml', './lmcache_config.yaml')}`);
+        }
+        parts.push(
+          ['vllm', 'serve', String(rawModel), '--tensor-parallel-size', String(tp), '--kv-cache-dtype', dtype, ...offloadArgs]
+            .map((tok) => escapeShellArg(tok, ''))
+            .join(' \\\n  ')
+        );
+        parts.push('');
+      }
     });
   }
 
@@ -3129,27 +3162,101 @@ function generateVllmRecipeSetup(vllmNodes: Node[]): string | undefined {
     .map(node => {
       const data = (node.data || {}) as Record<string, any>;
       const recipe = data.vllmRecipe as VllmRecipeConfig;
+      const offload = normalizeVllmOffloadConfig(data.vllmOffload);
       const port = extractVllmNodePort(data.endpoint);
       return generateVllmRecipeLaunchScript(
         String(node.id || 'vllm-1'),
         String(data.label || 'vLLM Engine'),
         recipe,
-        { port }
+        { port, ...(offload ? { offload } : {}) }
       );
     })
     .join('\n');
 }
 
+function resolveVllmNodeModelName(data: Record<string, any>): string {
+  if (typeof data.selectedModel === 'string' && data.selectedModel.trim() && data.selectedModel !== '*') {
+    return data.selectedModel.trim();
+  }
+  if (Array.isArray(data.models) && data.models.length > 0 && typeof data.models[0] === 'string' && data.models[0] !== '*') {
+    return data.models[0];
+  }
+  if (typeof data.vllmRecipe?.modelId === 'string' && data.vllmRecipe.modelId.trim()) {
+    return data.vllmRecipe.modelId.trim();
+  }
+  if (typeof data.vllmRecipe?.hfId === 'string' && data.vllmRecipe.hfId.trim()) {
+    return data.vllmRecipe.hfId.trim();
+  }
+  return 'meta-llama/Llama-3.3-70B-Instruct';
+}
+
+function generateVllmOffloadSetup(vllmNodes: Node[]): string | undefined {
+  const withOffload = vllmNodes.filter((node) =>
+    Boolean(normalizeVllmOffloadConfig((node.data as any)?.vllmOffload))
+  );
+  if (withOffload.length === 0) return undefined;
+
+  return withOffload
+    .map((node) => {
+      const data = (node.data || {}) as Record<string, any>;
+      const offload = normalizeVllmOffloadConfig(data.vllmOffload)!;
+      const model = resolveVllmNodeModelName(data);
+      const port = extractVllmNodePort(data.endpoint);
+      return generateVllmOffloadLaunchScript(
+        String(node.id || 'vllm-1'),
+        String(data.label || 'vLLM Engine'),
+        model,
+        offload,
+        {
+          port,
+          tensorParallelSize: data.disaggregation?.tensorParallelSize,
+          kvCacheDtype: data.disaggregation?.kvCacheDtype,
+        }
+      );
+    })
+    .join('\n');
+}
+
+function generateVllmLmCacheConfig(vllmNodes: Node[]): string | undefined {
+  for (const node of vllmNodes) {
+    const offload = normalizeVllmOffloadConfig((node.data as any)?.vllmOffload);
+    if (offload && isLmCacheActive(offload)) {
+      return generateLmCacheConfigYaml(offload, { containerMode: false });
+    }
+  }
+  return undefined;
+}
+
 function generateVllmComposeOverride(vllmNodes: Node[]): string | undefined {
-  const target = vllmNodes.find(node => {
+  const recipeTarget = vllmNodes.find(node => {
     const recipe = (node.data as any)?.vllmRecipe as VllmRecipeConfig | undefined;
     return Boolean(recipe?.hfId && recipe.applyToCompose !== false);
   });
-  if (!target) return undefined;
+  if (recipeTarget) {
+    const data = (recipeTarget.data || {}) as Record<string, any>;
+    const recipe = data.vllmRecipe as VllmRecipeConfig;
+    const offload = normalizeVllmOffloadConfig(data.vllmOffload);
+    const port = extractVllmNodePort(data.endpoint);
+    return generateVllmRecipeComposeOverrideYaml(recipe, {
+      port,
+      ...(offload ? { offload } : {}),
+    });
+  }
 
-  const data = (target.data || {}) as Record<string, any>;
-  const recipe = data.vllmRecipe as VllmRecipeConfig;
+  const offloadTarget = vllmNodes.find((node) => {
+    const offload = normalizeVllmOffloadConfig((node.data as any)?.vllmOffload);
+    return Boolean(offload && offload.applyToCompose !== false);
+  });
+  if (!offloadTarget) return undefined;
+
+  const data = (offloadTarget.data || {}) as Record<string, any>;
+  const offload = normalizeVllmOffloadConfig(data.vllmOffload)!;
   const port = extractVllmNodePort(data.endpoint);
-  return generateVllmRecipeComposeOverrideYaml(recipe, { port });
+  const model = resolveVllmNodeModelName(data);
+  return generateVllmOffloadComposeOverrideYaml(model, offload, {
+    port,
+    tensorParallelSize: data.disaggregation?.tensorParallelSize,
+    kvCacheDtype: data.disaggregation?.kvCacheDtype,
+  });
 }
 

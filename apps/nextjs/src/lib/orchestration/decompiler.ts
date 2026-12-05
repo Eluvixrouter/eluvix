@@ -234,6 +234,7 @@ export function decompileConfigToGraph(config: RouterConfig): {
       ...(u.comfyui ? { comfyui: { ...u.comfyui } } : {}),
       ...(u.audio ? { audio: { ...u.audio } } : {}),
       ...(u.vllmRecipe ? { vllmRecipe: { ...u.vllmRecipe } } : {}),
+      ...(u.vllmOffload ? { vllmOffload: JSON.parse(JSON.stringify(u.vllmOffload)) } : {}),
     };
 
     if (nodeType === 'antigravityNode' && u.antigravity) {

@@ -128,6 +128,11 @@
       "types": "./dist/vllm-recipes.d.ts",
       "import": "./dist/vllm-recipes.js",
       "default": "./dist/vllm-recipes.js"
+    },
+    "./vllm-offload": {
+      "types": "./dist/vllm-offload.d.ts",
+      "import": "./dist/vllm-offload.js",
+      "default": "./dist/vllm-offload.js"
     }
   },
   "type": "module",

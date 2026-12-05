@@ -20,6 +20,39 @@ Eluvix integrates directly with the **`recipes.vllm.ai`** catalog (567+ models, 
 
 - **Host GPU Auto-Mapping**: `detectGpuHardware()` maps NVIDIA (`h100`, `h200`, `b200`, `rtx_5090`, `rtx_4090`, `l40s`), AMD (`mi300x`–`mi355x`, consumer ROCm), Apple Silicon, Intel, and CPU hosts onto `recipes.vllm.ai` hardware profiles.
 - **Compiler & Orchestrator Execution**: When a `vllmNode` binds a resolved recipe with **Use real vLLM image in Docker Compose** enabled, `OrchestrationManager`, `POST /api/v1/docker/up`, and `scripts/docker-detect-and-spinup.sh` write `docker/runtime-config/vllm-recipe.sh` and `docker/runtime-config/docker-compose.vllm-recipe.yml` (with `build: !reset null`, `ipc: host`, and named volume `vllm_hf_cache:/root/.cache/huggingface`) and launch the real hardware-tuned `vllm/vllm-openai` or `vllm/vllm-openai-rocm` container in place of the local simulator.
+
+---
+
+## vLLM HBM + NVRAM Offloading (Tiered KV Cache & Weight Offloading)
+
+Because vLLM does not treat NVMe/NVRAM block storage as byte-addressable GPU VRAM by default, Eluvix's `vllmNode` (and `@eluvix/router-core/vllm-offload`) configures **HBM** for active compute/weights and **Host RAM + NVRAM/Storage/CXL** as structured spill tiers:
+
+| Offload Mode | vLLM Mechanism | Generated Flags / Artifacts | Best For |
+| :--- | :--- | :--- | :--- |
+| **Tiered KV Cache (v0.14+ / V1)** | `OffloadingConnector` + `TieringOffloadingSpec` | `--gpu-memory-utilization`, `--kv-transfer-config` (`cpu_bytes_to_use`, `secondary_tiers: ["STORAGE"]`), NVRAM host mount | Long-context & prefix KV spill from HBM &rarr; RAM &rarr; NVMe/NVRAM |
+| **LMCache v1 NVMe Persistence** | `LMCacheConnectorV1` + `LMCACHE_CONFIG_FILE` | `--kv-transfer-config`, generated `lmcache_config.yaml` (`chunk_size`, `local_disk`, `max_local_disk_size`), `:ro` config mount | Persistent shared prefix cache across restarts on NVMe/NVRAM |
+| **Weight Offload (UVA / CXL)** | Zero-copy Unified Virtual Addressing | `--cpu-offload-gb <N>` | Models larger than HBM when CXL/NVRAM is exposed as system RAM |
+| **Weight Offload (Async Prefetch)** | Async layerwise streaming | `--offload-backend prefetch --offload-group-size <G> --offload-num-in-group <K> --offload-prefetch-step <S>` | Overlapping weight fetches from host/NVRAM ahead of compute |
+
+When enabled, the **Eluvix Visual Node Routing Editor** compiler generates `vllm-offload.sh`, `lmcache_config.yaml` (when `LMCacheConnectorV1` is active), and merges sanitized flags cleanly onto any `recipes.vllm.ai` launch command and `docker-compose.vllm-recipe.yml` override:
+
+```bash
+# 1. Native Tiered KV Cache Offloading (HBM -> 32 GiB Pinned RAM -> NVMe/Storage)
+vllm serve <model_name> \
+  --gpu-memory-utilization 0.90 \
+  --kv-transfer-config '{"kv_connector":"OffloadingConnector","kv_role":"kv_both","kv_connector_extra_config":{"spec_name":"TieringOffloadingSpec","cpu_bytes_to_use":34359738368,"secondary_tiers":["STORAGE"]}}'
+
+# 2. LMCache v1 NVMe Disk Offloading (with generated lmcache_config.yaml)
+export LMCACHE_CONFIG_FILE=./lmcache_config.yaml
+vllm serve <model_name> \
+  --gpu-memory-utilization 0.90 \
+  --kv-transfer-config '{"kv_connector":"LMCacheConnectorV1","kv_role":"kv_both"}'
+
+# 3. Model Weight Offloading (UVA / CXL vs Async Layerwise Prefetch)
+vllm serve <model_name> --gpu-memory-utilization 0.90 --cpu-offload-gb 32
+vllm serve <model_name> --gpu-memory-utilization 0.90 \
+  --offload-backend prefetch --offload-group-size 4 --offload-num-in-group 2 --offload-prefetch-step 1
+```
 4. **ComfyUI**: Local diffusion, video, and 3D mesh workflow DAG engine on `http://127.0.0.1:8188` (`flux-txt2img`, `sdxl-txt2img`, `wan21-txt2vid`, `hunyuan3d-mesh`).
 5. **Speaches (Faster-Whisper) & Kokoro-FastAPI / Piper TTS**: Headless sovereign Speech-to-Text (`http://127.0.0.1:8005`) and Text-to-Speech (`http://127.0.0.1:8880`) audio engines wired via `audioVoiceNode`.
 6. **Lemonade**: Local hardware and private NPU/GPU enclave inference runtimes on `http://127.0.0.1:13305`.

@@ -119,7 +119,7 @@ The Routing Editor organizes nodes into functional categories:
   - **RamaLama (`ramalamaNode`)**: Rootless Podman/Docker OCI inference (`:8080`) with `--rag` artifacts, SELinux isolation, `--network=none` air-gapping, and systemd Quadlet `.container` unit generation.
   - **ComfyUI (`comfyuiNode`)**: Local diffusion, video, and 3D mesh DAG engine (`:8188`) with workflow presets (`flux-txt2img`, `sdxl-txt2img`, `wan21-txt2vid`, `hunyuan3d-mesh`), live VRAM status, local LLM prompt enhancer, and ArtCraft post-processing.
   - **Audio / Voice (`audioVoiceNode`)**: Headless sovereign Speech-to-Text (`speaches-whisper` Faster-Whisper `:8005`, `whisper-cpp`) and Text-to-Speech (`kokoro-tts` `:8880`, `piper-tts`) runtime node powering `/api/v1/audio/transcriptions` and `/api/v1/audio/speech`.
-  - **Ollama / vLLM / Lemonade**: Local GPU/NPU-accelerated runtimes with priority scoring, max parallel concurrency, and context window limits. `vllmNode` includes a built-in **vLLM Recipe (`recipes.vllm.ai`)** browser & resolver to pick quantized variants, strategies, features, and Compose overrides.
+  - **Ollama / vLLM / Lemonade**: Local GPU/NPU-accelerated runtimes with priority scoring, max parallel concurrency, and context window limits. `vllmNode` includes both a built-in **vLLM Recipe (`recipes.vllm.ai`)** browser/resolver and an **HBM + NVRAM Offload** panel (tiered KV cache via `OffloadingConnector` / `LMCacheConnectorV1` and model weight offloading via Zero-Copy UVA `--cpu-offload-gb` or `--offload-backend prefetch`), with live `vllm serve` CLI previews and automatic VRAM diagnostics healing.
 - **Cloud Providers & Agent CLI Nodes**:
   - Google Antigravity AGY (with first-class **Gemini 4 Carbon** `1M` context & `-low`/`-medium`/`-high`/`-xhigh`/`-max` effort tiers), Billama Cloud, OpenAI Direct, Anthropic Claude Direct, OpenAI Codex, Claude Code.
 
@@ -132,7 +132,8 @@ Clicking **"Compile & Save"** converts visual graph connections into synchronize
 | Configuration Artifact | Target System | Description |
 | :--- | :--- | :--- |
 | `eluvix.json` | `@eluvix/router-core` | Master runtime routing, modality policies, spend caps, guards, and caching |
-| `vllm-recipe.sh` / `docker-compose.vllm-recipe.yml` | Docker / CLI vLLM | Shell-escaped launch script and Docker Compose override when `vllmNode` configures a `recipes.vllm.ai` recipe |
+| `vllm-recipe.sh` / `docker-compose.vllm-recipe.yml` | Docker / CLI vLLM | Shell-escaped launch script and Docker Compose override when `vllmNode` configures a `recipes.vllm.ai` recipe or active `vllmOffload` |
+| `vllm-offload.sh` / `lmcache_config.yaml` | vLLM HBM + NVRAM | Shell-escaped HBM/NVRAM launch script and `LMCACHE_CONFIG_FILE` YAML when `vllmNode` enables KV tiering or weight offloading |
 | `bifrost.yaml` | Bifrost Proxy | Upstream model routing, caching, rate limits, and fallback policies |
 | `eluvix-ramalama.container` | Podman Quadlet / systemd | Rootless OCI container unit generated when `ramalamaNode` is present |
 | `agent-router.json` | Agent Router | Intent classification engines, routing preference, and intent targets |

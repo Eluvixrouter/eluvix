@@ -72,7 +72,8 @@ const COMPARED_FIELDS: Array<keyof UpstreamConfig> = [
   'ramalama',
   'comfyui',
   'audio',
-  'vllmRecipe'
+  'vllmRecipe',
+  'vllmOffload'
 ];
 
 const MEMORY_FIELDS: Array<keyof MemoryConfig> = [

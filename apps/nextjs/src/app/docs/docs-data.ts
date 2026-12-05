@@ -788,6 +788,21 @@ ramalama serve --port 8080 --network=none --selinux=true ollama://qwen2.5-coder:
           title: 'vLLM Recipes (recipes.vllm.ai) Hardware-Tuned Serving',
           body: 'Select any model from the 567+ recipes.vllm.ai catalog inside the vLLM Engine node or resolve via POST /api/v1/vllm/recipes/resolve (GET /api/v1/vllm/recipes lists models and taxonomy). Eluvix auto-maps detectGpuHardware() to hardware profiles (h100, h200, b200, rtx_4090, rtx_5090, mi300x, apple_64gb, xeon6), extracts min VRAM and quantized model IDs, generates hardened vllm-recipe.sh scripts, and writes docker/runtime-config/docker-compose.vllm-recipe.yml (with build: !reset null, ipc: host, and named volume vllm_hf_cache) so Docker Compose launches the real hardware-tuned vLLM image.',
         },
+        {
+          title: 'vLLM HBM + NVRAM Offloading (Tiered KV Cache & Weight Offloading)',
+          body: 'Configure vLLM across GPU HBM and host RAM / NVMe / NVRAM / CXL tiers directly inside the vLLM Engine card ("HBM + NVRAM Offload") or via upstream.vllmOffload. Supports native vLLM v0.14+ / V1 TieringOffloadingSpec (OffloadingConnector spilling evicted KV blocks from HBM through a pinned host RAM buffer to STORAGE/NVRAM), LMCacheConnectorV1 with generated lmcache_config.yaml (LMCACHE_CONFIG_FILE), Zero-Copy UVA weight offloading (--cpu-offload-gb) for CXL/NVRAM-as-RAM, and async layerwise weight prefetching (--offload-backend prefetch --offload-group-size --offload-num-in-group --offload-prefetch-step). Composes seamlessly with recipes.vllm.ai and emits vllm-offload.sh, lmcache_config.yaml, and Docker Compose volume overrides.',
+          code: {
+            language: 'bash',
+            content: `# Tiered KV Cache Offloading (HBM -> Host RAM -> NVRAM/Storage)
+vllm serve <model_name> \\
+  --gpu-memory-utilization 0.90 \\
+  --kv-transfer-config '{"kv_connector":"OffloadingConnector","kv_role":"kv_both","kv_connector_extra_config":{"spec_name":"TieringOffloadingSpec","cpu_bytes_to_use":34359738368,"secondary_tiers":["STORAGE"]}}'
+
+# Model Weight Offloading (UVA / CXL or Async Layerwise Prefetch)
+vllm serve <model_name> --gpu-memory-utilization 0.90 --cpu-offload-gb 32
+vllm serve <model_name> --gpu-memory-utilization 0.90 --offload-backend prefetch --offload-group-size 4 --offload-num-in-group 2 --offload-prefetch-step 1`,
+          },
+        },
       ],
     },
   },
@@ -866,6 +881,18 @@ ramalama serve --port 8080 --network=none --selinux=true ollama://qwen2.5-coder:
         {
           title: 'Wiring the Eluvix provider into Multica',
           body: 'Put the provider block above in opencode.json on the machine that runs the Multica daemon (usually ~/.config/opencode/opencode.json), and put the elx_ key in the daemon environment as ELUVIX_API_KEY — never in the JSON file or in git. Per-agent delivery uses Multica\'s own env injection: `multica agent create --custom-env-file ./eluvix-env.json` at creation, or `multica agent env set <agent-id> --custom-env-stdin < ./eluvix-env.json` afterwards (it replaces the whole set; keys set to `****` keep their existing value). The model is then referenced as `eluvix/qwen2.5-coder` when creating the agent or picking a model, and Multica\'s picker lists the Eluvix-served models from the runtime catalog. Runs execute on the daemon machine, not in the cluster — the cluster only hosts the Multica server. Verify with `opencode models Eluvix` on the daemon machine, then assign a Multica issue to the agent and watch the run tokens flow through Eluvix routing, cost caps, and observability.',
+        },
+        {
+          title: 'CrewsAIdarr (cai) as a Multica agent (Eluvix → Multica)',
+          body: 'cai (CrewsAIdarr, install crewsaidarr==0.1.0) points at Eluvix the same way any OpenAI-compatible client does — no provider config file, just two environment variables delivered per agent through Multica\'s own custom_env injection. This is env delivery only: there is no cai agent type in Multica yet. That is Phase 6 work — a Go Backend driver plus a migration widening the runtime_profile.protocol_family CHECK constraint. A custom runtime profile cannot substitute, because profiles may only be based on a backend Multica already supports. The env file and commands below are ready to use the moment a cai-capable agent exists. Mint a chat-scoped elx_ key in the Scoped Keys tab (same as OpenCode §1 above), one key per agent — caps are enforced per key owner, so agents sharing a userId share one budget. Write eluvix-env.json on the operator machine (mode 0600 — it holds a live key) with exactly OPENAI_API_BASE http://127.0.0.1:3588/api/v1 and OPENAI_API_KEY elx_... . Never put an ambient OPENAI_API_BASE on the daemon — the daemon environment is inherited by every agent it spawns. Never put vendor keys or the Eluvix admin password in custom_env. A repo .env cannot redirect the endpoint either — crewsaidarr blocks repo .env files from setting credential- or endpoint-bearing variables (*_API_KEY, *_API_BASE, *_TOKEN). Deliver with `multica agent create --custom-env-file ./eluvix-env.json` at creation, or `multica agent env set <agent-id> --custom-env-stdin < ./eluvix-env.json` afterwards (it replaces the whole set; keys set to `****` keep their existing value); inspect with `multica agent env get <agent-id>` (values masked unless --show-values). Multica layers custom_env onto the child process environment at spawn; keys the daemon blocklists (MULTICA_*, HOME, PATH, USER, SHELL, TERM, TMPDIR/TMP/TEMP, CODEX_HOME, …) are skipped with a warning. OPENAI_API_BASE and OPENAI_API_KEY are not blocklisted. Secrets are sealed per workspace at rest (agent.custom_env_sealed).',
+          code: {
+            language: 'json',
+            content: `{\n  "OPENAI_API_BASE": "http://127.0.0.1:3588/api/v1",\n  "OPENAI_API_KEY": "elx_..."\n}`,
+          },
+        },
+        {
+          title: 'The cai one-shot command and its env rules',
+          body: 'The one-shot command the agent runs is `cai --model openai/auto --message "<task>" --yes --no-check-update --no-git --no-auto-commits`. --yes pre-approves file tools only (not shell); --no-auto-commits keeps diffs in the working tree for review instead of committing them; --no-check-update stops the PyPI version check; --no-git runs without a repo when there is none. All four negations are argparse BooleanOptionalAction spellings, verified by parsing (bare defaults are auto-commits/check-update/git on, yes off). The exit code is not a pass/fail signal — a dead gateway retries for ~70 s and still exits 0 — so always check the git diff. Same topology as OpenCode above: the Multica server runs in-cluster while the daemon and Eluvix share the operator machine, so cai reaches Eluvix over loopback http://127.0.0.1:3588/api/v1. See the live-verification runbook in docs/crewsaidarr-client-runbook.md.',
         },
       ],
     },

@@ -5506,11 +5506,35 @@ export default function RoutingEditor() {
                 {compiledConfigs.vllmComposeOverrideYaml && (
                   <div>
                     <h4 className="text-teal-400 font-bold mb-2 flex items-center justify-between">
-                      <span>vLLM Recipe Docker Compose Override (docker-compose.vllm-recipe.yml)</span>
+                      <span>vLLM Recipe / Offload Docker Compose Override (docker-compose.vllm-recipe.yml)</span>
                       <span className="text-[10px] bg-teal-500/20 text-teal-300 px-2 py-0.5 rounded-sm font-mono">Docker Compose Override</span>
                     </h4>
                     <pre className="bg-gray-950 p-4 rounded-sm text-sm text-teal-200 overflow-x-auto border border-teal-900/60 font-mono text-xs whitespace-pre-wrap">
                       {compiledConfigs.vllmComposeOverrideYaml}
+                    </pre>
+                  </div>
+                )}
+
+                {compiledConfigs.vllmOffloadSetup && (
+                  <div>
+                    <h4 className="text-purple-400 font-bold mb-2 flex items-center justify-between">
+                      <span>vLLM HBM + NVRAM Offload Launch Script (vllm-offload.sh)</span>
+                      <span className="text-[10px] bg-purple-500/20 text-purple-300 px-2 py-0.5 rounded-sm font-mono">HBM + NVRAM Offload</span>
+                    </h4>
+                    <pre className="bg-gray-950 p-4 rounded-sm text-sm text-purple-200 overflow-x-auto border border-purple-900/60 font-mono text-xs whitespace-pre-wrap">
+                      {compiledConfigs.vllmOffloadSetup}
+                    </pre>
+                  </div>
+                )}
+
+                {compiledConfigs.lmcacheConfigYaml && (
+                  <div>
+                    <h4 className="text-purple-300 font-bold mb-2 flex items-center justify-between">
+                      <span>LMCache v1 NVMe Disk Config (lmcache_config.yaml)</span>
+                      <span className="text-[10px] bg-purple-500/20 text-purple-300 px-2 py-0.5 rounded-sm font-mono">LMCACHE_CONFIG_FILE</span>
+                    </h4>
+                    <pre className="bg-gray-950 p-4 rounded-sm text-sm text-purple-200 overflow-x-auto border border-purple-900/60 font-mono text-xs whitespace-pre-wrap">
+                      {compiledConfigs.lmcacheConfigYaml}
                     </pre>
                   </div>
                 )}

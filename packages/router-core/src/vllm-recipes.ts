@@ -12,6 +12,17 @@ import {
   sanitizePositiveInt,
   sanitizeSafeIdentifier,
 } from './shell-utils.js';
+import {
+  generateLmCacheConfigYaml,
+  isLmCacheActive,
+  isVllmOffloadActive,
+  mergeVllmOffloadArgs,
+  needsNvramStorageMount,
+  resolveOffloadContainerNvramPath,
+  resolveOffloadHostNvramPath,
+  sanitizeVllmConfigFilePath,
+  type VllmOffloadConfig,
+} from './vllm-offload.js';
 
 export const VLLM_RECIPES_BASE_URL = 'https://recipes.vllm.ai';
 
@@ -889,7 +900,7 @@ function tokenizeCommandFallback(cmd: string): string[] {
  */
 export function extractVllmServeArgs(
   recipe: VllmRecipeConfig,
-  options?: { port?: number; host?: string; keepVllmServePrefix?: boolean }
+  options?: { port?: number; host?: string; keepVllmServePrefix?: boolean; offload?: VllmOffloadConfig }
 ): string[] {
   const port = sanitizePositiveInt(options?.port, 8000, 1, 65535);
   const host = sanitizeSafeIdentifier(options?.host || '0.0.0.0', '0.0.0.0');
@@ -934,9 +945,13 @@ export function extractVllmServeArgs(
     }
   }
 
-  filtered.push('--host', host, '--port', String(port));
+  const withOffload = isVllmOffloadActive(options?.offload)
+    ? mergeVllmOffloadArgs(filtered, options?.offload)
+    : filtered;
 
-  return options?.keepVllmServePrefix ? ['vllm', 'serve', ...filtered] : filtered;
+  withOffload.push('--host', host, '--port', String(port));
+
+  return options?.keepVllmServePrefix ? ['vllm', 'serve', ...withOffload] : withOffload;
 }
 
 /**
@@ -945,7 +960,7 @@ export function extractVllmServeArgs(
  */
 export function extractVllmContainerCommandArgs(
   recipe: VllmRecipeConfig,
-  options?: { containerPort?: number }
+  options?: { containerPort?: number; offload?: VllmOffloadConfig }
 ): string[] {
   const image = sanitizeDockerImageRef(recipe.dockerImage);
   let keepPrefix = !image.includes('vllm/vllm-openai');
@@ -962,6 +977,7 @@ export function extractVllmContainerCommandArgs(
     port: sanitizePositiveInt(options?.containerPort, 8000, 1, 65535),
     host: '0.0.0.0',
     keepVllmServePrefix: keepPrefix,
+    offload: options?.offload,
   });
 }
 
@@ -992,7 +1008,7 @@ export function generateVllmRecipeLaunchScript(
   nodeId: string,
   label: string,
   recipe: VllmRecipeConfig,
-  options?: { port?: number; gpuVendor?: 'nvidia' | 'amd' | 'cpu' }
+  options?: { port?: number; gpuVendor?: 'nvidia' | 'amd' | 'cpu'; offload?: VllmOffloadConfig }
 ): string {
   const safeId = sanitizeSafeIdentifier(nodeId || 'vllm-1', 'vllm-1');
   const safeLabel = sanitizeControlChars(label || 'vLLM Engine');
@@ -1002,12 +1018,17 @@ export function generateVllmRecipeLaunchScript(
     recipe.dockerImage,
     vendor === 'amd' ? 'vllm/vllm-openai-rocm:latest' : 'vllm/vllm-openai:latest'
   );
+  const offload = options?.offload;
   const serveArgs = extractVllmServeArgs(recipe, {
     port,
     host: '0.0.0.0',
     keepVllmServePrefix: true,
+    offload,
   });
-  const containerArgs = extractVllmContainerCommandArgs(recipe, { containerPort: 8000 });
+  const containerArgs = extractVllmContainerCommandArgs(recipe, {
+    containerPort: 8000,
+    offload,
+  });
 
   const lines: string[] = [
     '#!/usr/bin/env bash',
@@ -1040,6 +1061,30 @@ export function generateVllmRecipeLaunchScript(
     for (const [k, v] of validEnvEntries) {
       lines.push(`export ${k}=${formatShellEnvValue(v)}`);
     }
+    lines.push('');
+  }
+
+  const lmcacheActive = isLmCacheActive(offload);
+  const nvramMountNeeded = needsNvramStorageMount(offload);
+  const hostNvramPath = resolveOffloadHostNvramPath(offload);
+  const containerNvramPath = resolveOffloadContainerNvramPath(offload);
+
+  if (lmcacheActive) {
+    const lmcacheYaml = generateLmCacheConfigYaml(offload, { containerMode: false })!;
+    const cfgFilePath = sanitizeVllmConfigFilePath(
+      offload?.kvOffload?.lmcache?.configFilePath,
+      './lmcache_config.yaml'
+    );
+    lines.push('# HBM + NVRAM Offload (LMCache Config)');
+    lines.push(`mkdir -p ${escapeShellArg(hostNvramPath, '/mnt/nvme/lmcache')}`);
+    lines.push(`cat << 'EOF' > ${escapeShellArg(cfgFilePath, './lmcache_config.yaml')}`);
+    lines.push(lmcacheYaml.trimEnd());
+    lines.push('EOF');
+    lines.push(`export LMCACHE_CONFIG_FILE=${escapeShellArg(cfgFilePath, './lmcache_config.yaml')}`);
+    lines.push('');
+  } else if (nvramMountNeeded) {
+    lines.push('# HBM + NVRAM Offload Storage Directory');
+    lines.push(`mkdir -p ${escapeShellArg(hostNvramPath, '/mnt/nvme/vllm-kv')}`);
     lines.push('');
   }
 
@@ -1080,6 +1125,21 @@ export function generateVllmRecipeLaunchScript(
   if (recipe.hub === 'modelscope') {
     dockerParts.push('-v vllm_hf_cache:/root/.cache/modelscope');
   }
+  if (nvramMountNeeded) {
+    dockerParts.push(
+      `-v ${escapeShellArg(`${hostNvramPath}:${containerNvramPath}`, '/mnt/nvme/vllm-kv:/var/cache/vllm-nvram')}`
+    );
+  }
+  if (lmcacheActive) {
+    const cfgFilePath = sanitizeVllmConfigFilePath(
+      offload?.kvOffload?.lmcache?.configFilePath,
+      './lmcache_config.yaml'
+    );
+    dockerParts.push(
+      `-v ${escapeShellArg(`${cfgFilePath}:/config/lmcache_config.yaml:ro`, './lmcache_config.yaml:/config/lmcache_config.yaml:ro')}`,
+      '-e LMCACHE_CONFIG_FILE=/config/lmcache_config.yaml'
+    );
+  }
   dockerParts.push('-e HF_TOKEN');
   for (const [k, v] of validEnvEntries) {
     dockerParts.push(`-e ${k}=${formatShellEnvValue(v)}`);
@@ -1100,7 +1160,7 @@ export function generateVllmRecipeLaunchScript(
  */
 export function generateVllmRecipeComposeOverrideYaml(
   recipe: VllmRecipeConfig,
-  options?: { port?: number; gpuVendor?: 'nvidia' | 'amd' | 'cpu' }
+  options?: { port?: number; gpuVendor?: 'nvidia' | 'amd' | 'cpu'; offload?: VllmOffloadConfig }
 ): string {
   const port = sanitizePositiveInt(options?.port, 8000, 1, 65535);
   const vendor = resolveEffectiveGpuVendor(recipe, options?.gpuVendor);
@@ -1108,7 +1168,11 @@ export function generateVllmRecipeComposeOverrideYaml(
     recipe.dockerImage,
     vendor === 'amd' ? 'vllm/vllm-openai-rocm:latest' : 'vllm/vllm-openai:latest'
   );
-  const commandArgs = extractVllmContainerCommandArgs(recipe, { containerPort: 8000 });
+  const offload = options?.offload;
+  const commandArgs = extractVllmContainerCommandArgs(recipe, {
+    containerPort: 8000,
+    offload,
+  });
 
   const envLines: string[] = [
     '      HF_TOKEN: "${HF_TOKEN:-}"',
@@ -1129,6 +1193,15 @@ export function generateVllmRecipeComposeOverrideYaml(
   const volumeLines = ['      - vllm_hf_cache:/root/.cache/huggingface'];
   if (recipe.hub === 'modelscope') {
     volumeLines.push('      - vllm_hf_cache:/root/.cache/modelscope');
+  }
+  if (needsNvramStorageMount(offload)) {
+    const hostNvramPath = resolveOffloadHostNvramPath(offload);
+    const containerNvramPath = resolveOffloadContainerNvramPath(offload);
+    volumeLines.push(`      - ${JSON.stringify(`${hostNvramPath}:${containerNvramPath}`)}`);
+  }
+  if (isLmCacheActive(offload)) {
+    volumeLines.push('      - ./docker/runtime-config/lmcache_config.yaml:/config/lmcache_config.yaml:ro');
+    envLines.push('      LMCACHE_CONFIG_FILE: "/config/lmcache_config.yaml"');
   }
 
   const lines: string[] = [
