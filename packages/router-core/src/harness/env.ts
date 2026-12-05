@@ -25,6 +25,11 @@ export const CHILD_ENV_DENYLIST: readonly string[] = [
   'NEXTAUTH_SECRET',
   'MEM0_API_KEY',
   'OPENVIKING_API_KEY',
+  // CLAUDE_MEM_LOCAL_API_TOKEN: the router's own ClaudeMem memory-service
+  // credential (context/claudemem.ts reads it from process.env when no
+  // apiKey is configured). A spawned agent holding it can call the local
+  // ClaudeMem worker as the router.
+  'CLAUDE_MEM_LOCAL_API_TOKEN',
   // MULTICA_TOKEN: the caller's Multica PAT (`mul_…`). The multica harness
   // adapter is the ONE spawn site that may carry it, and it injects it by
   // direct assignment onto the env object AFTER buildChildEnv returns —

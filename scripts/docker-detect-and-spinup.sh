@@ -171,7 +171,7 @@ EOF
 # Eluvix Hardware Override - AMD ROCm Acceleration
 services:
   ollama:
-    image: ollama/ollama:rocm
+    image: ollama/ollama:0.40.16-rocm
     devices:
       - /dev/kfd:/dev/kfd
       - /dev/dri:/dev/dri
@@ -194,7 +194,21 @@ EOF
   fi
 
   if [ "$silent" = "true" ]; then
-    echo "{\"vendor\":\"${gpu_vendor}\",\"model\":\"${model}\",\"gpuCount\":${gpu_count},\"gfxVersion\":\"${gfx_version:-auto}\"}"
+    # Emit machine-readable JSON with the GPU model string properly
+    # escaped (audit S3, CONFIRMED at this HEAD): the model comes from
+    # nvidia-smi / rocminfo / lspci and may contain quotes or
+    # backslashes, which broke the old unescaped echo and could inject
+    # fields into the dashboard's JSON parse. Prefer jq; fall back to
+    # python3; if neither exists, report the model as "unknown" rather
+    # than emitting invalid JSON. (gpu_vendor / gfx_version / gpu_count
+    # are already constrained to safe tokens above.)
+    if command -v jq &>/dev/null; then
+      jq -n --arg vendor "${gpu_vendor}" --arg model "${model}" --argjson gpuCount "${gpu_count}" --arg gfxVersion "${gfx_version:-auto}" '{vendor: $vendor, model: $model, gpuCount: $gpuCount, gfxVersion: $gfxVersion}'
+    elif command -v python3 &>/dev/null; then
+      GPU_VENDOR="${gpu_vendor}" GPU_MODEL="${model}" GPU_COUNT="${gpu_count}" GFX_VERSION="${gfx_version:-auto}" python3 -c 'import json, os; print(json.dumps({"vendor": os.environ["GPU_VENDOR"], "model": os.environ["GPU_MODEL"], "gpuCount": int(os.environ["GPU_COUNT"]), "gfxVersion": os.environ["GFX_VERSION"]}))'
+    else
+      printf '{"vendor":"%s","model":"unknown","gpuCount":%s,"gfxVersion":"%s"}\n' "${gpu_vendor}" "${gpu_count}" "${gfx_version:-auto}"
+    fi
   fi
 }
 

@@ -18,11 +18,14 @@
  *    defense in depth for a refusal that has already been decided.
  *
  * 2. Model detection refuses to probe cloud metadata / link-local
- *    targets (audit S-2). The endpoint host is resolved up front; if any
- *    resolved address is in 169.254.0.0/16, or the host is
- *    metadata.google.internal, the probe is blocked. Loopback literals
- *    the operator typed are exempt — probing local model servers is the
- *    feature this path exists for.
+ *    targets (audit S-2, hardened by audit M8). The check delegates to
+ *    the DNS-aware SSRF guard (`validateUpstreamHttpEndpoint` with the
+ *    loopback/LAN carve-out), so it refuses every target the guard
+ *    blocks — `169.254.0.0/16`, `100.100.100.200`, `fd00:ec2::254`,
+ *    `metadata.google.internal`, `metadata.azure.com`, `0.0.0.0`,
+ *    link-local/multicast — including hostnames that resolve to one.
+ *    Loopback literals the operator typed are exempt — probing local
+ *    model servers is the feature this path exists for.
  *
  *    Residual, stated plainly: this narrows but does NOT eliminate the
  *    DNS-rebinding TOCTOU. The name is resolved again by fetch at
@@ -34,7 +37,7 @@
  *    accepted — the endpoint is admin-configured, and LAN probing is
  *    the endpoint's purpose.
  */
-import { lookup } from 'node:dns/promises';
+import { validateUpstreamHttpEndpoint } from './ssrf-guard.js';
 
 export { fetchWithSafeRedirects, MAX_SAFE_REDIRECTS } from './fetch-redirects.js';
 
@@ -91,77 +94,121 @@ export async function readCappedJson(
   return JSON.parse(new TextDecoder().decode(merged));
 }
 
-
-const METADATA_HOSTNAMES = new Set(['metadata.google.internal']);
-
-function normalizeHost(hostname: string): string {
-  let host = hostname.toLowerCase().replace(/^\[|\]$/g, '').trim();
-  if (host.startsWith('::ffff:')) {
-    const mapped = host.slice(7);
-    const hexMatch = mapped.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i);
-    if (hexMatch) {
-      const high = parseInt(hexMatch[1], 16);
-      const low = parseInt(hexMatch[2], 16);
-      host = `${(high >>> 8) & 255}.${high & 255}.${(low >>> 8) & 255}.${low & 255}`;
-    } else {
-      host = mapped;
+/**
+ * Incrementally reads a response body up to `maxBytes` and returns the raw
+ * bytes. Refuses (throws) as soon as the cap is crossed, so a compromised
+ * server returning a multi-hundred-MB body cannot OOM the router process.
+ * Same streaming-cap pattern as `readCappedJson`, for non-JSON bodies
+ * (e.g. ComfyUI media artifacts).
+ */
+export async function readCappedBytes(
+  res: Response,
+  maxBytes: number = MAX_PROVIDER_RESPONSE_BYTES
+): Promise<Uint8Array> {
+  const body = res.body;
+  if (!body || typeof (body as ReadableStream<Uint8Array>).getReader !== 'function') {
+    // Non-streaming stub (e.g. a test double exposing only .arrayBuffer()).
+    const ab = await res.arrayBuffer();
+    if (ab.byteLength > maxBytes) {
+      throw new Error(
+        `Response body exceeds the ${maxBytes}-byte cap; refusing to read further`
+      );
     }
+    return new Uint8Array(ab);
   }
-  return host;
-}
-
-function isLinkLocalAddress(address: string): boolean {
-  return /^169\.254\.\d{1,3}\.\d{1,3}$/.test(normalizeHost(address));
-}
-
-function isLoopbackLiteral(host: string): boolean {
-  return (
-    host === 'localhost' ||
-    host === '::1' ||
-    host === '0.0.0.0' ||
-    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)
-  );
-}
-
-function isIpLiteral(host: string): boolean {
-  return /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':');
+  const reader = (body as ReadableStream<Uint8Array>).getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        total += value.byteLength;
+        if (total > maxBytes) {
+          try {
+            await reader.cancel();
+          } catch {}
+          throw new Error(
+            `Response body exceeds the ${maxBytes}-byte cap; refusing to read further`
+          );
+        }
+        chunks.push(value);
+      }
+    }
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {}
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return merged;
 }
 
 /**
- * Pre-fetch resolution check for the model-detection path (S-2). Throws
- * when the endpoint host is, or resolves to, a cloud metadata /
- * link-local address. Unresolvable hosts are left alone — the fetch
- * itself will fail, and there is nothing to protect.
+ * Incrementally reads a response body as text up to `maxBytes`, refusing
+ * (throwing) as soon as the cap is crossed. For error / non-streaming
+ * chat-path bodies that `readCappedJson` cannot serve (they are not
+ * necessarily JSON). Same cap default as the JSON reader.
+ */
+export async function readCappedText(
+  res: Response,
+  maxBytes: number = MAX_PROVIDER_RESPONSE_BYTES
+): Promise<string> {
+  const body = res.body;
+  if (!body || typeof (body as ReadableStream<Uint8Array>).getReader !== 'function') {
+    // Non-streaming stub (e.g. a test double exposing only .text()).
+    const text = await res.text();
+    if (new TextEncoder().encode(text).length > maxBytes) {
+      throw new Error(
+        `Response body exceeds the ${maxBytes}-byte cap; refusing to read further`
+      );
+    }
+    return text;
+  }
+  return new TextDecoder().decode(await readCappedBytes(res, maxBytes));
+}
+
+
+/**
+ * Pre-fetch resolution check for the model-detection path (S-2 / audit M8).
+ * Delegates to the DNS-aware `validateUpstreamHttpEndpoint` with the
+ * loopback/LAN carve-out, so the probe refuses every target the SSRF
+ * guard blocks — `169.254.0.0/16`, `100.100.100.200` (Alibaba IMDS),
+ * `fd00:ec2::254` (EC2 IPv6 IMDS), `metadata.google.internal`,
+ * `metadata.azure.com`, `0.0.0.0`, link-local/multicast — instead of the
+ * hand-rolled subset (link-local + `metadata.google.internal` only) that
+ * used to live here. Loopback literals the operator typed are still
+ * exempt: probing local model servers is the feature this path exists
+ * for. Non-HTTP(S) endpoints (e.g. `cli://`, `acp://`) make no HTTP
+ * fetch here and are left alone, as before.
+ *
+ * Throws when the endpoint is blocked. DNS failures fail closed (the
+ * validator refuses unresolvable hosts) — a probe target that cannot be
+ * proven safe is not probed.
  */
 export async function assertEndpointNotMetadata(endpoint: string): Promise<void> {
-  let host: string;
-  try {
-    host = normalizeHost(new URL(endpoint).hostname);
-  } catch {
-    return; // Non-URL endpoints (cli://, acp://) make no HTTP fetch here.
+  if (typeof endpoint !== 'string' || !/^https?:\/\//i.test(endpoint.trim())) {
+    return; // Non-URL / non-HTTP endpoints make no HTTP fetch here.
   }
-  if (!host) return;
-  // Loopback literals the operator typed are exempt: probing local
-  // model servers is the feature this path exists for.
-  if (isLoopbackLiteral(host)) return;
-  if (METADATA_HOSTNAMES.has(host) || isLinkLocalAddress(host)) {
-    throw new Error(
-      `Refusing to probe ${endpoint}: host "${host}" is a cloud metadata / link-local address`
-    );
-  }
-  if (isIpLiteral(host)) return;
-
-  let records: Array<{ address: string }> = [];
+  let parsed: URL;
   try {
-    records = await lookup(host, { all: true });
+    parsed = new URL(endpoint.trim());
   } catch {
     return;
   }
-  for (const record of records) {
-    if (isLinkLocalAddress(record.address)) {
-      throw new Error(
-        `Refusing to probe ${endpoint}: host "${host}" resolves to link-local/metadata address ${record.address}`
-      );
-    }
+  if (!parsed.hostname) return;
+  const check = await validateUpstreamHttpEndpoint(endpoint, {
+    allowLoopbackAndLan: true,
+  });
+  if (!check.ok) {
+    throw new Error(
+      `Refusing to probe ${endpoint}: ${check.reason || 'blocked SSRF or cloud metadata target'}`
+    );
   }
 }

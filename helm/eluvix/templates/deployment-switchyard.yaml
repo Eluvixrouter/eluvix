@@ -25,6 +25,10 @@ spec:
           image: "{{ .Values.switchyard.image.repository }}:{{ .Values.switchyard.image.tag }}"
           imagePullPolicy: {{ .Values.switchyard.image.pullPolicy }}
           securityContext:
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            seccompProfile:
+              type: RuntimeDefault
             allowPrivilegeEscalation: false
             capabilities:
               drop:
@@ -39,8 +43,17 @@ spec:
             - name: ELUVIX_CONFIG_PATH
               value: /config/eluvix.json
             {{- if .Values.switchyard.authToken }}
+            # Sourced from the chart-managed Secret (templates/secret.yaml),
+            # never rendered into the Deployment spec (audit M-14).
+            # Supply the value via --set switchyard.authToken=... (or
+            # --set-file / sealed-secrets / External Secrets for real
+            # production use — Helm release history still records values
+            # passed via --set).
             - name: SWITCHYARD_AUTH_TOKEN
-              value: {{ .Values.switchyard.authToken | quote }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "eluvix.fullname" . }}-switchyard-auth
+                  key: token
             {{- end }}
           volumeMounts:
             - name: routing-config-volume

@@ -23,15 +23,52 @@ export function isCloudMetadataEndpoint(endpoint: string): boolean {
     return (
       host.startsWith('169.254.') ||
       host === '169.254.169.254' ||
+      host === '100.100.100.200' ||
       host === 'fd00:ec2::254' ||
       host.startsWith('fe80:') ||
       host.startsWith('64:ff9b::') ||
       host === 'metadata.google.internal' ||
-      host.endsWith('.metadata.google.internal')
+      host.endsWith('.metadata.google.internal') ||
+      host === 'metadata.azure.com'
     );
   } catch {
     return false;
   }
+}
+
+/**
+ * Whether a hostname is loopback or LAN by the SSRF guard's rules
+ * (`ssrf-guard.ts`): `localhost`, `127.0.0.0/8`, `::1`, RFC1918
+ * (`10/8`, `172.16/12`, `192.168/16`), and the `.local`/`.lan`/`.home`
+ * suffixes. Deliberately NOT `0.0.0.0` (the guard always blocks it — it
+ * is "this network", not a loopback address) and NOT `.internal` (the
+ * guard always blocks cloud-internal suffixes). Used both for the
+ * `providerIsLocal` advisory check and for the host-based locality test
+ * below, so the two cannot drift apart again.
+ */
+function isLoopbackOrLanHostname(host: string): boolean {
+  if (host === 'localhost' || host === '127.0.0.1' || host === '::1') return true;
+  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
+  if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
+  if (/^172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
+  if (host.endsWith('.local') || host.endsWith('.lan') || host.endsWith('.home')) return true;
+  return false;
+}
+
+/**
+ * Whether an endpoint string points at a loopback/LAN host (HTTP(S)
+ * URLs only; anything else returns false).
+ */
+function isLoopbackOrLanEndpoint(endpoint: string): boolean {
+  let host: string;
+  try {
+    host = new URL(endpoint.trim().toLowerCase()).hostname
+      .replace(/^\[|\]$/g, '')
+      .trim();
+  } catch {
+    return false;
+  }
+  return isLoopbackOrLanHostname(host);
 }
 
 /**
@@ -43,6 +80,20 @@ export function isLocalUpstream(upstream: UpstreamConfig): boolean {
   if (isCloudMetadataEndpoint(upstream.endpoint || '')) return false;
   if (upstream.type === 'antigravity') return false;
   if (upstream.type === 'harness' && upstream.harness?.providerIsLocal !== undefined) {
+    // L6: `providerIsLocal` is advisory, not decisive, for HTTP(S)
+    // harness endpoints — a config boolean must not be able to declare
+    // an arbitrary remote harness "local" and bypass
+    // `egressPolicy: local-only`. It only counts when the endpoint host
+    // is itself loopback/LAN. Non-HTTP schemes (trueforge://,
+    // inprocess://, opencode://, …) keep the old behavior: they are
+    // in-process/embedded by construction, and the scheme checks below
+    // decide their locality.
+    if (/^https?:\/\//i.test((upstream.endpoint || '').trim())) {
+      return (
+        upstream.harness.providerIsLocal === true &&
+        isLoopbackOrLanEndpoint(upstream.endpoint || '')
+      );
+    }
     return upstream.harness.providerIsLocal;
   }
   const endpoint = (upstream.endpoint || '').trim().toLowerCase();
@@ -83,11 +134,11 @@ export function isLocalUpstream(upstream: UpstreamConfig): boolean {
       host = mapped;
     }
   }
-  if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '0.0.0.0') return true;
-  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
-  if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
-  if (/^172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
-  if (host.endsWith('.local') || host.endsWith('.lan') || host.endsWith('.internal')) return true;
+  // L6: aligned with the SSRF guard — `0.0.0.0` and `.internal` are NOT
+  // local (the guard always blocks both). The old code treated them as
+  // local here, so a `0.0.0.0` / `.internal` upstream was classified as
+  // on-machine for egress purposes.
+  if (isLoopbackOrLanHostname(host)) return true;
   return false;
 }
 

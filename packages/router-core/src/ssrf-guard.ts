@@ -1,9 +1,18 @@
 /**
  * Unified browser-safe SSRF & Cloud Metadata Guard for Eluvix.
  *
- * Zero `node:*` imports so this module can be safely bundled in both server
- * runtimes (`@eluvix/router-core`, `apps/nextjs`, `apps/desktop`) and client
- * graph compilers/inspectors.
+ * The lexical checks in this module (`isBlockedSsrfHost`,
+ * `validateUpstreamHttpEndpointLexical`, `isBlockedMetadataOrInvalidHost`)
+ * have zero static `node:*` imports, so they can be safely bundled in both
+ * server runtimes (`@eluvix/router-core`, `apps/nextjs`, `apps/desktop`)
+ * and client graph compilers/inspectors. The DNS-aware validator
+ * (`validateUpstreamHttpEndpoint`) resolves the hostname with
+ * `node:dns/promises` via a dynamic import, so the module keeps no static
+ * Node dependency; in an environment where that import is unavailable
+ * (e.g. a browser bundle) DNS resolution fails and validation fails
+ * closed. Server-side callers must use the async validator; sync-only
+ * callers (CLI arg parsing, webhook registration) use the lexical
+ * validator and accept that a DNS name is only checked lexically there.
  *
  * Modes:
  * - `allowLoopbackAndLan: false` (default): Strict public-internet egress guard.
@@ -195,10 +204,16 @@ export function isBlockedSsrfHost(hostname: string, options?: SsrfGuardOptions):
 }
 
 /**
- * Validates a full HTTP(S) upstream endpoint URL against scheme smuggling,
- * embedded credentials, cloud metadata IMDS targets, and SSRF host rules.
+ * Synchronous lexical validation of a full HTTP(S) upstream endpoint URL
+ * against scheme smuggling, embedded credentials, cloud metadata IMDS
+ * targets, and SSRF host rules. This is the lexical half of
+ * `validateUpstreamHttpEndpoint`: it never resolves DNS, so a hostname
+ * that passes here can still resolve to a blocked address at connect
+ * time. Use it only where the caller cannot await (CLI arg parsing,
+ * webhook registration); every async fetch path must use the DNS-aware
+ * `validateUpstreamHttpEndpoint` instead.
  */
-export function validateUpstreamHttpEndpoint(
+export function validateUpstreamHttpEndpointLexical(
   endpointUrl: string,
   options?: SsrfGuardOptions
 ): EndpointValidationResult {
@@ -239,11 +254,99 @@ export function validateUpstreamHttpEndpoint(
   return { ok: true, normalizedHostname };
 }
 
+function isIpLiteralHostname(hostname: string): boolean {
+  return /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) || hostname.includes(':');
+}
+
+/**
+ * Validates a full HTTP(S) upstream endpoint URL against scheme smuggling,
+ * embedded credentials, cloud metadata IMDS targets, and SSRF host rules.
+ *
+ * DNS-aware (audit M7): after the lexical check passes, the hostname is
+ * resolved with `node:dns/promises` and EVERY resolved address is checked
+ * against the same blocklist, so a DNS name answering a metadata address
+ * (e.g. `attacker.example.com` -> `169.254.169.254`) is refused. IP
+ * literals skip the DNS step — the lexical check already decides them
+ * completely. DNS failures fail closed: an unresolvable or
+ * unresolvable-in-this-environment hostname is refused rather than
+ * fetched, and so is a hostname whose resolver is unavailable.
+ *
+ * Residual, stated plainly: this narrows but does NOT eliminate the
+ * DNS-rebinding TOCTOU. The name is resolved again by fetch at connect
+ * time, so a hostile resolver could answer the check with a benign
+ * address and the connection with a metadata one. Fully closing the race
+ * requires pinning the validated address at connect time (e.g. an undici
+ * Agent with a lookup hook); that is follow-up work, not done here.
+ */
+export async function validateUpstreamHttpEndpoint(
+  endpointUrl: string,
+  options?: SsrfGuardOptions
+): Promise<EndpointValidationResult> {
+  const lexical = validateUpstreamHttpEndpointLexical(endpointUrl, options);
+  if (!lexical.ok || !lexical.normalizedHostname) {
+    return lexical;
+  }
+
+  const host = lexical.normalizedHostname;
+  // IP literals are fully decided by the lexical check; there is nothing
+  // for DNS to add (and `lookup` on a literal would just echo it back).
+  if (isIpLiteralHostname(host)) {
+    return lexical;
+  }
+
+  let lookup: (typeof import('node:dns/promises'))['lookup'];
+  try {
+    // Dynamic import: this module keeps no static `node:*` import so the
+    // lexical checks stay bundle-safe for client graphs (see header).
+    ({ lookup } = await import('node:dns/promises'));
+  } catch {
+    return {
+      ok: false,
+      reason: `DNS resolution unavailable for upstream host "${host}"; refusing to fetch`,
+      normalizedHostname: host,
+    };
+  }
+
+  let records: Array<{ address: string }>;
+  try {
+    records = await lookup(host, { all: true });
+  } catch {
+    return {
+      ok: false,
+      reason: `DNS resolution failed for upstream host "${host}"; refusing to fetch`,
+      normalizedHostname: host,
+    };
+  }
+  if (!records || records.length === 0) {
+    return {
+      ok: false,
+      reason: `Upstream host "${host}" resolves to no addresses; refusing to fetch`,
+      normalizedHostname: host,
+    };
+  }
+
+  for (const record of records) {
+    if (isBlockedSsrfHost(record.address, options)) {
+      return {
+        ok: false,
+        reason:
+          `Blocked SSRF or cloud metadata target host: "${host}" ` +
+          `resolves to blocked address ${record.address}`,
+        normalizedHostname: host,
+      };
+    }
+  }
+
+  return lexical;
+}
+
 /**
  * Convenience boolean check for local/LAN engine endpoints: returns `true` when
  * the URL is malformed, uses a non-HTTP(S) scheme, embeds credentials, or points
  * to a blocked cloud metadata / `0.0.0.0` / link-local / multicast address.
+ * Lexical only (see `validateUpstreamHttpEndpointLexical`): DNS names are
+ * checked by spelling, not by resolution.
  */
 export function isBlockedMetadataOrInvalidHost(endpointUrl: string): boolean {
-  return !validateUpstreamHttpEndpoint(endpointUrl, { allowLoopbackAndLan: true }).ok;
+  return !validateUpstreamHttpEndpointLexical(endpointUrl, { allowLoopbackAndLan: true }).ok;
 }

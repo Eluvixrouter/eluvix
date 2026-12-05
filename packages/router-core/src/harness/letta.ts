@@ -2,6 +2,7 @@ import type { RequestScope } from '../context/types.js';
 import type { ChatRequest, UpstreamConfig } from '../index.js';
 import { buildHarnessPrompt } from './prompt.js';
 import { fetchWithSafeRedirects } from '../fetch-policy.js';
+import { resolveUpstreamSecret } from '../secrets.js';
 
 export async function forwardLettaHarness(
   upstream: UpstreamConfig,
@@ -20,8 +21,15 @@ export async function forwardLettaHarness(
     'x-eluvix-origin': 'harness',
     'x-eluvix-hops': String(hops + 1)
   };
-  if (upstream.apiKey) {
-    headers['Authorization'] = `Bearer ${upstream.apiKey}`;
+  // M10: resolve SecretRefs (env:/file:/vault:/bao:/keychain:) before
+  // sending the key — the raw reference string must never go out as a
+  // Bearer token (see trueforge.ts for the full note). An unresolvable
+  // reference sends no Authorization header at all.
+  const resolvedApiKey = upstream.apiKey
+    ? await resolveUpstreamSecret(upstream.apiKey)
+    : undefined;
+  if (resolvedApiKey) {
+    headers['Authorization'] = `Bearer ${resolvedApiKey}`;
   }
 
   const controller = new AbortController();

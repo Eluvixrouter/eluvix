@@ -1,3 +1,11 @@
+{{- /*
+Fail closed (audit M-13): plain-HTTP ingress in a production environment
+is a misconfiguration, not a default. The local k3d flow is unaffected —
+values-local.yaml sets global.environment: local-dev.
+*/ -}}
+{{- if and .Values.ingress.enabled (not .Values.ingress.tls) (eq .Values.global.environment "production") }}
+{{- fail "ingress is enabled without TLS in a production environment: set ingress.tls to a real TLS secret, or disable ingress (values-prod.yaml ships it disabled)" }}
+{{- end }}
 {{- if .Values.ingress.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress

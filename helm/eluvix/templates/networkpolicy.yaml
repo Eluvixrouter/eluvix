@@ -1,0 +1,112 @@
+{{- /*
+NetworkPolicy (audit L-20). Default-deny for every pod the chart runs,
+with explicit allows for the chart's own traffic.
+
+- Default-deny: no ingress or egress unless an allow policy below
+  permits it. A compromised pod can no longer reach every ClusterIP
+  service (including unauthenticated Ollama) by default.
+- Allow internal: pods of this chart may talk to each other (dashboard
+  -> switchyard -> ollama, agent-router/agentgateway, init job -> ollama).
+- Allow ingress to the dashboard and switchyard from the ingress
+  controller: the controller runs in another namespace and this chart
+  carries no label for it, so this rule is an ipBlock on the two
+  ingress-served ports. Tighten it to the controller's namespace/pod
+  labels once they are known — follow-up, not a silent allow-all.
+  (Services are ClusterIP in production values, so this is reachable
+  only via the cluster network / ingress controller, not the internet.)
+- Allow DNS egress (port 53) so service discovery keeps working.
+- Allow Ollama egress to 443: `ollama pull` fetches model blobs from the
+  model registry. No other chart pod gets internet egress.
+*/ -}}
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "eluvix.fullname" . }}-default-deny
+  labels:
+    {{- include "eluvix.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    {{- include "eluvix.selectorLabels" . | nindent 4 }}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "eluvix.fullname" . }}-allow-internal
+  labels:
+    {{- include "eluvix.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    {{- include "eluvix.selectorLabels" . | nindent 4 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Traffic between pods of this chart.
+    - from:
+        - podSelector:
+            {{- include "eluvix.selectorLabels" . | nindent 12 }}
+    # Traffic from the ingress controller to the two ingress-served
+    # services. See the header comment: tighten to controller labels.
+    - from:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - port: {{ .Values.nextjs.service.port }}
+          protocol: TCP
+        - port: {{ .Values.switchyard.service.port }}
+          protocol: TCP
+  egress:
+    # Traffic between pods of this chart.
+    - to:
+        - podSelector:
+            {{- include "eluvix.selectorLabels" . | nindent 12 }}
+    # DNS for service discovery.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "eluvix.fullname" . }}-ollama-egress
+  labels:
+    {{- include "eluvix.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ollama
+spec:
+  podSelector:
+    {{- include "eluvix.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: ollama
+  policyTypes:
+    - Egress
+  egress:
+    # Intra-chart traffic (same as the allow-internal policy).
+    - to:
+        - podSelector:
+            {{- include "eluvix.selectorLabels" . | nindent 12 }}
+    # DNS for service discovery.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    # Model registry for `ollama pull` (init job drives the pull via
+    # the Ollama API; the server fetches the blobs).
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - port: 443
+          protocol: TCP
+{{- end }}

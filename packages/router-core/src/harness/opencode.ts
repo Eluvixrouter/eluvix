@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import http from 'node:http';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -30,7 +31,8 @@ import {
   toArtCraftHarnessMcpServers,
   resolveArtCraftAutoApproveTools,
 } from '../artcraft-mcp.js';
-import { fetchWithSafeRedirects } from '../fetch-policy.js';
+import { fetchWithSafeRedirects, readCappedJson, readCappedText } from '../fetch-policy.js';
+import { resolveUpstreamSecret } from '../secrets.js';
 
 function resolveEffectiveHarnessMcpAndAutoApprove(
   upstream: UpstreamConfig,
@@ -428,11 +430,18 @@ export async function forwardOpencodeHarness(
   if (forkedMode) {
     headers['x-eluvix-harness-fork'] = 'eluvix-opencode';
   }
-  if (upstream.apiKey) {
-    if (upstream.apiKey.includes(':')) {
-      headers['Authorization'] = `Basic ${Buffer.from(upstream.apiKey).toString('base64')}`;
+  // M10: resolve SecretRefs (env:/file:/vault:/bao:/keychain:) before
+  // sending the key — the raw reference string must never go out as a
+  // Bearer token (see trueforge.ts for the full note). An unresolvable
+  // reference sends no Authorization header at all.
+  const resolvedApiKey = upstream.apiKey
+    ? await resolveUpstreamSecret(upstream.apiKey)
+    : undefined;
+  if (resolvedApiKey) {
+    if (resolvedApiKey.includes(':')) {
+      headers['Authorization'] = `Basic ${Buffer.from(resolvedApiKey).toString('base64')}`;
     } else {
-      headers['Authorization'] = `Bearer ${upstream.apiKey}`;
+      headers['Authorization'] = `Bearer ${resolvedApiKey}`;
     }
   }
 
@@ -469,7 +478,7 @@ export async function forwardOpencodeHarness(
       if (!sessionRes.ok) {
         return { errorRes: sessionRes };
       }
-      const sessionData: any = await sessionRes.json();
+      const sessionData: any = await readCappedJson(sessionRes);
       return { id: String(sessionData?.id || `oc-${Date.now()}`) };
     };
 
@@ -532,7 +541,8 @@ export async function forwardOpencodeHarness(
     if (!msgRes.ok && usedCachedSession && (await isSessionGoneResponse(msgRes))) {
       sessionCache.delete(cacheKey);
       try {
-        await msgRes.text();
+        // Drain the stale error body under the cap (M9) before retrying.
+        await readCappedText(msgRes);
       } catch {}
       const created = await createSession();
       if ('errorRes' in created) {
@@ -559,7 +569,7 @@ export async function forwardOpencodeHarness(
       return msgRes;
     }
 
-    const data: any = await msgRes.json();
+    const data: any = await readCappedJson(msgRes);
     const parts: any[] = Array.isArray(data?.parts) ? data.parts : [];
     const deepGuardActive = Boolean(forkedMode || harnessCfg.midLoopGuard);
 
@@ -812,6 +822,8 @@ export interface EluvixOpenCodeServerOptions {
 export interface EluvixOpenCodeServerInstance {
   server: http.Server;
   sessions: Map<string, OpenCodeForkSession>;
+  /** The Bearer token guarding this server (caller-supplied or generated). */
+  authToken: string;
   listen: (port?: number, host?: string) => Promise<{ url: string; port: number }>;
   close: () => Promise<void>;
 }
@@ -826,6 +838,16 @@ export function createEluvixOpenCodeServer(
   options: EluvixOpenCodeServerOptions = {}
 ): EluvixOpenCodeServerInstance {
   const sessions = new Map<string, OpenCodeForkSession>();
+  // S2: the server used to be unauthenticated unless the caller opted in
+  // with `options.authToken`. A token is now mandatory: one is generated
+  // when the caller does not supply one, and the effective token is
+  // exposed on the returned instance so the caller can hand it to its
+  // clients. The server binds loopback by default (see `listen`), but
+  // any local process could otherwise drive sessions and permissions.
+  const authToken =
+    options.authToken && options.authToken.trim().length > 0
+      ? options.authToken
+      : crypto.randomBytes(32).toString('hex');
   const defaultAutoApprove = options.defaultAutoApproveTools || [];
   const defaultPolicy: HarnessApprovalPolicy =
     options.defaultApprovalPolicy ||
@@ -862,9 +884,15 @@ export function createEluvixOpenCodeServer(
   const handleRequest = async (req: http.IncomingMessage, res: http.ServerResponse) => {
     const url = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`);
 
-    if (options.authToken && url.pathname !== '/health' && url.pathname !== '/healthz') {
+    if (url.pathname !== '/health' && url.pathname !== '/healthz') {
       const authHeader = req.headers.authorization || '';
-      if (authHeader !== `Bearer ${options.authToken}`) {
+      // S2: constant-time comparison of the full `Bearer <token>` value.
+      const expected = Buffer.from(`Bearer ${authToken}`, 'utf8');
+      const provided = Buffer.from(authHeader, 'utf8');
+      if (
+        provided.length !== expected.length ||
+        !crypto.timingSafeEqual(provided, expected)
+      ) {
         res.writeHead(401, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: 'Unauthorized: invalid or missing Bearer token' }));
         return;
@@ -1169,6 +1197,7 @@ export function createEluvixOpenCodeServer(
   return {
     server,
     sessions,
+    authToken,
     listen(port = options.port ?? 0, host = options.host ?? '127.0.0.1') {
       return new Promise((resolve) => {
         server.listen(port, host, () => {

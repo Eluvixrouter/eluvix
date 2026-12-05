@@ -47,16 +47,25 @@ async function secureTokenCompare(provided: string, expected: string): Promise<b
  * non-GET method. Chat routes are state-mutating (they spend quota, can
  * trigger harness sessions, and write chat history / memory), so
  * /api/v1/chat covers both /api/v1/chat and /api/v1/chat/completions.
- * Exported for unit tests; the middleware applies it to session callers,
- * while elx_ named keys are enforced in the chat handlers themselves
- * (the Edge middleware cannot read keys.json, so key verification is
- * deferred to the Node route handlers).
+ * The Anthropic (/api/v1/messages) and OpenAI Responses
+ * (/api/v1/responses) equivalents spend quota and write history / stored
+ * responses the same way, and /api/v1/paperclip classify/feedback/
+ * recommend-assignee write Paperclip records, so they are listed too.
+ * /api/v1/evals is deliberately NOT listed: read-only auditors may run
+ * $0.00 deterministic dry-run evals (the live-mode block lives in the
+ * evals/run handler itself). Exported for unit tests; the middleware
+ * applies it to session callers, while elx_ named keys are enforced in
+ * the chat handlers themselves (the Edge middleware cannot read keys.json,
+ * so key verification is deferred to the Node route handlers).
  */
 export function isProtectedMutationPath(pathname: string): boolean {
   return (
     pathname.startsWith('/api/secrets') ||
     pathname.startsWith('/api/orchestrator') ||
     pathname.startsWith('/api/v1/chat') ||
+    pathname.startsWith('/api/v1/messages') ||
+    pathname.startsWith('/api/v1/responses') ||
+    pathname.startsWith('/api/v1/paperclip') ||
     pathname.startsWith('/api/v1/embeddings') ||
     pathname.startsWith('/api/v1/audio') ||
     pathname.startsWith('/api/v1/images') ||
@@ -194,7 +203,10 @@ export async function middleware(req: NextRequest) {
         req.method !== 'HEAD' &&
         req.method !== 'OPTIONS'
       ) {
-        const isProtectedMutation = isProtectedMutationPath(pathname);
+        // Match against the normalized path: /v1/* rewrites to /api/v1/*,
+        // so checking the raw pathname would let a readonly session reach
+        // e.g. /v1/messages while /api/v1/messages is protected.
+        const isProtectedMutation = isProtectedMutationPath(normalizedApiPath);
 
         if (isProtectedMutation) {
           return NextResponse.json(

@@ -17,6 +17,12 @@ services:
     volumes:
       - ../runtime-config:/config:ro
     restart: unless-stopped
+    # Resource limits (audit M-16), matching the Helm limits in values.yaml.
+    deploy:
+      resources:
+        limits:
+          cpus: '1.00'
+          memory: 1G
     networks:
       - eluvix-net
     healthcheck:
@@ -34,6 +40,11 @@ services:
     ports:
       - "127.0.0.1:${VLLM_SR_PORT:-8001}:8001"
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 512M
     networks:
       - eluvix-net
     healthcheck:
@@ -55,6 +66,12 @@ services:
     volumes:
       - ../runtime-config:/config:ro
     restart: unless-stopped
+    # Resource limits (audit M-16), matching the Helm limits in values.yaml.
+    deploy:
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 512M
     networks:
       - eluvix-net
     healthcheck:
@@ -76,6 +93,12 @@ services:
     volumes:
       - ../runtime-config:/config:ro
     restart: unless-stopped
+    # Resource limits (audit M-16), matching the Helm limits in values.yaml.
+    deploy:
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 512M
     networks:
       - eluvix-net
     healthcheck:

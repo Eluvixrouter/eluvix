@@ -5,6 +5,7 @@ import type {
   AdapterEnvironmentTestResult,
 } from '../paperclip-types.js';
 import { resolveEluvixApiKey, validateLoopbackEluvixUrl } from './headers.js';
+import { resolveOpencodeBinary } from './opencode-process.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -82,7 +83,11 @@ export async function testEluvixEnvironment(
     }
   }
 
-  const binary = String(ctx.config.opencodeBinary || 'opencode');
+  // H5: same allowlist as the execution path — a configured binary outside
+  // the allowlist is never executed by the --version probe.
+  const binary = resolveOpencodeBinary(
+    typeof ctx.config.opencodeBinary === 'string' ? ctx.config.opencodeBinary : undefined
+  );
   try {
     const { stdout } = await execFileAsync(binary, ['--version'], { timeout: 4000 });
     checks.push({

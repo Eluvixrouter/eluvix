@@ -6,7 +6,7 @@ type ClientTab = 'claudecode' | 'cursor' | 'continue' | 'cai' | 'python' | 'env'
 
 export function MockupConfigurator() {
   const [activeTab, setActiveTab] = useState<ClientTab>('cursor');
-  const [protocol, setProtocol] = useState<'http' | 'https'>('http');
+  const [protocol, setProtocol] = useState<'http' | 'https'>('https');
   const [copied, setCopied] = useState(false);
 
   const baseUrl = protocol === 'http' ? 'http://127.0.0.1:3580/v1' : 'https://127.0.0.1:3588/v1';
@@ -17,7 +17,7 @@ export function MockupConfigurator() {
       filename: '.cursor/settings.json',
       code: `{
   "cursor.openaiBaseUrl": "${baseUrl}",
-  "cursor.openaiApiKey": "sk-eluvix-local-root",
+  "cursor.openaiApiKey": "elx_…",
   "cursor.models": [
     { "name": "qwen2.5-coder:7b", "default": true },
     { "name": "llama3.1:latest" },
@@ -30,7 +30,7 @@ export function MockupConfigurator() {
       filename: '~/.claude.json',
       code: `{
   "customEndpoint": "${baseUrl}",
-  "apiKey": "sk-eluvix-local-root",
+  "apiKey": "elx_…",
   "defaultModel": "llama3.1:latest",
   "maxTokens": 4096,
   "privacyShieldEnabled": true
@@ -46,7 +46,7 @@ export function MockupConfigurator() {
       "provider": "openai",
       "model": "qwen2.5-coder:7b",
       "apiBase": "${baseUrl}",
-      "apiKey": "sk-eluvix-local-root"
+      "apiKey": "elx_…"
     }
   ],
   "tabAutocompleteModel": {
@@ -61,7 +61,7 @@ export function MockupConfigurator() {
       title: 'CrewsAIdarr (cai)',
       filename: '.crewsaidarr.conf.yml',
       code: `openai-api-base: ${baseUrl}
-openai-api-key: sk-eluvix-local-root
+openai-api-key: elx_…
 model: openai/qwen2.5-coder:7b`,
     },
     python: {
@@ -72,7 +72,7 @@ model: openai/qwen2.5-coder:7b`,
 # Connect to Eluvix Sovereign Gateway
 client = OpenAI(
     base_url="${baseUrl}",
-    api_key="sk-eluvix-local-root",
+    api_key="elx_…",
 )
 
 response = client.chat.completions.create(
@@ -87,7 +87,7 @@ print(response.choices[0].message.content)`,
       filename: '.env',
       code: `OPENAI_API_BASE=${baseUrl}
 OPENAI_BASE_URL=${baseUrl}
-OPENAI_API_KEY=sk-eluvix-local-root
+OPENAI_API_KEY=elx_…
 ELUVIX_AIRGAPPED_MODE=false
 ELUVIX_FALLBACK_STRATEGY=priority`,
     },
@@ -203,6 +203,8 @@ ELUVIX_FALLBACK_STRATEGY=priority`,
           <span className="text-emerald-400">✓ In-flight PII masking enabled automatically</span>
           <span>•</span>
           <span>Local requests route at $0.00</span>
+          <span>•</span>
+          <span>Use a scoped key (elx_…) — mint one in the dashboard → Keys</span>
         </div>
       </div>
     </div>

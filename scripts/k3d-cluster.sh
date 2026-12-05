@@ -88,30 +88,18 @@ get_status() {
     fi
   fi
 
-  cat <<EOF
-{
-  "installed": true,
-  "dockerRunning": true,
-  "tools": {
-    "k3d": "${k3d_ver}",
-    "kubectl": "${kubectl_ver}",
-    "helm": "${helm_ver}"
-  },
-  "cluster": {
-    "name": "${CLUSTER_NAME}",
-    "context": "k3d-${CLUSTER_NAME}",
-    "exists": ${cluster_exists},
-    "running": ${cluster_running},
-    "nodes": ${nodes}
-  },
-  "release": {
-    "name": "eluvix",
-    "namespace": "${NAMESPACE}",
-    "status": "${release_status}",
-    "pods": ${pods}
-  }
-}
-EOF
+  # Emit the status JSON with jq (audit S3, CONFIRMED at this HEAD): the
+  # old heredoc interpolated tool-version strings unescaped, so a quote
+  # or backslash in a version string broke the dashboard's JSON parse.
+  # jq is already a hard requirement of get_status (it fails loudly
+  # without it above); nodes/pods are JSON fragments produced by jq -c.
+  jq -n \
+    --arg k3dVer "${k3d_ver}" --arg kubectlVer "${kubectl_ver}" --arg helmVer "${helm_ver}" \
+    --arg clusterName "${CLUSTER_NAME}" --arg namespace "${NAMESPACE}" \
+    --argjson clusterExists "${cluster_exists}" --argjson clusterRunning "${cluster_running}" \
+    --argjson nodes "${nodes}" --argjson pods "${pods}" \
+    --arg releaseStatus "${release_status}" \
+    '{installed: true, dockerRunning: true, tools: {k3d: $k3dVer, kubectl: $kubectlVer, helm: $helmVer}, cluster: {name: $clusterName, context: ("k3d-" + $clusterName), exists: $clusterExists, running: $clusterRunning, nodes: $nodes}, release: {name: "eluvix", namespace: $namespace, status: $releaseStatus, pods: $pods}}'
 }
 
 # The chart references local-only images (eluvix-nextjs, eluvix-switchyard,

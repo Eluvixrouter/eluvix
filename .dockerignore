@@ -7,3 +7,11 @@ dist
 .git
 .github
 *.log
+# Credential files must never be sent to the Docker daemon (audit L-21).
+# .gitignore already ignores .env*; the dockerignore side was missed, and
+# the Next.js builder does COPY . . — a real .env would be baked into the
+# builder-stage image layers.
+.env*
+!.env.example
+*.pem
+*.key

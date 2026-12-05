@@ -288,7 +288,7 @@ export class CooperativeVramArbiter {
             );
             for (const ollamaU of ollamaUpstreams) {
               const base = normalizeLocalBaseUrl(ollamaU.endpoint);
-              const check = validateUpstreamHttpEndpoint(base, { allowLoopbackAndLan: true });
+              const check = await validateUpstreamHttpEndpoint(base, { allowLoopbackAndLan: true });
               if (!check.ok) continue;
 
               try {
@@ -355,7 +355,7 @@ export class CooperativeVramArbiter {
             );
             for (const comfyU of comfyUpstreams) {
               const base = normalizeLocalBaseUrl(comfyU.endpoint);
-              const check = validateUpstreamHttpEndpoint(base, { allowLoopbackAndLan: true });
+              const check = await validateUpstreamHttpEndpoint(base, { allowLoopbackAndLan: true });
               if (!check.ok) continue;
 
               try {

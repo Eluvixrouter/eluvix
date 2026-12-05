@@ -30,6 +30,7 @@ import { forwardPlandexHarness } from './plandex.js';
 import { forwardSweAgentHarness } from './swe-agent.js';
 import { forwardTrueForgeHarness } from './trueforge.js';
 import { fetchWithSafeRedirects } from '../fetch-policy.js';
+import { resolveUpstreamSecret } from '../secrets.js';
 import type { HarnessKind } from './types.js';
 
 /**
@@ -119,8 +120,15 @@ export async function forwardHarnessRequest(
     'x-eluvix-origin': 'harness',
     'x-eluvix-hops': String(hops + 1)
   };
-  if (upstream.apiKey) {
-    headers['Authorization'] = `Bearer ${upstream.apiKey}`;
+  // M10: resolve SecretRefs (env:/file:/vault:/bao:/keychain:) before
+  // sending the key — the raw reference string must never go out as a
+  // Bearer token (see trueforge.ts for the full note). An unresolvable
+  // reference sends no Authorization header at all.
+  const resolvedApiKey = upstream.apiKey
+    ? await resolveUpstreamSecret(upstream.apiKey)
+    : undefined;
+  if (resolvedApiKey) {
+    headers['Authorization'] = `Bearer ${resolvedApiKey}`;
   }
 
   const controller = new AbortController();

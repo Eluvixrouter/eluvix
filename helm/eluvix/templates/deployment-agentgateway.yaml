@@ -25,6 +25,13 @@ spec:
           image: "{{ .Values.agentGateway.image.repository }}:{{ .Values.agentGateway.image.tag }}"
           imagePullPolicy: {{ .Values.agentGateway.image.pullPolicy }}
           securityContext:
+            # runAsNonRoot + readOnlyRootFilesystem (audit L-20): these
+            # sims only read the /config mount (readOnly) and write
+            # nothing to disk.
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            seccompProfile:
+              type: RuntimeDefault
             allowPrivilegeEscalation: false
             capabilities:
               drop:

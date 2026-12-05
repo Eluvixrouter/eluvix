@@ -18,7 +18,7 @@ export async function GET(req: Request) {
       data: {
         ldapEnabled: status.enabled,
         ...(isAdmin ? { url: status.url } : {}),
-        ...(caller.ok ? { baseDn: status.baseDn, allowLocalBreakGlass: status.allowLocalBreakGlass } : {}),
+        ...(isAdmin ? { baseDn: status.baseDn, allowLocalBreakGlass: status.allowLocalBreakGlass } : {}),
       },
     });
   } catch (err: any) {

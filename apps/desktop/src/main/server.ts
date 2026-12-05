@@ -742,7 +742,7 @@ export class DesktopRouterServer extends EventEmitter {
 
         let targetUpstream = this.config.upstreams.find(u => u.id === body.id);
         if (!targetUpstream && body.endpoint) {
-          const endpointGuard = validateUpstreamHttpEndpoint(String(body.endpoint), {
+          const endpointGuard = await validateUpstreamHttpEndpoint(String(body.endpoint), {
             allowLoopbackAndLan: true
           });
           if (!endpointGuard.ok) {
@@ -778,7 +778,7 @@ export class DesktopRouterServer extends EventEmitter {
           !targetUpstream.endpoint.startsWith('cli://') &&
           !targetUpstream.endpoint.startsWith('acp://')
         ) {
-          const targetGuard = validateUpstreamHttpEndpoint(targetUpstream.endpoint, {
+          const targetGuard = await validateUpstreamHttpEndpoint(targetUpstream.endpoint, {
             allowLoopbackAndLan: true
           });
           if (!targetGuard.ok) {
@@ -1877,7 +1877,7 @@ export class DesktopRouterServer extends EventEmitter {
           }
           for (const u of body.configOverride.upstreams) {
             if (u?.endpoint && /^https?:\/\//i.test(u.endpoint)) {
-              const check = validateUpstreamHttpEndpoint(u.endpoint, { allowLoopbackAndLan: true });
+              const check = await validateUpstreamHttpEndpoint(u.endpoint, { allowLoopbackAndLan: true });
               if (!check.ok) {
                 this.rejectJson(
                   res,
@@ -2275,11 +2275,35 @@ export class DesktopRouterServer extends EventEmitter {
             }
           } catch {}
         }
+        const configuredBaseUrl = cfg.integrations?.paperclip?.paperclipBaseUrl;
+
+        // L17 (C-M6 backport): a body-supplied paperclipBaseUrl that differs
+        // from the configured one is only honoured for the admin token.
+        // The chat token cannot currently reach this handler at all
+        // (isDesktopAdminRoute returns true for paperclip/health, so the
+        // gate above 403s it), so this is defense-in-depth — a
+        // non-admin caller must not be able to point the health probe
+        // (an SSRF-adjacent fetch) at an arbitrary host.
+        if (requestedBaseUrl && !isAdminToken) {
+          const configured = (configuredBaseUrl || 'http://127.0.0.1:3100').replace(/\/$/, '');
+          if (requestedBaseUrl.replace(/\/$/, '') !== configured) {
+            res.writeHead(403, { 'Content-Type': 'application/json' });
+            res.end(
+              JSON.stringify({
+                ok: false,
+                baseUrl: configuredBaseUrl || 'http://127.0.0.1:3100',
+                error: 'Forbidden: only the admin token may probe a Paperclip URL other than the configured one',
+              })
+            );
+            return;
+          }
+        }
+
         const targetBaseUrl =
           requestedBaseUrl ||
-          cfg.integrations?.paperclip?.paperclipBaseUrl ||
+          configuredBaseUrl ||
           'http://127.0.0.1:3100';
-        const urlCheck = validateUpstreamHttpEndpoint(targetBaseUrl, { allowLoopbackAndLan: true });
+        const urlCheck = await validateUpstreamHttpEndpoint(targetBaseUrl, { allowLoopbackAndLan: true });
         if (!urlCheck.ok) {
           const isSyntax =
             urlCheck.reason?.includes('Invalid') || urlCheck.reason?.includes('Unsupported URL protocol');
@@ -2337,10 +2361,6 @@ export class DesktopRouterServer extends EventEmitter {
             );
             return;
           }
-          let details: any = null;
-          try {
-            details = await healthRes.json();
-          } catch {}
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(
             JSON.stringify({
@@ -2348,7 +2368,6 @@ export class DesktopRouterServer extends EventEmitter {
               status: healthRes.status,
               latencyMs,
               baseUrl: normalizedBaseUrl,
-              details,
             })
           );
         } catch (err: any) {

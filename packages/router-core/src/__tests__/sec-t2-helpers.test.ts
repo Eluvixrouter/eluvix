@@ -20,6 +20,7 @@ const PC_HMAC_A = 'PAPERCLIP_ELUVIX_HMAC' + '_SECRET';
 const PC_HMAC_B = 'ELUVIX_PAPERCLIP_HMAC' + '_SECRET';
 const PC_TEST_HMAC = 'ELUVIX_PC_TEST_HMAC' + '_SECRET';
 const TEST_UPSTREAM = 'ELUVIX_TEST_UPSTREAM' + '_SECRET';
+const CLAUDEMEM = 'CLAUDE_MEM_LOCAL_API' + '_TOKEN';
 const KEEP = 'ELUVIX_TEST_KEEP_ME';
 
 describe('H-1: buildChildEnv denylist scrub (D3)', () => {
@@ -35,6 +36,7 @@ describe('H-1: buildChildEnv denylist scrub (D3)', () => {
     delete process.env[PC_HMAC_B];
     delete process.env[PC_TEST_HMAC];
     delete process.env[TEST_UPSTREAM];
+    delete process.env[CLAUDEMEM];
     delete process.env[KEEP];
   });
 
@@ -50,6 +52,7 @@ describe('H-1: buildChildEnv denylist scrub (D3)', () => {
     process.env[PC_HMAC_B] = 'dummy-pc-b';
     process.env[PC_TEST_HMAC] = 'dummy-pc-test';
     process.env[TEST_UPSTREAM] = 'dummy-upstream';
+    process.env[CLAUDEMEM] = 'dummy-claudemem';
     process.env[KEEP] = 'keep-me';
 
     const env = buildChildEnv({ ELUVIX_ORIGIN: 'harness' });
@@ -71,12 +74,16 @@ describe('H-1: buildChildEnv denylist scrub (D3)', () => {
     expect(env[PC_HMAC_B]).toBeUndefined();
     expect(env[PC_TEST_HMAC]).toBeUndefined();
     expect(env[TEST_UPSTREAM]).toBeUndefined();
+    // Audit M11: the router's own ClaudeMem credential is scrubbed too —
+    // a spawned agent holding it could call the local ClaudeMem worker
+    // as the router.
+    expect(env[CLAUDEMEM]).toBeUndefined();
     expect(env[KEEP]).toBe('keep-me');
     expect(env.ELUVIX_ORIGIN).toBe('harness');
     expect(typeof env.PATH).toBe('string');
     // The denylist constant itself names exactly the scrubbed keys.
     expect([...CHILD_ENV_DENYLIST].sort()).toEqual(
-      [ADMIN_PW, MEM0, MULTICA, NEXTAUTH, OVK, BAO, VAULT, PC_HMAC_A, PC_HMAC_B, PC_TEST_HMAC, TEST_UPSTREAM].sort()
+      [ADMIN_PW, MEM0, MULTICA, NEXTAUTH, OVK, BAO, VAULT, PC_HMAC_A, PC_HMAC_B, PC_TEST_HMAC, TEST_UPSTREAM, CLAUDEMEM].sort()
     );
   });
 

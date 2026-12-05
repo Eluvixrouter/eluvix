@@ -203,7 +203,7 @@ export async function executeRerankRequest(
   const timeoutMs = options?.timeoutMs ?? 15_000;
 
   for (const upstream of candidates) {
-    const ssrf = validateUpstreamHttpEndpoint(upstream.endpoint, { allowLoopbackAndLan: true });
+    const ssrf = await validateUpstreamHttpEndpoint(upstream.endpoint, { allowLoopbackAndLan: true });
     if (!ssrf.ok) continue;
 
     const effectiveModel =

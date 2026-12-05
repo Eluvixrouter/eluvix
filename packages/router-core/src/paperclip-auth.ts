@@ -14,7 +14,17 @@ import {
   type PaperclipSignatureStatus,
 } from './paperclip-context.js';
 
-export const PAPERCLIP_DEFAULT_MAX_SKEW_MS = 300_000;
+/**
+ * Default maximum clock skew for Paperclip HMAC signatures (audit L4).
+ * Shortened from 5 minutes to 60 seconds: a captured signed header can
+ * be replayed for the whole window (the signature binds `ts` + context
+ * fields and is verified with `timingSafeEqual`, but there is no
+ * nonce/replay cache — this module has no in-memory store to hang one
+ * on), so the window is the only replay bound. 60 s still absorbs
+ * realistic clock skew between Paperclip and Eluvix; a short-lived
+ * nonce/replay cache is the follow-up if a stricter bound is needed.
+ */
+export const PAPERCLIP_DEFAULT_MAX_SKEW_MS = 60_000;
 
 /**
  * True when a peer socket address is a loopback address (hunt-3 M-A2).

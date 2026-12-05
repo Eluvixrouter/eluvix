@@ -227,7 +227,7 @@ export async function resolveUpstreamSecret(
 
   const cleanPath = parsed.target.replace(/^\/+/, '').replace(/^v1\//, '');
   const fullUrl = `${baseAddr}/v1/${cleanPath}`;
-  const ssrf = validateUpstreamHttpEndpoint(fullUrl, { allowLoopbackAndLan: true });
+  const ssrf = await validateUpstreamHttpEndpoint(fullUrl, { allowLoopbackAndLan: true });
   if (!ssrf.ok) {
     return undefined;
   }

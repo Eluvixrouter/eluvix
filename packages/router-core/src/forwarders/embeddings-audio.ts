@@ -215,7 +215,7 @@ export async function executeEmbeddingsForward(
   let lastError: string | null = null;
 
   for (const upstream of candidates) {
-    const endpointCheck = validateUpstreamHttpEndpoint(upstream.endpoint, {
+    const endpointCheck = await validateUpstreamHttpEndpoint(upstream.endpoint, {
       allowLoopbackAndLan: true,
     });
     if (!endpointCheck.ok) {
@@ -509,7 +509,7 @@ export async function executeAudioTranscriptionForward(
 
   for (const upstream of candidates) {
     const rawTargetEndpoint = upstream.audio?.sttEndpoint || upstream.endpoint;
-    const endpointCheck = validateUpstreamHttpEndpoint(rawTargetEndpoint, {
+    const endpointCheck = await validateUpstreamHttpEndpoint(rawTargetEndpoint, {
       allowLoopbackAndLan: true,
     });
     if (!endpointCheck.ok) {
@@ -551,7 +551,15 @@ export async function executeAudioTranscriptionForward(
 
     const headers: Record<string, string> = {};
     if (upstream.apiKey) {
-      headers['Authorization'] = `Bearer ${upstream.apiKey}`;
+      // M10: resolve SecretRefs before sending the key (see the
+      // embeddings path above); an unresolvable reference sends no
+      // Authorization header instead of leaking the literal reference.
+      const resolvedKey = await resolveUpstreamSecret(upstream.apiKey, {
+        fetchImpl: fetchFn,
+      });
+      if (resolvedKey) {
+        headers['Authorization'] = `Bearer ${resolvedKey}`;
+      }
     }
 
     const startTime = Date.now();
@@ -820,7 +828,7 @@ export async function executeAudioSpeechForward(
         ? 'http://localhost:8880'
         : upstream.endpoint);
 
-    const endpointCheck = validateUpstreamHttpEndpoint(rawTargetEndpoint, {
+    const endpointCheck = await validateUpstreamHttpEndpoint(rawTargetEndpoint, {
       allowLoopbackAndLan: true,
     });
     if (!endpointCheck.ok) {
@@ -866,7 +874,15 @@ export async function executeAudioSpeechForward(
 
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (upstream.apiKey) {
-      headers['Authorization'] = `Bearer ${upstream.apiKey}`;
+      // M10: resolve SecretRefs before sending the key (see the
+      // embeddings path above); an unresolvable reference sends no
+      // Authorization header instead of leaking the literal reference.
+      const resolvedKey = await resolveUpstreamSecret(upstream.apiKey, {
+        fetchImpl: fetchFn,
+      });
+      if (resolvedKey) {
+        headers['Authorization'] = `Bearer ${resolvedKey}`;
+      }
     }
 
     const startTime = Date.now();

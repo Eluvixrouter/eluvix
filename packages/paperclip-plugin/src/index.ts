@@ -11,6 +11,7 @@ import {
   recordSafetyFuseOutcome,
   resetSafetyFuse,
   supersedePendingAssignment,
+  validateLoopbackEluvixUrl,
   type PluginConfig,
   type PluginHostContext,
 } from './auto-assign.js';
@@ -21,14 +22,14 @@ export * from './auto-assign.js';
 export function validateEluvixPluginConfig(raw: unknown): { ok: true; config: PluginConfig } | { ok: false; error: string } {
   const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const baseUrl = String(obj.eluvixBaseUrl || 'http://127.0.0.1:3588').trim();
-  try {
-    const parsed = new URL(baseUrl);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return { ok: false, error: 'eluvixBaseUrl must use http or https' };
-    }
-  } catch {
-    return { ok: false, error: 'eluvixBaseUrl must be a valid URL' };
+  // H3: protocol-only validation let any host receive the elx_ key via
+  // callEluvix. Reuse the loopback check (local copy in auto-assign.ts —
+  // the plugin cannot import the adapter's validator); fail closed.
+  const urlCheck = validateLoopbackEluvixUrl(baseUrl);
+  if (!urlCheck.ok) {
+    return { ok: false, error: `eluvixBaseUrl must be a loopback URL: ${urlCheck.reason}` };
   }
+  const validatedBaseUrl = urlCheck.url;
   const autoRaw = (obj.autoAssign && typeof obj.autoAssign === 'object'
     ? obj.autoAssign
     : {}) as Record<string, unknown>;
@@ -41,10 +42,22 @@ export function validateEluvixPluginConfig(raw: unknown): { ok: true; config: Pl
       ? autoRaw.mode
       : 'advisory';
 
+  // L10: weights are numeric inputs to the recommendation call — drop
+  // non-finite / out-of-range values instead of passing them through
+  // unvalidated (handlers also clamp/validate at call time, see below).
+  const weights =
+    obj.weights && typeof obj.weights === 'object'
+      ? Object.fromEntries(
+          Object.entries(obj.weights as Record<string, unknown>)
+            .filter(([, v]) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 10)
+            .map(([k, v]) => [k, v as number])
+        )
+      : undefined;
+
   return {
     ok: true,
     config: {
-      eluvixBaseUrl: baseUrl.replace(/\/$/, ''),
+      eluvixBaseUrl: validatedBaseUrl,
       eluvixApiKeyRef: typeof obj.eluvixApiKeyRef === 'string' ? obj.eluvixApiKeyRef : undefined,
       autoAssign: {
         ...DEFAULT_AUTO_ASSIGN_CONFIG,
@@ -57,10 +70,7 @@ export function validateEluvixPluginConfig(raw: unknown): { ok: true; config: Pl
             : {}),
         },
       },
-      weights:
-        obj.weights && typeof obj.weights === 'object'
-          ? (obj.weights as Record<string, number>)
-          : undefined,
+      weights,
     },
   };
 }
@@ -75,6 +85,28 @@ export function createEluvixPluginHandlers(hostCtx: PluginHostContext) {
     }
     return process.env.ELUVIX_API_KEY || '';
   }
+
+  // L10: handler-side input bounds. The manifest schema alone does not
+  // constrain what handlers forward to Eluvix, so clamp/validate here.
+  // Enum values are exactly the manifest's (priority: critical/high/medium/
+  // low; sensitivity: public/internal/confidential).
+  const PRIORITIES = new Set(['critical', 'high', 'medium', 'low']);
+  const SENSITIVITIES = new Set(['public', 'internal', 'confidential']);
+  const MAX_TEXT_CHARS = 10_000;
+  const clampTopN = (v: unknown): number =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.max(1, Math.min(20, Math.floor(v))) : 5;
+  const clampText = (v: unknown): string | undefined =>
+    typeof v === 'string' ? v.slice(0, MAX_TEXT_CHARS) : undefined;
+  const validPriority = (v: unknown): string | undefined =>
+    typeof v === 'string' && PRIORITIES.has(v) ? v : undefined;
+  const validSensitivity = (v: unknown): string | undefined =>
+    typeof v === 'string' && SENSITIVITIES.has(v) ? v : undefined;
+  const validWeights = (w: Record<string, number> | undefined): Record<string, number> | undefined =>
+    w
+      ? Object.fromEntries(
+          Object.entries(w).filter(([, v]) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 10)
+        )
+      : undefined;
 
   async function callEluvix(path: string, init?: RequestInit): Promise<any> {
     const key = await resolveKey();
@@ -103,18 +135,18 @@ export function createEluvixPluginHandlers(hostCtx: PluginHostContext) {
     candidateAgentIds?: unknown[];
     topN?: number;
   }) {
-    let title = String(params.title || '');
-    let description = typeof params.description === 'string' ? params.description : undefined;
-    let priority = params.priority;
+    let title = String(params.title || '').slice(0, MAX_TEXT_CHARS);
+    let description = clampText(params.description);
+    let priority = validPriority(params.priority);
     let labels = Array.isArray(params.labels) ? params.labels : undefined;
     let issue: Awaited<ReturnType<typeof hostCtx.issues.get>> = null;
 
     if (params.issueId) {
       issue = await hostCtx.issues.get(params.issueId, params.companyId);
       if (issue) {
-        title = issue.title;
-        description = issue.description || undefined;
-        priority = issue.priority;
+        title = issue.title.slice(0, MAX_TEXT_CHARS);
+        description = clampText(issue.description);
+        priority = validPriority(issue.priority);
         labels = Array.isArray(issue.labels)
           ? issue.labels.map((l) => (typeof l === 'string' ? l : String(l?.name || '')))
           : undefined;
@@ -141,8 +173,8 @@ export function createEluvixPluginHandlers(hostCtx: PluginHostContext) {
           labels,
         },
         candidates,
-        weights: hostCtx.config.weights,
-        topN: typeof params.topN === 'number' ? params.topN : 5,
+        weights: validWeights(hostCtx.config.weights),
+        topN: clampTopN(params.topN),
       }),
     });
 
@@ -154,7 +186,15 @@ export function createEluvixPluginHandlers(hostCtx: PluginHostContext) {
     'eluvix:classify_task': async (params: Record<string, unknown>) =>
       callEluvix('/api/v1/paperclip/classify', {
         method: 'POST',
-        body: JSON.stringify(params),
+        body: JSON.stringify({
+          issueId: typeof params.issueId === 'string' ? params.issueId.slice(0, 256) : undefined,
+          title: clampText(params.title),
+          description: clampText(params.description),
+          priority: validPriority(params.priority),
+          labels: Array.isArray(params.labels)
+            ? params.labels.filter((l) => typeof l === 'string').map((l) => String(l).slice(0, 256))
+            : undefined,
+        }),
       }),
     'eluvix:recommend_assignee': async (
       params: Record<string, unknown>,
@@ -170,7 +210,7 @@ export function createEluvixPluginHandlers(hostCtx: PluginHostContext) {
         candidateAgentIds: Array.isArray(params.candidateAgentIds)
           ? params.candidateAgentIds
           : undefined,
-        topN: typeof params.topN === 'number' ? params.topN : 5,
+        topN: clampTopN(params.topN),
       });
       return recommendation;
     },
@@ -178,11 +218,14 @@ export function createEluvixPluginHandlers(hostCtx: PluginHostContext) {
       callEluvix('/api/v1/route-explain', {
         method: 'POST',
         body: JSON.stringify({
-          model: params.model || 'eluvix/auto',
-          messages: [{ role: 'user', content: String(params.prompt || '') }],
+          model:
+            typeof params.model === 'string' && params.model.trim()
+              ? params.model.slice(0, 256)
+              : 'eluvix/auto',
+          messages: [{ role: 'user', content: clampText(params.prompt) || '' }],
           paperclip: {
-            priority: params.priority,
-            sensitivity: params.sensitivity,
+            priority: validPriority(params.priority),
+            sensitivity: validSensitivity(params.sensitivity),
           },
         }),
       }),
@@ -276,7 +319,7 @@ export function createEluvixPluginHandlers(hostCtx: PluginHostContext) {
                   priority: 'medium',
                 },
                 candidates: [candidate],
-                weights: hostCtx.config.weights,
+                weights: validWeights(hostCtx.config.weights),
                 topN: 1,
               }),
             })
@@ -324,6 +367,15 @@ export function createEluvixPluginHandlers(hostCtx: PluginHostContext) {
       const issue = await hostCtx.issues.get(issueId, companyId);
       if (!issue) return { ok: false, reason: 'issue_not_found' };
       if (issue.checkoutRunId) return { ok: false, reason: 'issue_checked_out' };
+      // M4 (S4 guard, docs/paperclip/compat.md:30-31): do not overwrite an
+      // existing assignee, and only assign an agent in this company.
+      if (issue.assigneeAgentId || issue.assigneeUserId) {
+        return { ok: false, reason: 'already_assigned' };
+      }
+      const agents = await hostCtx.agents.list({ companyId }).catch(() => null);
+      if (!Array.isArray(agents) || !agents.some((a) => a.id === agentId)) {
+        return { ok: false, reason: 'agent_not_in_company' };
+      }
       const updated = await hostCtx.issues.update(issueId, companyId, {
         assigneeAgentId: agentId,
       });

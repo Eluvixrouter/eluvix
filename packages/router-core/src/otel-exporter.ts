@@ -327,7 +327,7 @@ export class OtlpTraceExporter {
       return { sent: 0, ok: true };
     }
 
-    const ssrfCheck = validateUpstreamHttpEndpoint(endpoint, { allowLoopbackAndLan: true });
+    const ssrfCheck = await validateUpstreamHttpEndpoint(endpoint, { allowLoopbackAndLan: true });
     if (!ssrfCheck.ok) {
       this.droppedSpansCount += this.queue.length;
       this.queue.length = 0;

@@ -10,6 +10,7 @@ import {
 import { buildHarnessPrompt, messageText } from './prompt.js';
 import type { HarnessApprovalPolicy, HarnessConfig } from './types.js';
 import { fetchWithSafeRedirects } from '../fetch-policy.js';
+import { resolveUpstreamSecret } from '../secrets.js';
 
 interface ClineSession {
   id: string;
@@ -281,6 +282,14 @@ export async function forwardClineHarness(
     clientSignal.addEventListener('abort', () => controller.abort(clientSignal.reason), { once: true });
   }
 
+  // M10: resolve SecretRefs (env:/file:/vault:/bao:/keychain:) before
+  // sending the key — the raw reference string must never go out as a
+  // Bearer token (see trueforge.ts for the full note). An unresolvable
+  // reference sends no Authorization header at all.
+  const resolvedApiKey = upstream.apiKey
+    ? await resolveUpstreamSecret(upstream.apiKey)
+    : undefined;
+
   try {
     const res = await fetchWithSafeRedirects(`${baseUrl}/v1/chat/completions`, {
       method: 'POST',
@@ -289,7 +298,7 @@ export async function forwardClineHarness(
         'x-eluvix-origin': 'harness',
         'x-eluvix-hops': String(hops + 1),
         'x-eluvix-prefix-hash': kvPrefixHash,
-        ...(upstream.apiKey ? { Authorization: `Bearer ${upstream.apiKey}` } : {}),
+        ...(resolvedApiKey ? { Authorization: `Bearer ${resolvedApiKey}` } : {}),
       },
       body: JSON.stringify({
         ...request,

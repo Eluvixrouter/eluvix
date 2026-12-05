@@ -54,9 +54,13 @@ mac:
         - x64
         - arm64
   category: public.app-category.developer-tools
+  # No Developer ID is provisioned yet, so identity stays null
+  # (unsigned build) — signing/notarization is follow-up work
+  # requiring a Developer ID. The hardened runtime and Gatekeeper
+  # assessment are enabled now so the build is ready to sign.
   identity: null
-  hardenedRuntime: false
-  gatekeeperAssess: false
+  hardenedRuntime: true
+  gatekeeperAssess: true
 
 win:
   target:

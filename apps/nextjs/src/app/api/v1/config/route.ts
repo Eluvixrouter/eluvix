@@ -10,6 +10,12 @@ export const dynamic = 'force-dynamic';
 // key when a redacted config is posted back.
 export async function GET(req: Request) {
   const identity = await resolveCallerIdentity(req);
+  // Defense in depth: the middleware already 401s unauthenticated API
+  // callers, but this handler must not serve config (even redacted) to a
+  // caller with no valid identity if the middleware is ever bypassed.
+  if (!identity.ok) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   const isAdmin = identity.ok && identity.role === 'admin';
   const rawConfig = getConfig();
   if (isAdmin) {
@@ -44,6 +50,13 @@ function deepMergeConfig(current: any, patch: any): any {
 
 export async function POST(req: Request) {
   const identity = await resolveCallerIdentity(req);
+  // Defense in depth: the middleware already 401s unauthenticated API
+  // callers and blocks forged elx_ tokens for this path, but this handler
+  // must not save config for a caller with no valid identity if the
+  // middleware is ever bypassed.
+  if (!identity.ok) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   if (identity.ok && identity.role === 'readonly') {
     return NextResponse.json({ error: 'Forbidden: read-only users cannot modify router configuration' }, { status: 403 });
   }

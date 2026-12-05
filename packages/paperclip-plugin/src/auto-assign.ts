@@ -1,5 +1,35 @@
 import crypto from 'node:crypto';
 
+// H3: the plugin cannot import validateLoopbackEluvixUrl from the adapter
+// (separate package, no dependency on it), so the same loopback rule is
+// implemented locally here and reused by validateEluvixPluginConfig in
+// index.ts. Only hosts that are loopback by construction are allowed —
+// 'eluvix.local' is deliberately NOT included (see L8: it resolves via
+// /etc/hosts/mDNS/DNS and is not guaranteed loopback).
+const PLUGIN_LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
+
+export function validateLoopbackEluvixUrl(rawUrl: string): { ok: true; url: string } | { ok: false; reason: string } {
+  try {
+    const parsed = new URL(String(rawUrl || '').trim());
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return { ok: false, reason: `Unsupported protocol "${parsed.protocol}"` };
+    }
+    if (parsed.username || parsed.password) {
+      return { ok: false, reason: 'URL must not contain embedded credentials' };
+    }
+    const host = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+    if (!PLUGIN_LOOPBACK_HOSTS.has(host)) {
+      return {
+        ok: false,
+        reason: `Same-machine policy restricts eluvixBaseUrl to loopback hosts (got "${host}")`,
+      };
+    }
+    return { ok: true, url: parsed.toString().replace(/\/$/, '') };
+  } catch (err: any) {
+    return { ok: false, reason: err?.message || 'Invalid URL' };
+  }
+}
+
 export type AutoAssignMode = 'off' | 'advisory' | 'shadow' | 'auto-with-approval' | 'auto';
 
 export interface SafetyFuseConfig {
@@ -328,9 +358,25 @@ export async function approvePendingAssignment(
   }
   const key = `pending-assignment:${input.issueId}`;
   const pending = (await ctx.state.get(key).catch(() => null)) as PendingAssignmentProposal | null;
+  // M4 (S4 guard, docs/paperclip/compat.md:30-31): an approval may only
+  // act on a still-pending proposal, and only on a still-unassigned issue.
+  // Approving a dismissed/superseded proposal, or overwriting an existing
+  // assignee, was previously possible.
+  if (!pending || pending.status !== 'pending') {
+    return { ok: false, reason: 'no_pending_proposal' };
+  }
+  if (issue.assigneeAgentId || issue.assigneeUserId) {
+    return { ok: false, reason: 'already_assigned' };
+  }
   const targetAgentId = input.agentId || pending?.recommendedAgentId;
   if (!targetAgentId) {
     return { ok: false, reason: 'no_target_agent' };
+  }
+  // M4: the target agent must exist in this company — a caller-supplied
+  // agentId (or a spoofed recommendation) must not assign across companies.
+  const agents = await ctx.agents.list({ companyId: input.companyId }).catch(() => null);
+  if (!Array.isArray(agents) || !agents.some((a) => a.id === targetAgentId)) {
+    return { ok: false, reason: 'agent_not_in_company' };
   }
 
   const updated = await ctx.issues.update(input.issueId, input.companyId, {
@@ -572,7 +618,16 @@ export async function handleUnassignedIssueEvent(
     parentIssueId: issue.parentId,
   });
 
-  const baseUrl = ctx.config.eluvixBaseUrl.replace(/\/$/, '');
+  const baseUrlRaw = ctx.config.eluvixBaseUrl;
+  // H3: handleUnassignedIssueEvent builds its Eluvix URL independently of
+  // validateEluvixPluginConfig, so validate again here and fail closed
+  // (skip, no fetch, no Bearer key sent) if the configured URL is not
+  // loopback. Config validation is the first gate; this is the second.
+  const baseUrlCheck = validateLoopbackEluvixUrl(baseUrlRaw);
+  if (!baseUrlCheck.ok) {
+    return { action: 'skipped', reason: 'eluvix_url_not_loopback' };
+  }
+  const baseUrl = baseUrlCheck.url;
   const recRes = await fetchFn(`${baseUrl}/api/v1/paperclip/recommend-assignee`, {
     method: 'POST',
     headers: {
@@ -632,6 +687,11 @@ export async function handleUnassignedIssueEvent(
     (cfg.costGuardUsd === undefined || estCost <= cfg.costGuardUsd);
 
   if (effectiveMode === 'auto-with-approval' && meetsThresholds) {
+    // M4: as in auto mode, the recommended agent must be one of the
+    // candidates built from this company's agent list.
+    if (!candidates.some((c) => c.id === top.agentId)) {
+      return await postAdvisory(issue, top, ctx, 'top_agent_not_a_candidate');
+    }
     const depth = await computeIssueTreeDepth(issue, ctx, cfg.maxTreeDepth + 1);
     if (depth > cfg.maxTreeDepth) {
       return await postAdvisory(issue, top, ctx, `tree_depth_${depth}_exceeds_${cfg.maxTreeDepth}`);
@@ -660,6 +720,14 @@ export async function handleUnassignedIssueEvent(
     };
     await ctx.state.set(`pending-assignment:${issue.id}`, proposal);
     await updatePendingAssignmentsIndex(ctx, issue.companyId, issue.id, true);
+
+    // M5: record the proposal against maxPerHour, as the auto branch does.
+    // NOTE (TOCTOU, remaining limitation): the read-check-write above is
+    // not atomic in host state, so concurrent issue.created events can
+    // still overshoot maxPerHour; this records the timestamp so the limit
+    // is at least enforced for sequential events. Atomic check-and-record
+    // would need host-state support that does not exist here.
+    await ctx.state.set(rateKey, [...pruneOldTimestamps(rawTimestamps), Date.now()]);
 
     const approvalDedupeKey = `approval-advised:${issue.id}`;
     const prevHash = await ctx.state.get(approvalDedupeKey);
@@ -701,6 +769,12 @@ export async function handleUnassignedIssueEvent(
   const canAuto = effectiveMode === 'auto' && meetsThresholds;
 
   if (canAuto) {
+    // M4: never assign an agentId the Eluvix response invented — it must
+    // be one of the candidates built from this company's agent list above.
+    // (A spoofed/compromised recommendation otherwise assigns cross-company.)
+    if (!candidates.some((c) => c.id === top.agentId)) {
+      return await postAdvisory(issue, top, ctx, 'top_agent_not_a_candidate');
+    }
     const depth = await computeIssueTreeDepth(issue, ctx, cfg.maxTreeDepth + 1);
     if (depth > cfg.maxTreeDepth) {
       return await postAdvisory(issue, top, ctx, `tree_depth_${depth}_exceeds_${cfg.maxTreeDepth}`);

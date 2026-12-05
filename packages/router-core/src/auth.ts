@@ -216,6 +216,15 @@ export function listNamedApiKeys(appName = 'eluvix'): NamedApiKey[] {
     keysFileCache.delete(keysFile);
     return [];
   }
+  // L5: re-assert the restrictive mode on every load (audit S-4, Tier 4
+  // pattern from `auth.json` above): a pre-existing `keys.json` with
+  // loose permissions (copied in, restored from backup, created by
+  // another tool) would otherwise stay world-readable forever.
+  try {
+    fs.chmodSync(keysFile, 0o600);
+  } catch {
+    // Best effort — e.g. filesystems without POSIX modes.
+  }
   try {
     const stat = fs.statSync(keysFile);
     const cached = keysFileCache.get(keysFile);
@@ -284,6 +293,15 @@ export function createNamedApiKey(
   const keyHash = hashApiKey(rawPlaintextKey);
   const createdAt = new Date().toISOString();
 
+  // L5: reject an unparseable expiry at creation. The old code stored
+  // whatever string was passed and `resolveBearerToken` skipped
+  // unparseable values, so a key with a bad `expiresAt` never expired.
+  if (input.expiresAt && !Number.isFinite(Date.parse(input.expiresAt))) {
+    throw new Error(
+      `Cannot create API key: expiresAt "${input.expiresAt}" is not a parseable date`
+    );
+  }
+
   const persistedRecord: NamedApiKey = {
     id: `key_${crypto.randomBytes(6).toString('hex')}`,
     key: `${keyPrefix}...`,
@@ -294,7 +312,13 @@ export function createNamedApiKey(
     userId: input.userId?.trim() || 'default',
     role: input.role || 'operator',
     memoryProfile: input.memoryProfile,
-    ...(Array.isArray(input.scopes) && input.scopes.length > 0 ? { scopes: input.scopes } : {}),
+    // L5: always store scopes explicitly. The old code stored no `scopes`
+    // field when none were given, and the scope check only runs when
+    // `entry.scopes` is non-empty — so a key created with no scopes was
+    // silently a wildcard. `['*']` is the same effective access, now
+    // explicit and visible instead of implicit.
+    scopes:
+      Array.isArray(input.scopes) && input.scopes.length > 0 ? input.scopes : ['*'],
     ...(input.expiresAt ? { expiresAt: input.expiresAt } : {}),
     ...(typeof input.maxDailySpendUsd === 'number' && input.maxDailySpendUsd > 0
       ? { maxDailySpendUsd: input.maxDailySpendUsd }

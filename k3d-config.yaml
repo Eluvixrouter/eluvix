@@ -18,23 +18,23 @@ ports:
   # a local dev stack, and Ollama (11434) has no auth of its own — an
   # unbound mapping would expose it, the MCP gateway, and the dashboard
   # to the whole LAN.
-  - port: 127.0.0.1:3588:3588
+  - port: 127.0.0.1:3588:30588
     nodeFilters:
       - server:0
       - agent:0
-  - port: 127.0.0.1:8080:8080
+  - port: 127.0.0.1:8080:30080
     nodeFilters:
       - server:0
       - agent:0
-  - port: 127.0.0.1:11434:11434
+  - port: 127.0.0.1:11434:31434
     nodeFilters:
       - server:0
       - agent:0
-  - port: 127.0.0.1:8002:8002
+  - port: 127.0.0.1:8002:30002
     nodeFilters:
       - server:0
       - agent:0
-  - port: 127.0.0.1:8003:8003
+  - port: 127.0.0.1:8003:30003
     nodeFilters:
       - server:0
       - agent:0
@@ -55,15 +55,11 @@ options:
     timeout: "120s"
   k3s:
     extraArgs:
-      # NodePort range widened deliberately, and ONLY for this coupling:
-      # helm/eluvix/values-local.yaml sets NodePorts below the Kubernetes
-      # default range (30000-32767) — 3588, 8080, 11434, 8002, 8003 — so
-      # the local chart is valid only because this flag widens the range.
-      # Do not drop this flag without moving those nodePorts into
-      # 30000-32767 (which would break the host-port mappings above), and
-      # do not add low nodePorts to values-local.yaml without this flag.
-      # The wide range is a local-dev convenience, not a production
-      # setting: any NodePort service in the cluster can grab low ports.
-      - arg: --kube-apiserver-arg=service-node-port-range=1-65535
-        nodeFilters:
-          - server:*
+      # NodePort range is the Kubernetes default (30000-32767) — the
+      # old 1-65535 widening was removed (audit L-25). The chart's
+      # nodePorts (helm/eluvix/values-local.yaml: 30080, 30588, 31434,
+      # 30002, 30003) live in that range, and the host-port mappings
+      # above map the familiar host ports (3588, 8080, 11434, 8002,
+      # 8003) onto them. Do not add a low nodePort to values-local.yaml:
+      # the apiserver will reject it. This file is local-dev only and
+      # must never be reused for a real cluster.

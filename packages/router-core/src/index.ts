@@ -407,7 +407,7 @@ import {
   tryResolveCliExecutable,
   ANTIGRAVITY_CLI_BINARIES
 } from './cli-exec.js';
-import { fetchWithSafeRedirects, assertEndpointNotMetadata } from './fetch-policy.js';
+import { fetchWithSafeRedirects, readCappedText } from './fetch-policy.js';
 import * as dbModule from './db.js';
 
 function logRequest(...args: Parameters<typeof dbModule.logRequest>) {
@@ -5090,6 +5090,49 @@ export class Eluvix {
       return this.forwardComfyUI(upstream, effectiveRequest, timeoutMs, clientSignal);
     }
 
+    // H2: validate the upstream endpoint before any credential-bearing
+    // fetch. The DNS-aware guard refuses cloud-metadata / link-local /
+    // 0.0.0.0 targets (including DNS names resolving to one) and fails
+    // closed on DNS errors. Loopback/LAN stay permitted: local engines
+    // (Ollama, vLLM, ComfyUI-adjacent servers) are the product's core
+    // use case, so the carve-out matches the other guard call sites
+    // (ComfyUI, Multica, webhooks, OTLP) rather than strict public-only
+    // egress. Harness/antigravity/comfyui upstreams returned above.
+    const endpointCheck = await validateUpstreamHttpEndpoint(upstream.endpoint, {
+      allowLoopbackAndLan: true,
+    });
+    if (!endpointCheck.ok) {
+      throw new Error(
+        `Refusing to forward chat to upstream "${upstream.name}": ${endpointCheck.reason || 'blocked SSRF or cloud metadata target'}`
+      );
+    }
+
+    // L1: never pass upstream response headers through verbatim — a
+    // compromised upstream could inject Set-Cookie, HSTS, or
+    // infra-identifying headers into responses served under the Eluvix
+    // origin. Only a small allowlist survives (plus our own x-eluvix-*
+    // headers, set by the caller below).
+    const filterUpstreamResponseHeaders = (src: Headers): Headers => {
+      const out = new Headers();
+      for (const [name, value] of src.entries()) {
+        const lower = name.toLowerCase();
+        if (
+          lower === 'content-type' ||
+          lower === 'content-length' ||
+          lower === 'content-encoding' ||
+          lower === 'cache-control' ||
+          lower === 'etag' ||
+          lower === 'last-modified' ||
+          lower === 'retry-after' ||
+          lower === 'x-request-id' ||
+          lower.startsWith('x-eluvix-')
+        ) {
+          out.set(name, value);
+        }
+      }
+      return out;
+    };
+
     const headers: Record<string, string> = {
       'Content-Type': 'application/json'
     };
@@ -5181,13 +5224,15 @@ export class Eluvix {
 
       if (!res.ok) {
         // Consume the error body under the still-armed deadline too, so a
-        // stalled error body cannot hang the attempt either.
-        const errorText = await res.text();
+        // stalled error body cannot hang the attempt either. The body is
+        // read under the 10 MB cap (M9): an upstream returning a multi-GB
+        // error body must not OOM the router process.
+        const errorText = await readCappedText(res);
         if (timeoutTimer) clearTimeout(timeoutTimer);
         return new Response(errorText, {
           status: res.status,
           statusText: res.statusText,
-          headers: res.headers
+          headers: filterUpstreamResponseHeaders(res.headers)
         });
       }
 
@@ -5238,7 +5283,7 @@ export class Eluvix {
           }
         });
 
-        const resHeaders = new Headers(res.headers);
+        const resHeaders = filterUpstreamResponseHeaders(res.headers);
         resHeaders.set('x-eluvix-model', effectiveModel);
         resHeaders.set('x-eluvix-ttft-ms', String(ttftMs));
         return new Response(stream, {
@@ -5255,11 +5300,12 @@ export class Eluvix {
       // and the failover budget only gates NEW attempts. Aborting the
       // controller rejects the pending read, failing this attempt so
       // failover can proceed; the buffered body is returned instead.
-      const bodyText = await res.text();
+      // The body is read under the 10 MB cap (M9).
+      const bodyText = await readCappedText(res);
       if (timeoutTimer) clearTimeout(timeoutTimer);
 
       const ttftMs = headersReceivedMs;
-      const resHeaders = new Headers(res.headers);
+      const resHeaders = filterUpstreamResponseHeaders(res.headers);
       resHeaders.set('x-eluvix-model', effectiveModel);
       resHeaders.set('x-eluvix-ttft-ms', String(ttftMs));
       return new Response(bodyText, {

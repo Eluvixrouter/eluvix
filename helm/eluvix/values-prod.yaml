@@ -62,10 +62,13 @@ nextjs:
     type: ClusterIP
 
 ollama:
-  # REAL upstream image — pin a digest in production, not `latest`.
+  # REAL upstream image — pinned to 0.40.16, the version already pinned in
+  # values.yaml and docker/compose/inference.yml (audit M-15). The old
+  # `latest` here DOWNGRADED the pinned default. Pin a digest as well for
+  # full immutability (follow-up — no digest is recorded in the repo).
   image:
     repository: ollama/ollama
-    tag: latest
+    tag: "0.40.16"
     pullPolicy: IfNotPresent
 
 agentRouter:
@@ -84,8 +87,14 @@ agentGateway:
     tag: latest
     pullPolicy: IfNotPresent
 
+# Fail closed (audit M-13): the prod overlay used to enable plain-HTTP
+# ingress with tls: [] — an unauthenticated cleartext entrypoint to the
+# dashboard and /v1. Ingress stays DISABLED here until TLS is configured.
+# To re-enable: set ingress.enabled: true AND add a tls entry pointing at
+# a real TLS Secret (e.g. created with `kubectl create secret tls ...`
+# or issued by cert-manager). Never ship a placeholder secretName here.
+# templates/ingress.yaml also fails the render if ingress is enabled
+# without TLS in a production environment.
 ingress:
-  enabled: true
-  # Production ingress MUST terminate TLS; the default chart ships tls: []
-  # on the traefik `web` (plain HTTP) entrypoint. Add your tls secret here.
+  enabled: false
   tls: []

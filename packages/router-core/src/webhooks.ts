@@ -1,6 +1,9 @@
 import crypto from 'node:crypto';
 import { getDb } from './db.js';
-import { validateUpstreamHttpEndpoint } from './ssrf-guard.js';
+import {
+  validateUpstreamHttpEndpoint,
+  validateUpstreamHttpEndpointLexical,
+} from './ssrf-guard.js';
 import { fetchWithSafeRedirects } from './fetch-redirects.js';
 
 export type AlertWebhookEventType =
@@ -117,7 +120,10 @@ export function registerAlertWebhook(input: {
   userId?: string;
   allowLoopbackAndLan?: boolean;
 }): AlertWebhookRecord {
-  const ssrf = validateUpstreamHttpEndpoint(input.url, {
+  // Sync registration-time pre-filter (lexical only — this function is
+  // sync). The DNS-aware check runs at dispatch time, immediately
+  // before the fetch, where it matters.
+  const ssrf = validateUpstreamHttpEndpointLexical(input.url, {
     allowLoopbackAndLan: input.allowLoopbackAndLan ?? true,
   });
   if (!ssrf.ok) {
@@ -219,7 +225,7 @@ export async function dispatchAlertWebhooks(
     }
 
     const url = String(row.url);
-    const ssrf = validateUpstreamHttpEndpoint(url, {
+    const ssrf = await validateUpstreamHttpEndpoint(url, {
       allowLoopbackAndLan: options?.allowLoopbackAndLan ?? true,
     });
     if (!ssrf.ok) {
