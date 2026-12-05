@@ -11,6 +11,12 @@ services:
     ports:
       - "127.0.0.1:${TRUEFORGE_PORT:-8790}:8790"
     restart: unless-stopped
+    # Resource limits (audit M-16); the sim already runs as USER node.
+    deploy:
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 512M
     networks:
       - eluvix-net
     healthcheck:
@@ -28,6 +34,21 @@ services:
     ports:
       - "127.0.0.1:${OPENCODE_PORT:-4096}:4096"
     restart: unless-stopped
+    # Run as the unprivileged node user, no capabilities, read-only
+    # rootfs (audit M-12). The sim keeps all state in memory and writes
+    # nothing to disk; /tmp is a tmpfs for anything that needs a scratch
+    # path. (Dockerfile gained USER node to match.)
+    user: "node"
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    deploy:
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 512M
     networks:
       - eluvix-net
     healthcheck:
@@ -44,13 +65,31 @@ services:
     profiles: ["harnesses", "sandbox", "all"]
     ports:
       - "127.0.0.1:${SANDBOX_PORT:-3986}:3986"
-    # When set, /v1/execute requires this token (Bearer or x-sandbox-token)
-    # and /health stays open so healthchecks keep passing. When unset,
-    # /v1/execute is open to the compose network — see docker/sandbox
-    # server.mjs. Never commit a real token here.
+    # Fail closed (audit H1): /v1/execute requires this token and /health
+    # stays open so healthchecks keep passing. The :? expansion below
+    # makes `docker compose up` fail fast when the token is unset, and
+    # docker/sandbox/server.mjs answers 503 if it is ever unset at
+    # runtime. Never commit a real token here.
     environment:
-      - SANDBOX_AUTH_TOKEN=${SANDBOX_AUTH_TOKEN:-}
+      - SANDBOX_AUTH_TOKEN=${SANDBOX_AUTH_TOKEN:?SANDBOX_AUTH_TOKEN must be set in the host environment; the sandbox refuses /v1/execute without it}
     restart: unless-stopped
+    # Resource limits (audit M-16): the sandbox has a 30s vm timeout but
+    # no memory bound — a loop allocating arrays could OOM the host
+    # inside the timeout window. Keep the container small and read-only;
+    # the image already runs as USER node.
+    user: "node"
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+    cpus: 0.5
+    deploy:
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 512M
     networks:
       - eluvix-net
     healthcheck:

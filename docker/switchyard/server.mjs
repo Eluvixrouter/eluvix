@@ -10,10 +10,22 @@
 // ============================================================================
 import http from 'http';
 import fs from 'fs';
+import crypto from 'node:crypto';
 
 const PORT = parseInt(process.env.PORT || '8080', 10);
 const MAX_BODY_BYTES = 5 * 1024 * 1024; // 5 MB
 const CONFIG_PATH = process.env.ELUVIX_CONFIG_PATH || '/config/eluvix.json';
+
+// Constant-time token comparison (audit L-23): plain !== leaks the token
+// through timing, and must never be called with different-length inputs
+// (timingSafeEqual throws on length mismatch).
+function tokensEqual(candidate, expected) {
+  if (typeof candidate !== 'string' || typeof expected !== 'string') return false;
+  const a = Buffer.from(candidate, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
 
 function estimateComplexity(messages) {
   if (!messages || messages.length === 0) return { score: 1, label: 'simple' };
@@ -141,14 +153,18 @@ const server = http.createServer(async (req, res) => {
       // no token was ever set. Set SWITCHYARD_AUTH_TOKEN in the environment
       // (compose/Helm wire it through; see docker/compose/core.yml and
       // helm/eluvix/values.yaml) to enable this endpoint.
-      const expectedToken = process.env.SWITCHYARD_AUTH_TOKEN || process.env.ADMIN_PASSWORD;
+      // SWITCHYARD_AUTH_TOKEN only (audit L-23): the old ADMIN_PASSWORD
+      // fallback let the admin password double as the routing-config
+      // token. Set SWITCHYARD_AUTH_TOKEN; without it the endpoint stays
+      // 503 (fail closed, as before).
+      const expectedToken = process.env.SWITCHYARD_AUTH_TOKEN;
       if (!expectedToken) {
         res.writeHead(503, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: 'Config endpoint disabled: no SWITCHYARD_AUTH_TOKEN configured' }));
         return;
       }
       const authHeader = (req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
-      if (authHeader !== expectedToken) {
+      if (!tokensEqual(authHeader, expectedToken)) {
         res.writeHead(401, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: 'Unauthorized: invalid or missing auth token' }));
         return;

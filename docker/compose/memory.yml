@@ -12,6 +12,21 @@ services:
     ports:
       - "127.0.0.1:${OPENVIKING_PORT:-1933}:1933"
     restart: unless-stopped
+    # Run as the unprivileged node user, no capabilities, read-only
+    # rootfs (audit M-12). The sims keep all state in memory and write
+    # nothing to disk; /tmp is a tmpfs for anything that needs a scratch
+    # path. (Dockerfiles gained USER node to match.)
+    user: "node"
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    deploy:
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 512M
     networks:
       - eluvix-net
     healthcheck:
@@ -29,6 +44,21 @@ services:
     ports:
       - "127.0.0.1:${LIGHTRAG_PORT:-9621}:9621"
     restart: unless-stopped
+    # Run as the unprivileged node user, no capabilities, read-only
+    # rootfs (audit M-12). The sims keep all state in memory and write
+    # nothing to disk; /tmp is a tmpfs for anything that needs a scratch
+    # path. (Dockerfiles gained USER node to match.)
+    user: "node"
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    deploy:
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 512M
     networks:
       - eluvix-net
     healthcheck:
@@ -46,6 +76,21 @@ services:
     ports:
       - "127.0.0.1:${GRAPHITI_PORT:-8004}:8004"
     restart: unless-stopped
+    # Run as the unprivileged node user, no capabilities, read-only
+    # rootfs (audit M-12). The sims keep all state in memory and write
+    # nothing to disk; /tmp is a tmpfs for anything that needs a scratch
+    # path. (Dockerfiles gained USER node to match.)
+    user: "node"
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    deploy:
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 512M
     networks:
       - eluvix-net
     healthcheck:

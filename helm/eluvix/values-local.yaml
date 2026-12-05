@@ -9,13 +9,14 @@ switchyard:
   service:
     # NodePort so the k3d host-port mappings (k3d-config.yaml maps host
     # ports onto the cluster nodes) land on a real listener.
-    # The low nodePorts in this file (8080 here, plus 3588, 11434, 8002,
-    # 8003) are valid ONLY because k3d-config.yaml widens the apiserver
-    # NodePort range to 1-65535 — see the comment on that flag before
-    # changing either side of this coupling.
+    # NodePorts live in the Kubernetes default range (30000-32767) on
+    # purpose (audit L-25): k3d-config.yaml no longer widens the
+    # apiserver NodePort range. Host-facing ports are unchanged —
+    # k3d-config.yaml maps host 8080 -> node 30080, etc. — so the
+    # dashboard is still http://localhost:8080 from the host.
     type: NodePort
     port: 8080
-    nodePort: 8080
+    nodePort: 30080
   resources:
     limits:
       cpu: 500m
@@ -31,7 +32,7 @@ nextjs:
   service:
     type: NodePort
     port: 3588
-    nodePort: 3588
+    nodePort: 30588
   resources:
     limits:
       cpu: 500m
@@ -47,7 +48,7 @@ ollama:
   service:
     type: NodePort
     port: 11434
-    nodePort: 11434
+    nodePort: 31434
   persistence:
     enabled: true
     storageClass: local-path
@@ -72,7 +73,7 @@ agentRouter:
     tag: "latest"
   service:
     type: NodePort
-    nodePort: 8002
+    nodePort: 30002
   resources:
     limits:
       cpu: 250m
@@ -87,7 +88,7 @@ agentGateway:
     tag: "latest"
   service:
     type: NodePort
-    nodePort: 8003
+    nodePort: 30003
   resources:
     limits:
       cpu: 250m

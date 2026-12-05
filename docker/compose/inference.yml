@@ -25,6 +25,12 @@ services:
       - OLLAMA_ORIGINS=http://localhost:3588,http://127.0.0.1:3588,https://localhost:3588,https://127.0.0.1:3588,http://eluvix.local,https://eluvix.local,http://localhost,https://localhost
       - OLLAMA_HOST=0.0.0.0:11434
     restart: unless-stopped
+    # Resource limits (audit M-16), matching the Helm limits in values.yaml.
+    deploy:
+      resources:
+        limits:
+          cpus: '4.00'
+          memory: 8G
     networks:
       - eluvix-net
 
@@ -45,6 +51,11 @@ services:
     # (zero cache refs in docker/vllm/), so no mount means no host-cache
     # exposure either, and the named volume would persist nothing.
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 512M
     networks:
       - eluvix-net
     healthcheck:
@@ -80,6 +91,12 @@ services:
       # as root, so its cache path stays /root/.cache/huggingface.
       - vllm_hf_cache:/root/.cache/huggingface
     restart: unless-stopped
+    # Resource limits (audit M-16). GPU reservations (docker-compose override) are untouched.
+    deploy:
+      resources:
+        limits:
+          cpus: '4.00'
+          memory: 8G
     networks:
       - eluvix-net
     healthcheck:

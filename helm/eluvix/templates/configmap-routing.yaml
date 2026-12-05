@@ -32,7 +32,12 @@ data:
 {{ .Values.routingConfig.bifrostYaml | indent 4 }}
 {{- else }}
     general_settings:
-      master_key: "sk-eluvix-master"
+      # No master_key default is shipped here (audit L-24): the previous
+      # dummy placeholder lived in a ConfigMap, readable by anyone with
+      # config-read access, and the value was public knowledge from the
+      # repo. The chart runs no Bifrost service, so nothing reads this
+      # key today; supply a real one via .Values.routingConfig.bifrostYaml
+      # if you deploy a real Bifrost.
     model_list:
       - model_name: "default-local"
         litellm_params:

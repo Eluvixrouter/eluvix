@@ -91,7 +91,7 @@ if [ -z "${CURRENT_VERSION}" ]; then
   echo "Error: No version source found (no VERSION file, package.json, or Chart.yaml)." >&2
   exit 1
 fi
-if [[ ! "${CURRENT_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+if [[ ! "${CURRENT_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
   echo "Error: Current version \"${CURRENT_VERSION}\" is not a valid x.y.z version." >&2
   exit 1
 fi
@@ -116,14 +116,14 @@ case "${TARGET_ARG}" in
     # Hunt-2 L5: a v-prefixed argument gets the same numeric validation
     # as a bare version — the prefix is not a free pass for malformed input.
     NEW_VERSION="${TARGET_ARG#v}"
-    if [[ ! "${NEW_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+.*$ ]]; then
+    if [[ ! "${NEW_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
       echo "Error: Unknown argument \"${TARGET_ARG}\"." >&2
       echo "Usage: $0 [patch|minor|major|<version>] [--push] [--dry-run]" >&2
       exit 1
     fi
     ;;
   *)
-    if [[ "${TARGET_ARG}" =~ ^[0-9]+\.[0-9]+\.[0-9]+.*$ ]]; then
+    if [[ "${TARGET_ARG}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
       NEW_VERSION="${TARGET_ARG}"
     else
       echo "Error: Unknown argument \"${TARGET_ARG}\"."
@@ -202,21 +202,36 @@ echo "${NEW_VERSION}" > "${VERSION_FILE}"
 echo ">> Updating package.json files..."
 for pkg in "${PACKAGES[@]}"; do
   if [ -f "${pkg}" ]; then
-    node -e "
-      const fs = require('fs');
-      const p = '${pkg}';
-      const json = JSON.parse(fs.readFileSync(p, 'utf8'));
-      json.version = '${NEW_VERSION}';
-      fs.writeFileSync(p, JSON.stringify(json, null, 2) + '\n');
-    "
+    # The version is passed via the environment, never interpolated
+    # into the JS string (audit L-22): the old '${NEW_VERSION}' inside
+    # single quotes broke out on a quote and executed arbitrary code.
+    NEW_VERSION="${NEW_VERSION}" node -e '
+      const fs = require("fs");
+      const p = process.argv[1];
+      const version = process.env.NEW_VERSION;
+      const json = JSON.parse(fs.readFileSync(p, "utf8"));
+      json.version = version;
+      fs.writeFileSync(p, JSON.stringify(json, null, 2) + "\n");
+    ' "${pkg}"
     echo "   ✓ Updated ${pkg}"
   fi
 done
 
 echo ">> Updating Helm chart version if present..."
 if [ -f helm/eluvix/Chart.yaml ]; then
-  sed -i -E "s/^appVersion: .*/appVersion: \"${NEW_VERSION}\"/" helm/eluvix/Chart.yaml
-  sed -i -E "s/^version: .*/version: ${NEW_VERSION}/" helm/eluvix/Chart.yaml
+  # Same treatment as the package.json bump above (audit L-22): the
+  # version travels via the environment, not through sed's replacement
+  # string, where / and & would corrupt the edit.
+  NEW_VERSION="${NEW_VERSION}" node -e '
+    const fs = require("fs");
+    const p = "helm/eluvix/Chart.yaml";
+    const version = process.env.NEW_VERSION;
+    const text = fs.readFileSync(p, "utf8");
+    const updated = text
+      .replace(/^appVersion: .*$/m, "appVersion: \"" + version + "\"")
+      .replace(/^version: .*$/m, "version: " + version);
+    fs.writeFileSync(p, updated);
+  '
   echo "   ✓ Updated helm/eluvix/Chart.yaml"
 fi
 

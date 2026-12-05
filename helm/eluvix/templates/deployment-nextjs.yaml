@@ -25,7 +25,14 @@ spec:
           image: "{{ .Values.nextjs.image.repository }}:{{ .Values.nextjs.image.tag }}"
           imagePullPolicy: {{ .Values.nextjs.image.pullPolicy }}
           securityContext:
+            # runAsNonRoot was already set here (audit L-20). readOnlyRoot-
+            # Filesystem is NOT set: the app keeps state under
+            # $XDG_CONFIG_HOME/eluvix inside the pod (see values.yaml), so
+            # a read-only rootfs would break session persistence until a
+            # writable emptyDir/tmpfs is mounted there — follow-up.
             runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
             allowPrivilegeEscalation: false
             capabilities:
               drop:
@@ -42,8 +49,15 @@ spec:
               value: {{ .Values.nextjs.env.NEXTAUTH_URL | quote }}
             {{- end }}
             {{- if .Values.nextjs.env.NEXTAUTH_SECRET }}
+            # Sourced from the chart-managed Secret (templates/secret.yaml),
+            # never rendered into the Deployment spec (audit M-14). See the
+            # switchyard deployment for the --set-file / sealed-secrets
+            # note; Helm release history still records --set values.
             - name: NEXTAUTH_SECRET
-              value: {{ .Values.nextjs.env.NEXTAUTH_SECRET | quote }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "eluvix.fullname" . }}-nextjs-auth
+                  key: nextauth-secret
             {{- end }}
             - name: PORT
               value: "{{ .Values.nextjs.port }}"
