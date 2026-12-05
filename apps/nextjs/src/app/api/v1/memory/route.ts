@@ -35,7 +35,11 @@ function unauthorized(identity: Extract<CallerIdentityResult, { ok: false }>) {
 }
 
 export async function GET(req: Request) {
-  const identity = await resolveCallerIdentity(req);
+  // VALID_SCOPES has no dedicated 'memory' scope; memory is chat-adjacent
+  // (recall feeds chat, writes come from chat turns), so the 'chat' scope
+  // governs it. Without this, a key minted for e.g. embeddings only could
+  // read the caller's memory partition.
+  const identity = await resolveCallerIdentity(req, { requiredScope: 'chat' });
   if (!identity.ok) {
     return unauthorized(identity);
   }
@@ -83,7 +87,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const identity = await resolveCallerIdentity(req);
+  const identity = await resolveCallerIdentity(req, { requiredScope: 'chat' });
   if (!identity.ok) {
     return unauthorized(identity);
   }
@@ -140,7 +144,7 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const identity = await resolveCallerIdentity(req);
+  const identity = await resolveCallerIdentity(req, { requiredScope: 'chat' });
   if (!identity.ok) {
     return unauthorized(identity);
   }

@@ -16,7 +16,10 @@ import { resolveCallerIdentity } from '@/lib/caller-identity';
  */
 export async function GET(req: Request) {
   try {
-    const identity = await resolveCallerIdentity(req);
+    // A named key must carry the 'export' scope to export the caller's
+    // partition; without requiredScope, a key minted for e.g. embeddings
+    // only could export chat history and distillation pairs.
+    const identity = await resolveCallerIdentity(req, { requiredScope: 'export' });
     if (!identity.ok) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }

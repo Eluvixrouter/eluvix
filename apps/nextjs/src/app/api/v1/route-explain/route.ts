@@ -67,6 +67,25 @@ export async function POST(req: Request) {
       body.origin ||
       (headerOrigin === 'harness' || headerOrigin === 'playground' ? headerOrigin : 'client');
     const identity = await resolveCallerIdentity(req);
+    // Route explanations disclose routing decisions (upstream selection
+    // order, model availability, paperclip policy) for arbitrary messages,
+    // so the caller must be authenticated and non-readonly. The
+    // middleware already 401s unauthenticated API callers, but this
+    // handler must not serve a low-privilege caller if the middleware is
+    // ever bypassed — and readonly sessions/keys were previously able to
+    // explain any route.
+    if (!identity.ok) {
+      return NextResponse.json(
+        { error: 'Authentication required.' },
+        { status: 401 }
+      );
+    }
+    if (identity.role === 'readonly') {
+      return NextResponse.json(
+        { error: 'Forbidden: read-only users cannot explain routes.' },
+        { status: 403 }
+      );
+    }
     const resolvedUserId = keyUserId || (identity.ok ? identity.userId : undefined);
     const isAdmin = identity.ok && identity.role === 'admin';
     const effectiveUserId =
@@ -153,7 +172,12 @@ export async function POST(req: Request) {
     }
 
     const pcCfg = routerConfig?.integrations?.paperclip;
-    const isAdminOrSessionCaller = !token || !token.startsWith('elx_');
+    // A missing token must NOT count as admin/session: previously `!token`
+    // made a tokenless caller look like an admin/session caller for
+    // Paperclip verification. Only a caller with a proven non-elx_
+    // identity (admin bearer or session — identity.ok was checked above)
+    // qualifies as an admin/session caller here.
+    const isAdminOrSessionCaller = identity.ok && (!token || !token.startsWith('elx_'));
     const paperclip = await parseVerifiedPaperclipRequestAsync(req?.headers, {
       config: pcCfg,
       keyPolicy: keyPaperclipPolicy,

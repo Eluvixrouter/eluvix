@@ -19,7 +19,12 @@ export const dynamic = 'force-dynamic';
  * `configOverride` compiled from the Eluvix Visual Node Routing Editor canvas.
  */
 export async function POST(req: Request) {
-  const caller = await resolveCallerIdentity(req);
+  // A named key must carry the 'evals:live' scope to run eval suites.
+  // Note this also gates $0.00 dry-runs for scoped keys: evals are one
+  // endpoint, and a key without the eval scope cannot run either mode.
+  // Session and admin callers are unaffected (scope is only enforced for
+  // elx_ keys), and an unscoped operator key passes everywhere by design.
+  const caller = await resolveCallerIdentity(req, { requiredScope: 'evals:live' });
   if (!caller.ok) {
     return NextResponse.json(
       {
@@ -94,6 +99,23 @@ export async function POST(req: Request) {
 
   let effectiveConfig: RouterConfig = getConfig();
   if (body?.configOverride && typeof body.configOverride === 'object') {
+    // Only admin/operator may supply custom configOverride — the comment
+    // above used to claim this without enforcing it, so a readonly caller
+    // in dry-run mode could supply an override (endpoints are
+    // SSRF-validated and validateConfig applies, but the role gate is the
+    // documented control and it was missing).
+    if (caller.role !== 'admin' && caller.role !== 'operator') {
+      return NextResponse.json(
+        {
+          error: {
+            message: 'Forbidden: only admin or operator roles may supply configOverride.',
+            type: 'insufficient_role',
+            code: 'forbidden_non_admin',
+          },
+        },
+        { status: 403 }
+      );
+    }
     // Only admin/operator may supply custom configOverride, and every HTTP endpoint is SSRF-validated
     const override = body.configOverride as RouterConfig;
     if (!Array.isArray(override.upstreams)) {

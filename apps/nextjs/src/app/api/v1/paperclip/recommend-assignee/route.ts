@@ -15,7 +15,7 @@ import { getRouter } from '@/lib/router';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
-  const auth = await requirePaperclipCaller(req);
+  const auth = await requirePaperclipCaller(req, { mutating: true });
   if (!auth.ok) return auth.response;
 
   const body = await req.json().catch(() => null);

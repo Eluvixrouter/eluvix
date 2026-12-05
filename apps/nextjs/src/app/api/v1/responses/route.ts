@@ -9,7 +9,7 @@ import {
   type RequestScope,
 } from '@eluvix/router-core';
 import { getRouter, getProviderAgent } from '@/lib/router';
-import { resolveSessionUserId } from '@/lib/caller-identity';
+import { resolveSessionIdentity } from '@/lib/caller-identity';
 import {
   resolveNamedChatApiKey,
   resolvePaperclipInferenceContext,
@@ -81,7 +81,15 @@ export async function POST(req: Request) {
     }
 
     const router = getRouter();
-    const sessionUserId = keyUserId ? null : await resolveSessionUserId(req);
+    const sessionIdentity = keyUserId ? null : await resolveSessionIdentity(req);
+    // Session readonly callers are blocked by the middleware blocklist;
+    // this is the same check in-handler so the route is safe on its own
+    // (including via the /v1/responses rewrite, which the middleware
+    // pathname check does not cover).
+    if (sessionIdentity?.role === 'readonly') {
+      return NextResponse.json({ error: { message: 'Forbidden: read-only users cannot execute chat requests.', type: 'insufficient_role', code: 'forbidden_readonly_user' } }, { status: 403 });
+    }
+    const sessionUserId = sessionIdentity?.userId ?? null;
     const effectiveUserId = keyUserId || sessionUserId || 'default';
     const headerOrigin = req.headers.get('x-eluvix-origin');
     const origin: RequestScope['origin'] =

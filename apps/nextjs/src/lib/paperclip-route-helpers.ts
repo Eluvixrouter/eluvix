@@ -23,7 +23,8 @@ import {
 import { getRouter } from '@/lib/router';
 
 export async function requirePaperclipCaller(
-  req: Request
+  req: Request,
+  opts?: { mutating?: boolean }
 ): Promise<
   | { ok: true; identity: Extract<CallerIdentityResult, { ok: true }> }
   | { ok: false; response: NextResponse }
@@ -50,6 +51,24 @@ export async function requirePaperclipCaller(
           },
         },
         { status }
+      ),
+    };
+  }
+  // Read-only callers may still use the read-only Paperclip routes
+  // (whoami, capabilities, health), but must not write classification /
+  // feedback records: mutating routes pass { mutating: true }.
+  if (opts?.mutating && identity.role === 'readonly') {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        {
+          error: {
+            message: 'Forbidden: read-only users cannot modify Paperclip records.',
+            type: 'insufficient_role',
+            code: 'forbidden_readonly_user',
+          },
+        },
+        { status: 403 }
       ),
     };
   }

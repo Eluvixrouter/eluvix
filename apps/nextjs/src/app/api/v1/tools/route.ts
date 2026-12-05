@@ -3,8 +3,20 @@ import { NextResponse } from 'next/server';
 export const dynamic = 'force-dynamic';
 
 import { evaluateMathExpression, fetchWithPinnedDns, SsrfBlockedError } from '@/lib/api-helpers';
+import { namedKeyAuthorized } from '@/lib/caller-identity';
 
 export async function POST(req: Request) {
+  // Middleware passes elx_-shaped tokens through for in-handler
+  // verification; verify the key here (like the models route) so a forged
+  // elx_ token cannot use web_scraper as a public-web fetch proxy.
+  // Admin-bearer and session callers pass: namedKeyAuthorized only rejects
+  // an elx_ token that does not resolve against keys.json.
+  if (!namedKeyAuthorized(req)) {
+    return NextResponse.json(
+      { success: false, error: 'Incorrect API key provided' },
+      { status: 401 }
+    );
+  }
   try {
     const body = await req.json();
     

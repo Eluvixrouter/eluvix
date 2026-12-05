@@ -277,7 +277,7 @@ export function MockupPlayground() {
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Type a test query or include test secrets (e.g. sk-live-..., SSN)..."
+                placeholder="Type a test query to see PII masking in action..."
                 disabled={isStreaming}
                 className="flex-1 rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-sky-500"
               />
@@ -289,6 +289,9 @@ export function MockupPlayground() {
                 Send ➔
               </button>
             </form>
+            <p className="text-[10px] text-slate-500 font-mono mt-2">
+              Demo only — what you type here never leaves your browser.
+            </p>
           </div>
         </div>
 

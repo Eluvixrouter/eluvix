@@ -124,7 +124,12 @@ export async function POST(req: Request) {
   }
 
   try {
-    const caller = await resolveCallerIdentity(req);
+    // A named key must carry the 'chat' scope to execute chat turns:
+    // without requiredScope, a key minted for e.g. embeddings only could
+    // still chat, read/write memory, and spend quota. Session and admin
+    // callers are unaffected (scope is only enforced for elx_ keys), and
+    // an unscoped operator key passes everywhere by design.
+    const caller = await resolveCallerIdentity(req, { requiredScope: 'chat' });
     if (!caller.ok) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }

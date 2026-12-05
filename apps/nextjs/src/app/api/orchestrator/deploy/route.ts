@@ -8,6 +8,20 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: Request) {
   try {
     const identity = await resolveCallerIdentity(req);
+    // Defense in depth: the middleware already 401s unauthenticated API
+    // callers and blocks forged elx_ tokens for this path, but this
+    // handler must not deploy for a caller with no valid identity if the
+    // middleware is ever bypassed.
+    if (!identity.ok) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Unauthorized',
+          logs: ['✗ Unauthorized']
+        },
+        { status: 401 }
+      );
+    }
     if (identity.ok && identity.role === 'readonly') {
       return NextResponse.json(
         {
