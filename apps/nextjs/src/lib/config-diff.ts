@@ -73,7 +73,8 @@ const COMPARED_FIELDS: Array<keyof UpstreamConfig> = [
   'comfyui',
   'audio',
   'vllmRecipe',
-  'vllmOffload'
+  'vllmOffload',
+  'llamacpp',
 ];
 
 const MEMORY_FIELDS: Array<keyof MemoryConfig> = [

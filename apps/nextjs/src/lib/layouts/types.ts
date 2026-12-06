@@ -41,6 +41,7 @@ export const KNOWN_NODE_TYPES: ReadonlySet<string> = new Set([
   'vllmNode',
   'sglangNode',
   'ollamaNode',
+  'llamacppNode',
   'ramalamaNode',
   'comfyuiNode',
   'audioVoiceNode',

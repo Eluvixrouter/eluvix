@@ -13,6 +13,7 @@
 
 import { applyPrivacyGuard, type PrivacyGuardConfig } from './guard.js';
 import { validateUpstreamHttpEndpoint } from './ssrf-guard.js';
+import { fetchWithPinnedDnsAndRedirects } from './pinned-fetch.js';
 import { resolveUpstreamSecret } from './secrets.js';
 import { logRequest } from './db.js';
 import { estimateUpstreamRequestCostUsd } from './cost.js';
@@ -199,7 +200,10 @@ export async function executeRerankRequest(
     );
   });
 
-  const fetchFn = options?.fetchImpl || globalThis.fetch;
+  const fetchFn: typeof fetch =
+    options?.fetchImpl ||
+    ((u: string | URL | Request, i?: RequestInit) =>
+      fetchWithPinnedDnsAndRedirects(u, { ...(i || {}), allowLoopbackAndLan: true }));
   const timeoutMs = options?.timeoutMs ?? 15_000;
 
   for (const upstream of candidates) {

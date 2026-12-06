@@ -122,6 +122,25 @@ export function sanitizeLoadedConfig(raw: unknown): LoadedConfigSanitization {
         `Coerced removed promptGuard.mode ${JSON.stringify(removedMode)} to "heuristic" (enforcementAction: ${JSON.stringify(repaired.enforcementAction)}); the 'classifier' and 'llm-guard' modes were never implemented and have been removed`
       );
     }
+    if (
+      config.promptGuard &&
+      typeof config.promptGuard === 'object' &&
+      config.promptGuard.neuralClassifier !== undefined
+    ) {
+      const nc = config.promptGuard.neuralClassifier;
+      if (!nc || typeof nc !== 'object' || Array.isArray(nc)) {
+        warnings.push('Dropping invalid "promptGuard.neuralClassifier" (expected an object)');
+        const copy = { ...config.promptGuard };
+        delete copy.neuralClassifier;
+        config.promptGuard = copy;
+      } else if (nc.enabled === true && (typeof nc.upstreamId !== 'string' || !nc.upstreamId.trim())) {
+        warnings.push('Disabling "promptGuard.neuralClassifier" because upstreamId is missing');
+        config.promptGuard = {
+          ...config.promptGuard,
+          neuralClassifier: { ...nc, enabled: false },
+        };
+      }
+    }
   }
 
   const upstreams: any[] = [];
@@ -156,8 +175,8 @@ export function sanitizeLoadedConfig(raw: unknown): LoadedConfigSanitization {
 function loadConfig(): RouterConfig {
   try {
     const configFile = getConfigPath();
-    if (fs.existsSync(configFile)) {
-      const data = fs.readFileSync(configFile, 'utf-8');
+    if (fs.existsSync(/*turbopackIgnore: true*/ configFile)) {
+      const data = fs.readFileSync(/*turbopackIgnore: true*/ configFile, 'utf-8');
       const parsed = JSON.parse(data);
       const { config, warnings, changed, recognizable } = sanitizeLoadedConfig(parsed);
       for (const warning of warnings) {
@@ -276,6 +295,17 @@ export function validateConfig(config: any): void {
       throw new ConfigValidationError(
         `Invalid configuration: "promptGuard.mode" ${JSON.stringify(config.promptGuard.mode)} is not supported — the 'classifier' and 'llm-guard' modes were removed (never implemented); use "heuristic" or omit the field`
       );
+    }
+    if (config.promptGuard.neuralClassifier !== undefined) {
+      const nc = config.promptGuard.neuralClassifier;
+      if (!nc || typeof nc !== 'object' || Array.isArray(nc)) {
+        throw new ConfigValidationError('Invalid configuration: "promptGuard.neuralClassifier" must be an object');
+      }
+      if (nc.enabled === true && (typeof nc.upstreamId !== 'string' || !nc.upstreamId.trim())) {
+        throw new ConfigValidationError(
+          'Invalid configuration: "promptGuard.neuralClassifier.upstreamId" must be a non-empty string when enabled'
+        );
+      }
     }
   }
   for (const upstream of config.upstreams) {

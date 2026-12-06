@@ -133,6 +133,21 @@
       "types": "./dist/vllm-offload.d.ts",
       "import": "./dist/vllm-offload.js",
       "default": "./dist/vllm-offload.js"
+    },
+    "./ettc": {
+      "types": "./dist/ettc.d.ts",
+      "import": "./dist/ettc.js",
+      "default": "./dist/ettc.js"
+    },
+    "./prefix-radix": {
+      "types": "./dist/prefix-radix.d.ts",
+      "import": "./dist/prefix-radix.js",
+      "default": "./dist/prefix-radix.js"
+    },
+    "./llamacpp": {
+      "types": "./dist/llamacpp.d.ts",
+      "import": "./dist/llamacpp.js",
+      "default": "./dist/llamacpp.js"
     }
   },
   "type": "module",

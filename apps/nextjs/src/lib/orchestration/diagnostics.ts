@@ -13,7 +13,8 @@ export type DiagnosticFixKind =
   | 'enable-quantization'
   | 'enable-vllm-offload'
   | 'align-vllm-offload-connector'
-  | 'fix-vllm-offload-prefetch';
+  | 'fix-vllm-offload-prefetch'
+  | 'fix-vllm-offload-block-size';
 
 export interface DiagnosticFixAction {
   kind: DiagnosticFixKind;
@@ -30,7 +31,8 @@ export interface GraphDiagnostic {
     | 'UNCONNECTED_ENGINE'
     | 'AIRGAP_VIOLATION'
     | 'RECIPE_HARDWARE_ADJUSTED'
-    | 'VLLM_OFFLOAD_CONFLICT';
+    | 'VLLM_OFFLOAD_CONFLICT'
+    | 'LLAMACPP_CONTEXT_SQUEEZE';
   message: string;
   nodeIds: string[];
   details?: Record<string, any>;
@@ -47,6 +49,7 @@ export interface GraphDiagnosticsReport {
 const LOCAL_ENGINE_NODE_TYPES = new Set([
   'lemonadeNode',
   'ollamaNode',
+  'llamacppNode',
   'ramalamaNode',
   'comfyuiNode',
   'audioVoiceNode',
@@ -64,6 +67,8 @@ function defaultEndpointForNodeType(nodeType?: string): string {
       return 'http://localhost:30000';
     case 'ramalamaNode':
       return 'http://localhost:8080';
+    case 'llamacppNode':
+      return 'http://localhost:8081';
     case 'comfyuiNode':
       return 'http://localhost:8188';
     case 'audioVoiceNode':
@@ -381,6 +386,27 @@ export function analyzeGraphDiagnostics(
             },
           });
         }
+
+        if (
+          offloadCfg.kvOffload?.enabled === true &&
+          offloadCfg.kvOffload.specName === 'CPUOffloadingSpec' &&
+          data.disaggregation?.kvCacheDtype === 'nvfp4' &&
+          (offloadCfg.kvOffload.blockSize ?? 16) < 64
+        ) {
+          diagnostics.push({
+            id: `vllm-offload-64k-padding-${node.id}`,
+            severity: 'warning',
+            code: 'VLLM_OFFLOAD_CONFLICT',
+            message: `vLLM node "${String(data.label || node.id)}" uses CPUOffloadingSpec with NVFP4 KV cache and blockSize=${offloadCfg.kvOffload.blockSize ?? 16}; on 64 KiB ARM64 kernels this wastes up to 25% of /dev/shm padding.`,
+            nodeIds: [node.id],
+            details: { blockSize: offloadCfg.kvOffload.blockSize ?? 16, recommendedBlockSize: 64 },
+            fixAction: {
+              kind: 'fix-vllm-offload-block-size',
+              label: 'Set block_size: 64',
+              description: 'Sets vllmOffload.kvOffload.blockSize to 64 for zero 64 KiB page padding waste.',
+            },
+          });
+        }
       } else {
         const qFmt = String(data.quantization?.format || '').toLowerCase();
         if ((qFmt === 'nvfp4' || qFmt === 'mxfp4') && perNodeVramGb[node.id] > vramBudgetGb) {
@@ -401,6 +427,23 @@ export function analyzeGraphDiagnostics(
           });
         }
       }
+    }
+  }
+
+  for (const node of nodes.filter((n) => n.type === 'llamacppNode')) {
+    const d = (node.data || {}) as Record<string, any>;
+    const lc = (d.llamacpp || {}) as Record<string, any>;
+    const parallelSlots = Number(lc.parallelSlots ?? 4);
+    const ctxSize = Number(lc.ctxSize ?? 8192);
+    if (parallelSlots > 4 && ctxSize < parallelSlots * 2048) {
+      diagnostics.push({
+        id: `llamacpp-ctx-squeeze-${node.id}`,
+        severity: 'warning',
+        code: 'LLAMACPP_CONTEXT_SQUEEZE',
+        message: `llama.cpp node "${String(d.label || node.id)}" has parallelSlots=${parallelSlots} with ctxSize=${ctxSize} (< ${parallelSlots * 2048}); per-slot KV context window may truncate long prompts.`,
+        nodeIds: [node.id],
+        details: { parallelSlots, ctxSize, recommendedCtxSize: parallelSlots * 2048 },
+      });
     }
   }
 
@@ -704,6 +747,30 @@ export function applyDiagnosticFix(
       nodes: nextNodes,
       edges,
       summary: 'Clamped vLLM async prefetch offload num_in_group within group_size bounds.',
+    };
+  }
+
+  if (kind === 'fix-vllm-offload-block-size') {
+    const affectedSet = new Set(diagnostic.nodeIds);
+    const nextNodes = nodes.map((n) => {
+      if (!affectedSet.has(n.id) || n.type !== 'vllmNode') return n;
+      const data = { ...(n.data || {}) } as Record<string, any>;
+      const prevOffload = (data.vllmOffload || {}) as VllmOffloadConfig;
+      data.vllmOffload = {
+        ...prevOffload,
+        enabled: true,
+        kvOffload: {
+          ...(prevOffload.kvOffload || {}),
+          blockSize: 64,
+        },
+      };
+      return { ...n, data };
+    });
+
+    return {
+      nodes: nextNodes,
+      edges,
+      summary: 'Set vllmOffload.kvOffload.blockSize = 64 for 64 KiB ARM64 page alignment.',
     };
   }
 

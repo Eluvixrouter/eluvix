@@ -33,6 +33,7 @@ import LemonadeNode from './nodes/LemonadeNode';
 import VllmNode from './nodes/VllmNode';
 import SglangNode from './nodes/SglangNode';
 import OllamaNode from './nodes/OllamaNode';
+import LlamaCppNode from './nodes/LlamaCppNode';
 import RamalamaNode from './nodes/RamalamaNode';
 import ComfyUINode from './nodes/ComfyUINode';
 import AudioVoiceNode from './nodes/AudioVoiceNode';
@@ -221,6 +222,23 @@ const DEFAULT_NODE_DATA: Record<string, any> = {
     selectedModel: '*',
     maxContextTokens: 16384,
     maxParallelRequests: 2
+  },
+  llamacppNode: {
+    label: 'llama.cpp Server',
+    endpoint: 'http://localhost:8081',
+    priority: 24,
+    selectedModel: '*',
+    maxContextTokens: 8192,
+    maxParallelRequests: 4,
+    llamacpp: {
+      ctxSize: 8192,
+      nGpuLayers: -1,
+      parallelSlots: 4,
+      flashAttn: true,
+      cacheTypeK: 'q8_0',
+      cacheTypeV: 'q8_0',
+      continuousBatching: true
+    }
   },
   ramalamaNode: {
     label: 'RamaLama Engine',
@@ -681,6 +699,7 @@ const nodeTypes = {
   vllmNode: VllmNode,
   sglangNode: SglangNode,
   ollamaNode: OllamaNode,
+  llamacppNode: LlamaCppNode,
   ramalamaNode: RamalamaNode,
   comfyuiNode: ComfyUINode,
   audioVoiceNode: AudioVoiceNode,
@@ -850,6 +869,7 @@ export default function RoutingEditor() {
       case 'switchyardNode': setSelectedLogContainer('switchyard'); break;
       case 'semanticGuardNode': setSelectedLogContainer('vllm-sr'); break;
       case 'ollamaNode': setSelectedLogContainer('ollama'); break;
+      case 'llamacppNode': setSelectedLogContainer('llamacpp'); break;
       case 'ramalamaNode': setSelectedLogContainer('ramalama'); break;
       case 'vllmNode': setSelectedLogContainer('vllm'); break;
       case 'sglangNode': setSelectedLogContainer('sglang'); break;
@@ -1496,7 +1516,7 @@ export default function RoutingEditor() {
       if (!sourceNode || !targetNode) return false;
 
       // Define valid target types for each source type
-      const allUpstreamTargets = ['lemonadeNode', 'vllmNode', 'sglangNode', 'ollamaNode', 'ramalamaNode', 'comfyuiNode', 'audioVoiceNode', 'modelGatewayNode', 'billamaNode', 'openaiNode', 'claudeNode', 'antigravityNode', 'codexNode', 'claudeCodeNode', 'harnessNode', 'agentNode', 'consensusNode', 'fallbackChainNode'];
+      const allUpstreamTargets = ['lemonadeNode', 'vllmNode', 'sglangNode', 'ollamaNode', 'llamacppNode', 'ramalamaNode', 'comfyuiNode', 'audioVoiceNode', 'modelGatewayNode', 'billamaNode', 'openaiNode', 'claudeNode', 'antigravityNode', 'codexNode', 'claudeCodeNode', 'harnessNode', 'agentNode', 'consensusNode', 'fallbackChainNode'];
       const preRouteTargets = ['privacyGuardNode', 'semanticGuardNode', 'memoryNode', 'knowledgeBaseNode', 'semanticCacheNode', 'confidentialEnclaveNode', 'crsNode', 'taskRouterNode', 'switchyardNode', ...allUpstreamTargets];
 
       const rules: Record<string, string[]> = {
@@ -1527,6 +1547,7 @@ export default function RoutingEditor() {
         vllmNode: ['switchyardNode', 'comfyuiNode', 'observabilityNode'],
         sglangNode: ['switchyardNode', 'comfyuiNode', 'observabilityNode'],
         ollamaNode: ['switchyardNode', 'comfyuiNode', 'observabilityNode'],
+        llamacppNode: ['switchyardNode', 'comfyuiNode', 'observabilityNode'],
         ramalamaNode: ['switchyardNode', 'comfyuiNode', 'observabilityNode'],
         comfyuiNode: ['switchyardNode', 'vectorcraftNode', 'artcraftNode', 'harnessNode', 'observabilityNode'],
         audioVoiceNode: ['switchyardNode', 'harnessNode', 'observabilityNode'],
@@ -2097,6 +2118,23 @@ export default function RoutingEditor() {
                 </div>
               </div>
               <span className="text-[10px] text-gray-400 group-hover:text-purple-400">+ Add</span>
+            </div>
+
+            {/* llama.cpp Server */}
+            <div
+              className="p-2.5 mb-2 border border-lime-500/80 bg-lime-950/20 rounded-sm cursor-grab hover:bg-lime-900/30 transition flex items-center justify-between group"
+              onDragStart={(e) => onDragStart(e, 'llamacppNode')}
+              onClick={() => addNode('llamacppNode')}
+              draggable
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-lg">⚙️</span>
+                <div>
+                  <div className="font-semibold text-xs text-lime-300 group-hover:text-lime-200">llama.cpp Server</div>
+                  <div className="text-[10px] text-gray-400 font-mono">:8081 • GGUF llama-server</div>
+                </div>
+              </div>
+              <span className="text-[10px] text-gray-400 group-hover:text-lime-400">+ Add</span>
             </div>
 
             {/* RamaLama */}
@@ -2931,6 +2969,7 @@ export default function RoutingEditor() {
                  if (n.type === 'vllmNode') return '#06b6d4';
                  if (n.type === 'sglangNode') return '#10b981';
                  if (n.type === 'ollamaNode') return '#c084fc';
+                 if (n.type === 'llamacppNode') return '#a3e635';
                  if (n.type === 'ramalamaNode') return '#fb923c';
                  if (n.type === 'comfyuiNode') return '#e879f9';
                  if (n.type === 'audioVoiceNode') return '#22d3ee';
@@ -4251,7 +4290,7 @@ export default function RoutingEditor() {
                     </div>
                   )}
 
-                  {(node.type === 'lemonadeNode' || node.type === 'vllmNode' || node.type === 'sglangNode' || node.type === 'ollamaNode' || node.type === 'ramalamaNode') && (
+                  {(node.type === 'lemonadeNode' || node.type === 'vllmNode' || node.type === 'sglangNode' || node.type === 'ollamaNode' || node.type === 'llamacppNode' || node.type === 'ramalamaNode') && (
                     <div className="space-y-4">
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Local Server Endpoint</label>

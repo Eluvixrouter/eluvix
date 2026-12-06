@@ -4,6 +4,17 @@ Track every architectural milestone, hardware optimization, security hardening t
 
 ---
 
+## v1.0.24 — Grace Hopper Hardware Co-Design, ETTC Routing, Radix Prefix Affinity, llama.cpp & MCP `2025-06-18` *(December 2026)*
+
+- **ETTC Latency Prediction & `` `<think>` `` Normalization (`@eluvix/router-core/ettc`)**: Added EWMA Expected Time-to-Completion modeling across TTFT, decode throughput, and reasoning-token amplification (`X-Eluvix-ETTC-MS`), plus automatic `reasoning_effort: "none"` normalization to `chat_template_kwargs.enable_thinking = false`.
+- **Block-Boundary Prefix-Cache Radix Router (`@eluvix/router-core/prefix-radix`)**: Added a 64-token (`256`-char) `PrefixRadixTree` fallback under `switchyard.kvPrefixAffinity`, emitting `X-Eluvix-KV-Radix-Hit-Ratio` when warm partial-prefix branches promote local GPU workers.
+- **Zero-VRAM `.safetensors` Checkpoint Inspector (`POST /api/v1/vllm/inspect-checkpoint`)**: Added admin-gated header-only checkpoint inspection (`@eluvix/router-core/safetensors-inspector`) across Next.js and `DesktopRouterServer`, reporting per-dtype/component footprints and `--cpu-offload-params` + `block_size: 64` recommendations.
+- **First-Class `llama.cpp` Upstream & `LlamaCppNode`**: Added `@eluvix/router-core/llamacpp`, `/slots` & `/props` discovery, Visual Editor + compiler/decompiler/diagnostics support, interactive Mockup card, and Desktop engine selector.
+- **ARM64 `64K` `block_size: 64`, `FSOffloadingSpec` GDS & Host Shmem/Power Telemetry**: Extended `vllm-offload.ts` and `vram-arbiter.ts` with `eluvix_host_shmem_mib`, `eluvix_host_mem_available_mib`, and `eluvix_gpu_power_watts` Prometheus gauges plus `/overlay` mount warnings.
+- **Neural Classifier Sidecar (`promptGuard.neuralClassifier`)**: Integrated optional `Qwen3Guard-Gen-4B` / `Llama-Guard` input & response screening into `SemanticGuardNode` and router execution (`X-Eluvix-Neural-Guard`).
+- **Unified Socket-Pinned DNS Fetch & Zero Turbopack Warnings**: Pinned single-lookup DNS sockets in `pinned-fetch.ts` with same-origin redirect guards, eliminated all 16 Next.js 16.4 Turbopack tracing warnings, and wired `doc-claims-check.mjs` into CI.
+- **Bidirectional MCP `2025-06-18`**: Added `resources/templates/list` (`eluvix://route-explain/{prompt}`), expanded `resources/read` (`eluvix://telemetry/cluster`, `eluvix://observability/spend`, redacted `eluvix://config/topology`), and added `buildMcpSamplingRequest`.
+
 ## v1.0.23 — Tokenomics Mitigation Framing & Deployment Hardening *(November 23, 2026)*
 
 - **Tokenomics mitigation framing**: the docs, website, and README now frame local-first routing as tokenomics mitigation — local sovereign engines cost `$0.00` by default, so routing locally is the cost control.

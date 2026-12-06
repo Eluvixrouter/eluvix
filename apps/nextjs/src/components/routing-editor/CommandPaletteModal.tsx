@@ -18,6 +18,7 @@ export const PALETTE_NODE_CATALOG: PaletteNodeSpec[] = [
   { type: 'lemonadeNode', title: 'Lemonade Engine', subtitle: 'Local NPU / GPU Server (:13305)', icon: '🍋', category: 'Local Engine', keywords: 'amd ryzen npu flm gguf fast local' },
   { type: 'ramalamaNode', title: 'RamaLama OCI Engine', subtitle: 'Rootless Podman / Docker Container (:8080)', icon: '🦙', category: 'Local Engine', keywords: 'containers oci llama.cpp vllm mlx selinux airgap' },
   { type: 'ollamaNode', title: 'Ollama Engine', subtitle: 'Local Model Runner (:11434)', icon: '🦙', category: 'Local Engine', keywords: 'gguf llama qwen llava vision local' },
+  { type: 'llamacppNode', title: 'llama.cpp Server', subtitle: 'GGUF Continuous Batching & Slots (:8081)', icon: '⚙️', category: 'Local Engine', keywords: 'gguf llama-server flash attention cache-type speculative' },
   { type: 'vllmNode', title: 'vLLM Engine', subtitle: 'PagedAttention GPU Server (:8000)', icon: '⚡', category: 'Local Engine', keywords: 'cuda rocm speculative decoding nvfp4 fa3' },
   { type: 'sglangNode', title: 'SGLang Engine', subtitle: 'RadixAttention & Mooncake RDMA (:30000)', icon: '🚀', category: 'Local Engine', keywords: 'disaggregated prefill decode kv cache blackwell' },
   { type: 'comfyuiNode', title: 'ComfyUI Media DAG Engine', subtitle: 'Flux.1 / SDXL / Wan 2.1 Video / Hunyuan3D (:8188)', icon: '🎬', category: 'Media Synthesis', keywords: 'diffusion image video 3d mesh glb artcraft' },

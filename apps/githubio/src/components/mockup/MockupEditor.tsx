@@ -364,6 +364,20 @@ export function MockupEditor() {
               </div>
 
               <div
+                onClick={() => handleAddNode('llamacppNode', 'llama.cpp Server')}
+                className="p-2 border border-lime-500/60 bg-lime-950/20 hover:bg-lime-900/30 rounded-lg cursor-pointer transition flex items-center justify-between group"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="text-base">⚙️</span>
+                  <div>
+                    <div className="font-semibold text-xs text-lime-300">llama.cpp Server</div>
+                    <div className="text-[9px] text-slate-400 font-mono">:8081 • GGUF Slots</div>
+                  </div>
+                </div>
+                <span className="text-[10px] text-slate-400 group-hover:text-lime-400 font-mono font-bold">+ Add</span>
+              </div>
+
+              <div
                 onClick={() => handleAddNode('ramalamaNode', 'RamaLama Engine')}
                 className="p-2 border border-orange-500/60 bg-orange-950/20 hover:bg-orange-900/30 rounded-lg cursor-pointer transition flex items-center justify-between group"
               >
@@ -777,6 +791,27 @@ export function MockupEditor() {
                     </div>
                   )}
 
+                  {node.type === 'llamacppNode' && (
+                    <div className="bg-gray-900 border-2 border-lime-500 rounded-lg p-3 w-72 shadow-2xl">
+                      <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-gray-800">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-lg">⚙️</span>
+                          <div>
+                            <div className="font-bold text-lime-400 text-xs">{node.data?.label || 'llama.cpp Server'}</div>
+                            <div className="text-[9px] text-gray-400 font-mono">{node.data?.endpoint || ':8081'}</div>
+                          </div>
+                        </div>
+                        <span className="text-[9px] bg-lime-500/20 text-lime-300 px-1 py-0.2 rounded-sm font-mono font-bold">
+                          SLOTS {node.data?.llamacpp?.parallelSlots || 4}
+                        </span>
+                      </div>
+                      <div className="text-[10px] font-mono text-slate-300">
+                        Model: <strong className="text-lime-300">{node.data?.selectedModel || '*'}</strong>
+                        <div className="text-[9px] text-emerald-400 mt-1">✓ FlashAttn + Q8_0 KV ($0)</div>
+                      </div>
+                    </div>
+                  )}
+
                   {node.type === 'ramalamaNode' && (
                     <div className="bg-gray-900 border-2 border-orange-500 rounded-lg p-3 w-72 shadow-2xl">
                       <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-gray-800">
@@ -981,7 +1016,7 @@ export function MockupEditor() {
                   )}
 
                   {/* Fallback for other node types */}
-                  {!['privacyGuardNode', 'semanticGuardNode', 'switchyardNode', 'speculativeCascadeNode', 'lemonadeNode', 'ollamaNode', 'ramalamaNode', 'comfyuiNode', 'audioVoiceNode', 'vllmNode', 'antigravityNode', 'claudeCodeNode', 'observabilityNode', 'paperclipBridgeNode', 'inputNode'].includes(node.type) && (
+                  {!['privacyGuardNode', 'semanticGuardNode', 'switchyardNode', 'speculativeCascadeNode', 'lemonadeNode', 'ollamaNode', 'llamacppNode', 'ramalamaNode', 'comfyuiNode', 'audioVoiceNode', 'vllmNode', 'antigravityNode', 'claudeCodeNode', 'observabilityNode', 'paperclipBridgeNode', 'inputNode'].includes(node.type) && (
                     <div className="bg-gray-900 border-2 border-slate-700 rounded-lg p-3 w-64 shadow-xl">
                       <div className="font-bold text-xs text-white">{node.data?.label || node.type}</div>
                       <div className="text-[10px] font-mono text-slate-400">{node.type}</div>

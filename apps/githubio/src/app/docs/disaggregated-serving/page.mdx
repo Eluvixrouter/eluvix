@@ -54,10 +54,10 @@ vllm serve meta-llama/Llama-3.3-70B-Instruct \
   --kv-transfer-config '{"kv_connector":"NixlConnector","kv_role":"kv_consumer","kv_buffer_device":"mlx5_0"}' \
   --tensor-parallel-size 4 --port 8001
 
-# 3. Alternative: Single-Node / Multi-Tier HBM -> Host RAM -> NVRAM KV Spill (vLLM v0.14+ / V1)
+# 3. Alternative: Single-Node / Multi-Tier HBM -> Host RAM (/dev/shm) -> NVMe O_DIRECT KV Spill (vLLM v0.14+ / V1)
 vllm serve meta-llama/Llama-3.3-70B-Instruct \
   --gpu-memory-utilization 0.90 \
-  --kv-transfer-config '{"kv_connector":"OffloadingConnector","kv_role":"kv_both","kv_connector_extra_config":{"spec_name":"TieringOffloadingSpec","cpu_bytes_to_use":34359738368,"secondary_tiers":["STORAGE"]}}'
+  --kv-transfer-config '{"kv_connector":"OffloadingConnector","kv_role":"kv_both","kv_connector_extra_config":{"spec_name":"TieringOffloadingSpec","cpu_bytes_to_use":34359738368,"eviction_policy":"lru","secondary_tiers":[{"type":"fs","root_dir":"/mnt/nvme/vllm-kv","n_read_threads":16,"n_write_threads":16}]}}'
 ```
 
 > **Note on Connector Alignment**: When enabling both Disaggregated Serving and HBM + NVRAM KV Offloading on the same `vllmNode`, align `disaggregation.kvConnector` (`NixlConnector`, `OffloadingConnector`, or `LMCacheConnectorV1`) with `vllmOffload.kvOffload.connector` so `--kv-transfer-config` does not collide. The **Eluvix Visual Node Routing Editor** diagnostics check (`VLLM_OFFLOAD_CONFLICT`) offers a one-click fix when connectors diverge.

@@ -47,7 +47,7 @@ function stubUpstream(id: string, model = 'test-model') {
     id,
     name: id,
     type: 'ollama' as const,
-    endpoint: `http://localhost:11434-${id}`,
+    endpoint: `http://127.0.0.1:11434/${id}`,
     priority: 10,
     models: [model, '*'],
   };
@@ -569,7 +569,7 @@ describe('L-A6: temperature / max_tokens must be clamped', () => {
           id: 'cloud',
           name: 'cloud',
           type: 'openai-compatible',
-          endpoint: 'https://api.example.com/v1',
+          endpoint: 'https://93.184.216.34/v1',
           priority: 10,
           models: ['test-model'],
         } as any,

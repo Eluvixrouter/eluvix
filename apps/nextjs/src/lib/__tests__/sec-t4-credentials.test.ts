@@ -127,6 +127,7 @@ describe('login throttling (L-3)', () => {
 
 describe('config API redaction + save-back preservation (M-29)', () => {
   it('GET /api/v1/config returns apiKeyConfigured flags, never the keys', async () => {
+    const opKey = core.createNamedApiKey({ label: 'm29-op', userId: 'm29-op', role: 'operator' }).key;
     const base = JSON.parse(JSON.stringify(libRouter.getConfig()));
     base.upstreams = [
       {
@@ -142,7 +143,15 @@ describe('config API redaction + save-back preservation (M-29)', () => {
     base.memory = { ...(base.memory || {}), provider: 'mem0', apiKey: 'mem0-secret-key' };
     libRouter.saveConfig(base);
 
-    const res = await configRoute.GET(new Request('http://localhost:3000/api/v1/config'));
+    const unauthRes = await configRoute.GET(new Request('http://localhost:3000/api/v1/config'));
+    expect(unauthRes.status).toBe(401);
+
+    const res = await configRoute.GET(
+      new Request('http://localhost:3000/api/v1/config', {
+        headers: { Authorization: `Bearer ${opKey}` }
+      })
+    );
+    expect(res.status).toBe(200);
     const data = await res.json();
     const serialized = JSON.stringify(data);
     expect(serialized).not.toContain('sk-secret-upstream-key');
@@ -158,17 +167,21 @@ describe('config API redaction + save-back preservation (M-29)', () => {
   });
 
   it('POSTing the redacted config back preserves the stored keys; posting a new key replaces it', async () => {
-    const getRes = await configRoute.GET(new Request('http://localhost:3000/api/v1/config'));
+    const opKey = core.createNamedApiKey({ label: 'm29-op-post', userId: 'm29-op-post', role: 'operator' }).key;
+    const authHeaders = { Authorization: `Bearer ${opKey}` };
+    const getRes = await configRoute.GET(
+      new Request('http://localhost:3000/api/v1/config', { headers: authHeaders })
+    );
     const redacted = await getRes.json();
 
-    const postRes = await configRoute.POST(jsonReq('/api/v1/config', redacted));
+    const postRes = await configRoute.POST(jsonReq('/api/v1/config', redacted, authHeaders));
     expect(postRes.status).toBe(200);
     expect(libRouter.getConfig().upstreams.find(u => u.id === 'billama-cloud')?.apiKey).toBe('sk-secret-upstream-key');
     expect((libRouter.getConfig() as any).memory?.apiKey).toBe('mem0-secret-key');
 
     const withNewKey = JSON.parse(JSON.stringify(redacted));
     withNewKey.upstreams.find((u: any) => u.id === 'billama-cloud').apiKey = 'sk-rotated-key';
-    const rotateRes = await configRoute.POST(jsonReq('/api/v1/config', withNewKey));
+    const rotateRes = await configRoute.POST(jsonReq('/api/v1/config', withNewKey, authHeaders));
     expect(rotateRes.status).toBe(200);
     expect(libRouter.getConfig().upstreams.find(u => u.id === 'billama-cloud')?.apiKey).toBe('sk-rotated-key');
   });

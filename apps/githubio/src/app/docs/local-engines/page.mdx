@@ -9,8 +9,9 @@ Eluvix is built to orchestrate and harness local hardware, providing deep integr
 Eluvix connects out-of-the-box with:
 
 1. **Ollama**: Seamless discovery of GGUF models served on `http://127.0.0.1:11434`.
-2. **RamaLama**: Rootless OCI container inference via Podman or Docker on `http://127.0.0.1:8080`, supporting `ollama://`, `hf://`, and `oci://` model URIs, `--rag` OCI artifacts, `--selinux=true`, `--network=none` air-gapping, and systemd Podman Quadlet `.container` unit generation.
-3. **vLLM (with `recipes.vllm.ai` Integration)**: High-throughput distributed serving with PagedAttention on `http://127.0.0.1:8000` (NVIDIA CUDA, AMD ROCm, Intel Arc/Xeon, or Apple Silicon) with automated `recipes.vllm.ai` hardware-tuned launch commands and Docker Compose overrides.
+2. **llama.cpp (`llama-server`)**: First-class native GGUF inference on `http://127.0.0.1:8081` with `/slots` queue & KV occupancy scraping, `/props` model metadata discovery, `-np` parallel slots, `-fa on` Flash Attention, `--cache-type-k`/`--cache-type-v` quantization, and `-md` speculative draft decoding.
+3. **RamaLama**: Rootless OCI container inference via Podman or Docker on `http://127.0.0.1:8080`, supporting `ollama://`, `hf://`, and `oci://` model URIs, `--rag` OCI artifacts, `--selinux=true`, `--network=none` air-gapping, and systemd Podman Quadlet `.container` unit generation.
+4. **vLLM (with `recipes.vllm.ai` Integration)**: High-throughput distributed serving with PagedAttention on `http://127.0.0.1:8000` (NVIDIA CUDA, AMD ROCm, Intel Arc/Xeon, or Apple Silicon) with automated `recipes.vllm.ai` hardware-tuned launch commands, `64K` ARM64 page-aligned `block_size: 64`, `FSOffloadingSpec` (`cuFile` GDS), Zero-VRAM `.safetensors` checkpoint inspection, and Docker Compose overrides.
 
 ---
 
@@ -29,27 +30,27 @@ Because vLLM does not treat NVMe/NVRAM block storage as byte-addressable GPU VRA
 
 | Offload Mode | vLLM Mechanism | Generated Flags / Artifacts | Best For |
 | :--- | :--- | :--- | :--- |
-| **Tiered KV Cache (v0.14+ / V1)** | `OffloadingConnector` + `TieringOffloadingSpec` | `--gpu-memory-utilization`, `--kv-transfer-config` (`cpu_bytes_to_use`, `secondary_tiers: ["STORAGE"]`), NVRAM host mount | Long-context & prefix KV spill from HBM &rarr; RAM &rarr; NVMe/NVRAM |
-| **LMCache v1 NVMe Persistence** | `LMCacheConnectorV1` + `LMCACHE_CONFIG_FILE` | `--kv-transfer-config`, generated `lmcache_config.yaml` (`chunk_size`, `local_disk`, `max_local_disk_size`), `:ro` config mount | Persistent shared prefix cache across restarts on NVMe/NVRAM |
-| **Weight Offload (UVA / CXL)** | Zero-copy Unified Virtual Addressing | `--cpu-offload-gb <N>` | Models larger than HBM when CXL/NVRAM is exposed as system RAM |
-| **Weight Offload (Async Prefetch)** | Async layerwise streaming | `--offload-backend prefetch --offload-group-size <G> --offload-num-in-group <K> --offload-prefetch-step <S>` | Overlapping weight fetches from host/NVRAM ahead of compute |
+| **Tiered KV Cache (v0.14+ / V1)** | `OffloadingConnector` + `TieringOffloadingSpec` / `CPUOffloadingSpec` / `FSOffloadingSpec` | `--gpu-memory-utilization`, `--kv-transfer-config` (`cpu_bytes_to_use`, `block_size: 64` for ARM64 `64K`, `fs_backend: "gds"`), NVRAM host mount | Long-context & prefix KV spill from HBM &rarr; `/dev/shm` RAM &rarr; NVMe/NVRAM (or `cuFile` GDS) |
+| **LMCache v1 NVMe Persistence** | `LMCacheConnectorV1` + `LMCACHE_CONFIG_FILE` | `--kv-transfer-config`, generated `lmcache_config.yaml` (`chunk_size`, `local_disk`, `use_odirect: true`), `:ro` config mount | Persistent shared prefix cache across restarts on NVMe/NVRAM |
+| **Weight Offload (UVA / CXL)** | Zero-copy Unified Virtual Addressing | `--cpu-offload-gb <N>` (optional `--cpu-offload-params experts`) | Models larger than HBM when NVLink-C2C / CXL is exposed as system RAM |
+| **Weight Offload (Async Prefetch)** | Async layerwise streaming | `--offload-backend prefetch --offload-group-size <G> --offload-num-in-group <K> --offload-prefetch-step <S>` (`S >= 1`) | Overlapping weight fetches from host/NVRAM ahead of compute |
 
 When enabled, the **Eluvix Visual Node Routing Editor** compiler generates `vllm-offload.sh`, `lmcache_config.yaml` (when `LMCacheConnectorV1` is active), and merges sanitized flags cleanly onto any `recipes.vllm.ai` launch command and `docker-compose.vllm-recipe.yml` override:
 
 ```bash
-# 1. Native Tiered KV Cache Offloading (HBM -> 32 GiB Pinned RAM -> NVMe/Storage)
+# 1. Native Tiered KV Cache Offloading (HBM -> 32 GiB /dev/shm RAM -> NVMe O_DIRECT Filesystem)
 vllm serve <model_name> \
   --gpu-memory-utilization 0.90 \
-  --kv-transfer-config '{"kv_connector":"OffloadingConnector","kv_role":"kv_both","kv_connector_extra_config":{"spec_name":"TieringOffloadingSpec","cpu_bytes_to_use":34359738368,"secondary_tiers":["STORAGE"]}}'
+  --kv-transfer-config '{"kv_connector":"OffloadingConnector","kv_role":"kv_both","kv_connector_extra_config":{"spec_name":"TieringOffloadingSpec","cpu_bytes_to_use":34359738368,"eviction_policy":"lru","secondary_tiers":[{"type":"fs","root_dir":"/mnt/nvme/vllm-kv","n_read_threads":16,"n_write_threads":16}]}}'
 
-# 2. LMCache v1 NVMe Disk Offloading (with generated lmcache_config.yaml)
+# 2. LMCache v1 NVMe Disk Offloading (with generated lmcache_config.yaml + O_DIRECT)
 export LMCACHE_CONFIG_FILE=./lmcache_config.yaml
 vllm serve <model_name> \
   --gpu-memory-utilization 0.90 \
   --kv-transfer-config '{"kv_connector":"LMCacheConnectorV1","kv_role":"kv_both"}'
 
-# 3. Model Weight Offloading (UVA / CXL vs Async Layerwise Prefetch)
-vllm serve <model_name> --gpu-memory-utilization 0.90 --cpu-offload-gb 32
+# 3. Model Weight Offloading (UVA / CXL / NVLink-C2C vs Async Layerwise Prefetch)
+vllm serve <model_name> --gpu-memory-utilization 0.90 --cpu-offload-gb 32 --cpu-offload-params experts
 vllm serve <model_name> --gpu-memory-utilization 0.90 \
   --offload-backend prefetch --offload-group-size 4 --offload-num-in-group 2 --offload-prefetch-step 1
 ```
@@ -86,7 +87,7 @@ Single-workstation GPUs (`16 GB`–`24 GB` VRAM) frequently run both local LLMs 
 
 Eluvix includes a discovery API at `/api/v1/detect-models`:
 
-- It actively probes standard local ports (`11434` for Ollama, `8080` for RamaLama, `8000` for vLLM, `8188` for ComfyUI, `1933` for OpenViking, `8790` for TrueForge) with unified SSRF/cloud-metadata protection.
+- It actively probes standard local ports (`11434` for Ollama, `8081` for `llama.cpp`, `8080` for RamaLama, `8000` for vLLM, `8188` for ComfyUI, `1933` for OpenViking, `8790` for TrueForge) with unified SSRF/cloud-metadata protection.
 - It queries each engine's model list and tags discovered models with inferred capabilities (`vision`, `code`, `chat`, `image-gen`).
 - Discovered models appear automatically as selectable targets in the **Eluvix Visual Node Routing Editor**.
 

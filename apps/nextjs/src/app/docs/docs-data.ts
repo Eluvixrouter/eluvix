@@ -159,17 +159,18 @@ pnpm dev`,
           table: {
             headers: ['Node Type', 'Identifier', 'Key Parameters'],
             rows: [
-              ['Router', 'switchyardNode', 'Strategy (including thompson-bandit), modality-aware mediaIntentRouting, spillover ms, maxCostPerRequest, 24h maxDailySpendUsd & budgetExhaustedAction'],
+              ['Router', 'switchyardNode', 'Strategy (including thompson-bandit), ETTC latency prediction (ettcRouting), Radix partial KV prefix affinity, modality-aware mediaIntentRouting, spillover ms, maxCostPerRequest, 24h maxDailySpendUsd'],
               ['Speculative Cascade', 'speculativeCascadeNode', 'Buffer-verify $0.00 local #draft -> #verifier escalation, confidenceThreshold, JSON/code validators, and async #shadow-student SFT/DPO distillation'],
               ['Task Router', 'taskRouterNode', 'Dynamic intent handles (#intent-code, #intent-reasoning, #intent-fast)'],
               ['RamaLama Container', 'ramalamaNode', 'Rootless OCI / Podman runtime (:8080), OCI/HF/Ollama URI, --rag OCI artifact, SELinux & airgap --network=none, Quadlet .container export'],
+              ['llama.cpp Server', 'llamacppNode', 'Local GGUF llama-server (:8081), parallel slots (-np), Flash Attention (-fa on), quantized KV cache (q8_0/q4_0), speculative draft (-md)'],
               ['ComfyUI Synthesis', 'comfyuiNode', 'Local diffusion & 3D mesh DAG engine (:8188), workflowPreset (flux-txt2img, sdxl-txt2img, wan21-txt2vid, hunyuan3d-mesh), VRAM policy, LLM prompt enhancer'],
               ['Sovereign Audio & Voice', 'audioVoiceNode', 'Headless Speech-to-Text (:8005 Speaches / Whisper.cpp) + Text-to-Speech (:8880 Kokoro / Piper) for /api/v1/audio/*'],
               ['Knowledge Base (RAG)', 'knowledgeBaseNode', 'Backend (lightrag, openviking-resources, qdrant, sqlite-fts), collectionUri, topK, retrievalMode'],
               ['Semantic Cache', 'semanticCacheNode', 'Backend (sqlite-fts, qdrant), similarityThreshold, ttlSeconds, hit/miss handles'],
               ['Upstream', 'modelGatewayNode / local / cloud', 'Endpoint URL, API key, model family (including Gemini 4 Carbon), context window, priority'],
               ['Privacy Guard', 'privacyGuardNode', 'Redaction style (token, asterisk, hash), entity filters, whitelist'],
-              ['Semantic Guard', 'semanticGuardNode', 'Classifier model, sensitivity slider (0.50-0.99), action (block, strip, divert)'],
+              ['Semantic Guard', 'semanticGuardNode', 'Heuristic DeBERTa-v3/MiniLM vectors, optional neuralClassifier sidecar (Qwen3Guard-Gen-4B / Llama-Guard) with failClosed & checkOutput, sensitivity slider (0.50-0.99), action (block, strip, divert, warn)'],
               ['Agent Harness', 'harnessNode', 'Runtime (trueforge, openhands, mastra, letta, a2a, opencode, acp, hermes), approval policy'],
               ['Execution Sandbox', 'sandboxNode', 'Runtime (docker-exec, opensandbox, e2b), memoryLimitMb, networkPolicy, autoCleanup'],
               ['Consensus / Judge', 'consensusNode', 'Mode (judge, majority-vote, fastest-first), candidateCount, judgeModel, rubric'],
@@ -543,7 +544,7 @@ curl -k -X POST https://127.0.0.1:3588/api/v1/memory \\
       subsections: [
         {
           title: 'Eluvix Native MCP Server (/api/v1/mcp & eluvix-mcp)',
-          body: 'Connect any MCP client over Streamable-HTTP (POST /api/v1/mcp with an mcp-scoped Bearer/x-api-key credential; GET returns discovery metadata, while GET with Accept: text/event-stream and DELETE return 405 Allow: POST) or local stdio (agy-node / node <checkout>/packages/router-core/dist/mcp-stdio.js --user <userId>, or eluvix-mcp --user <userId> once linked globally; do not use npx eluvix-mcp since @eluvix/router-core is not published to npm). The stdio server negotiates MCP protocol versions (2025-06-18, 2025-03-26, 2024-11-05), emits initialize instructions, caches config.json by mtimeMs, handles concurrent requests and notifications/cancelled, exits cleanly on EPIPE, and optionally bridges to a live :3588 gateway via --remote <url> --fallback-local. Exposes 17 annotated tools: eluvix_route_chat, eluvix_generate_media (supports sandboxed output_path/output_dir & include_inline_image on local stdio), eluvix_transcribe_or_speak (supports local audio_path for transcribe & sandboxed output_path/output_dir for speak on stdio), eluvix_explain_route, eluvix_list_models, eluvix_privacy_scrub, eluvix_embeddings, eluvix_rerank, eluvix_run_eval, eluvix_memory_query (supports external memory providers + builtin fallback), eluvix_memory_store, eluvix_multica_memory_store, eluvix_cluster_telemetry (user-scoped rolling spend), plus switchyard_capabilities, switchyard_classify_task, switchyard_explain_route, and switchyard_recommend_assignee — alongside 3 sanitized eluvix:// resources (eluvix://topology/upstreams, eluvix://telemetry/vram-arbiter, eluvix://telemetry/bandit-arms). Google Antigravity users can install the bundled plugin in plugins/eluvix/ via node scripts/install-antigravity-plugin.mjs; forwarding via agy CLI propagates ELUVIX_HOPS so nested x-eluvix-hops >= 2 loops are blocked. Multica and Paperclip agents share the same gated memory context (all memory writes pass the forced T5 gate: injection blocked fail-closed, PII redacted), and HTTP callers have allowLocalFileIo: false enforced.',
+          body: 'Connect any MCP client over Streamable-HTTP (POST /api/v1/mcp with an mcp-scoped Bearer/x-api-key credential; GET returns discovery metadata, while GET with Accept: text/event-stream and DELETE return 405 Allow: POST) or local stdio (agy-node / node <checkout>/packages/router-core/dist/mcp-stdio.js --user <userId>, or eluvix-mcp --user <userId> once linked globally; do not use npx eluvix-mcp since @eluvix/router-core is not published to npm). The stdio server negotiates MCP protocol versions (2025-06-18, 2025-03-26, 2024-11-05), emits initialize instructions, caches config.json by mtimeMs, handles concurrent requests and notifications/cancelled, exits cleanly on EPIPE, and optionally bridges to a live :3588 gateway via --remote <url> --fallback-local. Exposes 17 annotated tools: eluvix_route_chat, eluvix_generate_media (supports sandboxed output_path/output_dir & include_inline_image on local stdio), eluvix_transcribe_or_speak (supports local audio_path for transcribe & sandboxed output_path/output_dir for speak on stdio), eluvix_explain_route, eluvix_list_models, eluvix_privacy_scrub, eluvix_embeddings, eluvix_rerank, eluvix_run_eval, eluvix_memory_query (supports external memory providers + builtin fallback), eluvix_memory_store, eluvix_multica_memory_store, eluvix_cluster_telemetry (user-scoped rolling spend), plus switchyard_capabilities, switchyard_classify_task, switchyard_explain_route, and switchyard_recommend_assignee — alongside 6 sanitized eluvix:// resources (eluvix://topology/upstreams, eluvix://telemetry/vram-arbiter, eluvix://telemetry/bandit-arms, eluvix://telemetry/cluster, eluvix://observability/spend, eluvix://config/topology), resource template resources/templates/list (eluvix://route-explain/{prompt}), and MCP 2025-06-18 sampling/createMessage builders. Google Antigravity users can install the bundled plugin in plugins/eluvix/ via node scripts/install-antigravity-plugin.mjs; forwarding via agy CLI propagates ELUVIX_HOPS so nested x-eluvix-hops >= 2 loops are blocked. Multica and Paperclip agents share the same gated memory context (all memory writes pass the forced T5 gate: injection blocked fail-closed, PII redacted), and HTTP callers have allowLocalFileIo: false enforced.',
         },
         {
           title: 'Built-in Native Tools',
@@ -789,17 +790,17 @@ ramalama serve --port 8080 --network=none --selinux=true ollama://qwen2.5-coder:
           body: 'Select any model from the 567+ recipes.vllm.ai catalog inside the vLLM Engine node or resolve via POST /api/v1/vllm/recipes/resolve (GET /api/v1/vllm/recipes lists models and taxonomy). Eluvix auto-maps detectGpuHardware() to hardware profiles (h100, h200, b200, rtx_4090, rtx_5090, mi300x, apple_64gb, xeon6), extracts min VRAM and quantized model IDs, generates hardened vllm-recipe.sh scripts, and writes docker/runtime-config/docker-compose.vllm-recipe.yml (with build: !reset null, ipc: host, and named volume vllm_hf_cache) so Docker Compose launches the real hardware-tuned vLLM image.',
         },
         {
-          title: 'vLLM HBM + NVRAM Offloading (Tiered KV Cache & Weight Offloading)',
-          body: 'Configure vLLM across GPU HBM and host RAM / NVMe / NVRAM / CXL tiers directly inside the vLLM Engine card ("HBM + NVRAM Offload") or via upstream.vllmOffload. Supports native vLLM v0.14+ / V1 TieringOffloadingSpec (OffloadingConnector spilling evicted KV blocks from HBM through a pinned host RAM buffer to STORAGE/NVRAM), LMCacheConnectorV1 with generated lmcache_config.yaml (LMCACHE_CONFIG_FILE), Zero-Copy UVA weight offloading (--cpu-offload-gb) for CXL/NVRAM-as-RAM, and async layerwise weight prefetching (--offload-backend prefetch --offload-group-size --offload-num-in-group --offload-prefetch-step). Composes seamlessly with recipes.vllm.ai and emits vllm-offload.sh, lmcache_config.yaml, and Docker Compose volume overrides.',
+          title: 'vLLM HBM + NVRAM Offloading (Tiered KV Cache, 64K Page Alignment & Checkpoint Inspector)',
+          body: 'Configure vLLM across GPU HBM and host RAM / NVMe / NVRAM / CXL tiers directly inside the vLLM Engine card ("HBM + NVRAM Offload") or via upstream.vllmOffload. Supports native vLLM v0.14+ / V1 TieringOffloadingSpec, CPUOffloadingSpec (including ARM64 64 KiB page-aligned block_size: 64 via SharedOffloadRegion padding efficiency diagnostics), FSOffloadingSpec direct cuFile GPUDirect Storage (gdsBackend: "gds" | "posix"), LMCacheConnectorV1 with generated lmcache_config.yaml, Zero-Copy UVA weight offloading (--cpu-offload-gb), and async layerwise weight prefetching. Operators can also inspect any local Hugging Face checkpoint with zero RAM/VRAM loaded via POST /api/v1/vllm/inspect-checkpoint (reads only the 8-byte safetensors header length + JSON metadata and config.json) to size routed_experts, ple_ngram, and embed_lm_head weights before launching vLLM. Pair with llama.cpp (llamacppNode on :8081) for native GGUF inference with /slots queue telemetry and /props model discovery.',
           code: {
             language: 'bash',
-            content: `# Tiered KV Cache Offloading (HBM -> Host RAM -> NVRAM/Storage)
+            content: `# Tiered KV Cache Offloading (HBM -> Host RAM /dev/shm -> NVMe Filesystem)
 vllm serve <model_name> \\
   --gpu-memory-utilization 0.90 \\
-  --kv-transfer-config '{"kv_connector":"OffloadingConnector","kv_role":"kv_both","kv_connector_extra_config":{"spec_name":"TieringOffloadingSpec","cpu_bytes_to_use":34359738368,"secondary_tiers":["STORAGE"]}}'
+  --kv-transfer-config '{"kv_connector":"OffloadingConnector","kv_role":"kv_both","kv_connector_extra_config":{"spec_name":"TieringOffloadingSpec","cpu_bytes_to_use":34359738368,"eviction_policy":"lru","secondary_tiers":[{"type":"fs","root_dir":"/mnt/nvme/vllm-kv","n_read_threads":16,"n_write_threads":16}]}}'
 
-# Model Weight Offloading (UVA / CXL or Async Layerwise Prefetch)
-vllm serve <model_name> --gpu-memory-utilization 0.90 --cpu-offload-gb 32
+# Model Weight Offloading (UVA / CXL / NVLink-C2C or Async Layerwise Prefetch)
+vllm serve <model_name> --gpu-memory-utilization 0.90 --cpu-offload-gb 32 --cpu-offload-params experts
 vllm serve <model_name> --gpu-memory-utilization 0.90 --offload-backend prefetch --offload-group-size 4 --offload-num-in-group 2 --offload-prefetch-step 1`,
           },
         },
@@ -952,7 +953,7 @@ vllm serve <model_name> --gpu-memory-utilization 0.90 --offload-backend prefetch
             headers: ['Exporter', 'Protocol', 'Target'],
             rows: [
               ['Embedded SQLite', 'Native node:sqlite', 'Local persistent audit file (~/.local/share/eluvix/eluvix.db)'],
-              ['Prometheus', 'GET /api/v1/metrics (0.0.4)', 'Counters & gauges for requests, tokens, TTFT/ITL, 24h spend, circuit breakers, eluvix_vram_evictions_total, and eluvix_vram_active_workloads'],
+              ['Prometheus', 'GET /api/v1/metrics (0.0.4)', 'Counters & gauges for requests, tokens, TTFT/ITL, 24h spend, circuit breakers, eluvix_vram_evictions_total, eluvix_vram_active_workloads, eluvix_host_shmem_mib, eluvix_host_mem_available_mib, and eluvix_gpu_power_watts'],
               ['OpenTelemetry', 'OTLP/gRPC', 'Compatible with Datadog, Jaeger, Grafana Tempo'],
               ['Langfuse', 'HTTP REST', 'Prompt tracing and LLM lifecycle evaluation'],
             ],
@@ -972,7 +973,7 @@ vllm serve <model_name> --gpu-memory-utilization 0.90 --offload-backend prefetch
       subsections: [
         {
           title: 'Native Features & Full Wire-Protocol Parity',
-          body: 'The desktop daemon includes a native system tray icon with quick actions, GPU VRAM temperature gauges, automated OS boot launch, and full DesktopRouterServer parity across /v1/chat/completions, /v1/messages, /v1/responses, /v1/embeddings, /v1/audio/transcriptions, /v1/audio/speech, /v1/images/generations, /v1/mcp, /v1/evals/run, /v1/export (?format=chat|sft|dpo), /v1/distillation/vote, /v1/route-explain, /v1/observability (with dailyRollups and ?olderThanDays= pruning), /v1/keys, /v1/paperclip/health, full Paperclip companyIds/ceilings/hops enforcement, and unified cloud-metadata SSRF protection.',
+          body: 'The desktop daemon includes a native system tray icon with quick actions, GPU VRAM temperature gauges, automated OS boot launch, and full DesktopRouterServer parity across /v1/chat/completions, /v1/messages, /v1/responses, /v1/embeddings, /v1/audio/transcriptions, /v1/audio/speech, /v1/images/generations, /v1/mcp, /v1/evals/run, /v1/export (?format=chat|sft|dpo), /v1/distillation/vote, /v1/route-explain, /v1/observability (with dailyRollups and ?olderThanDays= pruning), /v1/vllm/inspect-checkpoint (admin-only zero-VRAM safetensors header inspector), /v1/keys, /v1/paperclip/health, llama.cpp (:8081) upstream support, full Paperclip companyIds/ceilings/hops enforcement, and unified cloud-metadata SSRF protection.',
         },
         {
           title: 'Split Desktop Tokens (chat vs admin)',

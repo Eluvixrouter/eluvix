@@ -217,6 +217,9 @@ Searches the `recipes.vllm.ai` catalog (`?q=<query>&provider=<provider>&limit=<n
 ### `POST /api/v1/vllm/recipes/resolve`
 Resolves a hardware-tuned launch configuration from `recipes.vllm.ai` (`{ "hfId": "<org>/<repo>", "hardware": "auto", "variant": "awq", "strategy": "single_node_tp", "features": ["reasoning"], "port": 8000, "applyToCompose": true, "offload": { "enabled": true, ... } }`) and returns the normalized `VllmRecipeConfig`, shell-safe `launchScript` (`vllm-recipe.sh`), `composeOverrideYaml` (`docker-compose.vllm-recipe.yml`), and optional `lmcacheConfigYaml` when `LMCacheConnectorV1` offloading is enabled.
 
+### `POST /api/v1/vllm/inspect-checkpoint`
+*(Admin required)* Zero-VRAM `.safetensors` header inspector. Reads only the 8-byte length prefix, JSON tensor headers, and `config.json` inside a local checkpoint directory (never loads tensor weights into RAM or VRAM) to return per-dtype footprints (`BF16`, `F8_E4M3`, `U8`), MoE component breakdowns (`routed_experts`, `ple_ngram`, `embed_lm_head`, `attn_shared_norms`), and recommended `--cpu-offload-params` and ARM64 `64K` `block_size: 64` flags.
+
 ---
 
 ## 4. Observability & Telemetry
@@ -272,7 +275,7 @@ Records human preference votes from Playground 2.0 A/B Arena (`{ prompt, chosen,
 ## 5b. Sovereign MCP Server & Golden Eval Suites
 
 ### `GET / POST / DELETE /api/v1/mcp`
-Native Model Context Protocol (`2025-06-18` / `2025-03-26` / `2024-11-05`) Streamable-HTTP JSON-RPC 2.0 endpoint (mirrored over local stdio via `agy-node` / `node <checkout>/packages/router-core/dist/mcp-stdio.js`, globally linked `eluvix-mcp`, or the `plugins/eluvix` Google Antigravity plugin). Exposes 17 annotated sovereign & Switchyard tools (`eluvix_route_chat`, `eluvix_generate_media`, `eluvix_transcribe_or_speak`, `eluvix_explain_route`, `eluvix_list_models`, `eluvix_privacy_scrub`, `eluvix_embeddings`, `eluvix_rerank`, `eluvix_run_eval`, `eluvix_memory_query`, `eluvix_memory_store`, `eluvix_multica_memory_store`, `eluvix_cluster_telemetry`, `switchyard_capabilities`, `switchyard_classify_task`, `switchyard_explain_route`, `switchyard_recommend_assignee`) and 3 redacted `eluvix://` resources (`eluvix://topology/upstreams`, `eluvix://telemetry/vram-arbiter`, `eluvix://telemetry/bandit-arms`) while enforcing `x-eluvix-hops` loop protection (`>= 2` rejected). `POST` requires the `mcp` scope and refuses readonly keys; plain `GET` returns discovery JSON, while `GET` with `Accept: text/event-stream` and `DELETE` return `405 Allow: POST`. Remote HTTP sessions enforce `allowLocalFileIo: false` (disabling local `output_path`/`output_dir`/`audio_path`).
+Native Model Context Protocol (`2025-06-18` / `2025-03-26` / `2024-11-05`) Streamable-HTTP JSON-RPC 2.0 endpoint (mirrored over local stdio via `agy-node` / `node <checkout>/packages/router-core/dist/mcp-stdio.js`, globally linked `eluvix-mcp`, or the `plugins/eluvix` Google Antigravity plugin). Exposes 17 annotated sovereign & Switchyard tools (`eluvix_route_chat`, `eluvix_generate_media`, `eluvix_transcribe_or_speak`, `eluvix_explain_route`, `eluvix_list_models`, `eluvix_privacy_scrub`, `eluvix_embeddings`, `eluvix_rerank`, `eluvix_run_eval`, `eluvix_memory_query`, `eluvix_memory_store`, `eluvix_multica_memory_store`, `eluvix_cluster_telemetry`, `switchyard_capabilities`, `switchyard_classify_task`, `switchyard_explain_route`, `switchyard_recommend_assignee`), 6 redacted `eluvix://` resources (`eluvix://topology/upstreams`, `eluvix://telemetry/vram-arbiter`, `eluvix://telemetry/bandit-arms`, `eluvix://telemetry/cluster`, `eluvix://observability/spend`, `eluvix://config/topology`), and MCP `2025-06-18` `resources/templates/list` (`eluvix://route-explain/{prompt}`) + `sampling/createMessage` builders while enforcing `x-eluvix-hops` loop protection (`>= 2` rejected). `POST` requires the `mcp` scope and refuses readonly keys; plain `GET` returns discovery JSON, while `GET` with `Accept: text/event-stream` and `DELETE` return `405 Allow: POST`. Remote HTTP sessions enforce `allowLocalFileIo: false` (disabling local `output_path`/`output_dir`/`audio_path`).
 
 ### `POST /api/v1/evals/run`
 Executes Golden Routing & Security Regression Eval Suites (including the built-in `paperclip-org-governance` suite; `mode: "dry-run"` for `\$0.00` deterministic routing/DLP/injection/Paperclip bias & `expectedStepTier` assertions, or `mode: "live"` for full upstream regex/judge verification; `readonly` keys are restricted to `dry-run` and `configOverride` upstreams are validated via `ssrf-guard`). Invalid `configOverride` values are rejected with `400` in both live and dry-run modes. Also runnable in CI/CD via `npx eluvix-eval run evals.json`.
@@ -515,6 +518,9 @@ SSRF-guarded live health probe validating `paperclipBaseUrl` against cloud IMDS 
 - `X-Eluvix-Paperclip-Priority`: Resolved issue priority (`critical`, `high`, `medium`, `low`).
 - `X-Eluvix-Paperclip-Bias`: Applied Switchyard routing bias tags (`tier-floor`, `tier-ceiling`, `prefer-local`, `local-only`, `budget-cascade`, `key-tier-ceiling`, `key-cost-ceiling`, `step:*`).
 - `X-Eluvix-Step-Tier`: Resolved intra-heartbeat trajectory step tier (`fast-local`, `code-specialist`, `heavy-reasoning`, `frontier-verified`) for agent tool-call loops.
+- `X-Eluvix-ETTC-MS`: Predicted Expected Time-to-Completion in milliseconds when Switchyard `ettcRouting` or ETTC telemetry is active.
+- `X-Eluvix-KV-Radix-Hit-Ratio`: Partial block-boundary radix prefix cache hit ratio (`0.25`–`1.0`) when `kvPrefixAffinity` matches a warm upstream prefix branch.
+- `X-Eluvix-Neural-Guard`: Verdict emitted by the external neural safety sidecar (`safe`, `controversial`, `warn`, `blocked`, `output-blocked`, `error-open`, `error-closed`).
 
 ---
 

@@ -38,7 +38,7 @@ export interface ProviderAgentConfig {
   nodeName?: string;
   publicIp?: string;
   engineUrl: string;
-  engineType: 'ollama' | 'vllm' | 'lemonade' | 'ramalama' | 'comfyui' | 'openai-compatible';
+  engineType: 'ollama' | 'vllm' | 'llamacpp' | 'lemonade' | 'ramalama' | 'comfyui' | 'openai-compatible';
   pricingMode: 'market' | 'floor';
   floorPriceIn?: number;
   floorPriceOut?: number;

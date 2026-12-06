@@ -900,7 +900,13 @@ function tokenizeCommandFallback(cmd: string): string[] {
  */
 export function extractVllmServeArgs(
   recipe: VllmRecipeConfig,
-  options?: { port?: number; host?: string; keepVllmServePrefix?: boolean; offload?: VllmOffloadConfig }
+  options?: {
+    port?: number;
+    host?: string;
+    keepVllmServePrefix?: boolean;
+    offload?: VllmOffloadConfig;
+    containerMode?: boolean;
+  }
 ): string[] {
   const port = sanitizePositiveInt(options?.port, 8000, 1, 65535);
   const host = sanitizeSafeIdentifier(options?.host || '0.0.0.0', '0.0.0.0');
@@ -946,7 +952,9 @@ export function extractVllmServeArgs(
   }
 
   const withOffload = isVllmOffloadActive(options?.offload)
-    ? mergeVllmOffloadArgs(filtered, options?.offload)
+    ? mergeVllmOffloadArgs(filtered, options?.offload, {
+        containerMode: options?.containerMode,
+      })
     : filtered;
 
   withOffload.push('--host', host, '--port', String(port));
@@ -978,6 +986,7 @@ export function extractVllmContainerCommandArgs(
     host: '0.0.0.0',
     keepVllmServePrefix: keepPrefix,
     offload: options?.offload,
+    containerMode: true,
   });
 }
 

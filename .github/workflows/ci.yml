@@ -103,6 +103,9 @@ jobs:
     - name: Check README test counts match inventory
       run: node scripts/check-readme-counts.mjs
 
+    - name: Check documentation claims match implementation
+      run: node scripts/doc-claims-check.mjs
+
     - name: Build GitHub Pages Documentation Site
       run: pnpm --filter githubio build
       env:

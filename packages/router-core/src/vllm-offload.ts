@@ -22,6 +22,11 @@ import {
 } from './shell-utils.js';
 
 export type VllmKvOffloadConnector = 'none' | 'OffloadingConnector' | 'LMCacheConnectorV1';
+export type VllmKvOffloadSpecName =
+  | 'TieringOffloadingSpec'
+  | 'CPUOffloadingSpec'
+  | 'FSOffloadingSpec';
+export type VllmKvEvictionPolicy = 'lru' | 'arc';
 export type VllmKvRole = 'kv_both' | 'kv_producer' | 'kv_consumer';
 export type VllmSecondaryTier = 'STORAGE' | 'NVRAM' | 'CXL';
 export type VllmWeightOffloadMode = 'none' | 'uva' | 'prefetch';
@@ -39,14 +44,21 @@ export interface VllmLmCacheConfig {
   chunkSize?: number;
   configFilePath?: string;
   saveDecodeCache?: boolean;
+  useOdirect?: boolean;
 }
 
 export interface VllmKvOffloadConfig {
   enabled?: boolean;
   connector?: VllmKvOffloadConnector;
+  specName?: VllmKvOffloadSpecName;
+  evictionPolicy?: VllmKvEvictionPolicy;
   kvRole?: VllmKvRole;
   cpuBytesToUseGb?: number;
+  blockSize?: number;
+  gdsBackend?: 'gds' | 'posix';
   secondaryTiers?: VllmSecondaryTier[];
+  fsReadThreads?: number;
+  fsWriteThreads?: number;
   lmcache?: VllmLmCacheConfig;
 }
 
@@ -56,6 +68,7 @@ export interface VllmWeightOffloadConfig {
   groupSize?: number;
   numInGroup?: number;
   prefetchStep?: number;
+  offloadParams?: string[];
 }
 
 export interface VllmOffloadConfig {
@@ -119,7 +132,8 @@ export const VLLM_OFFLOAD_PRESETS: Record<VllmOffloadPresetId, VllmOffloadPreset
           maxLocalCpuGb: 16,
           chunkSize: 256,
           configFilePath: './lmcache_config.yaml',
-          saveDecodeCache: true,
+          saveDecodeCache: false,
+          useOdirect: true,
         },
       },
       weightOffload: {
@@ -202,11 +216,18 @@ const VALID_KV_CONNECTORS = new Set<VllmKvOffloadConnector>([
   'OffloadingConnector',
   'LMCacheConnectorV1',
 ]);
+const VALID_KV_SPEC_NAMES = new Set<VllmKvOffloadSpecName>([
+  'TieringOffloadingSpec',
+  'CPUOffloadingSpec',
+  'FSOffloadingSpec',
+]);
+const VALID_EVICTION_POLICIES = new Set<VllmKvEvictionPolicy>(['lru', 'arc']);
 const VALID_KV_ROLES = new Set<VllmKvRole>(['kv_both', 'kv_producer', 'kv_consumer']);
 const VALID_SECONDARY_TIERS = new Set<VllmSecondaryTier>(['STORAGE', 'NVRAM', 'CXL']);
 const VALID_WEIGHT_MODES = new Set<VllmWeightOffloadMode>(['none', 'uva', 'prefetch']);
 const SAFE_ABS_POSIX_PATH_RE = /^\/[a-zA-Z0-9._\/-]+$/;
 const SAFE_DOCKER_IMAGE_RE = /^[a-zA-Z0-9][a-zA-Z0-9._:/@-]*$/;
+const SAFE_PARAM_SEGMENT_RE = /^[a-zA-Z0-9._-]+$/;
 
 const GIB_BYTES = 1024 * 1024 * 1024;
 
@@ -230,6 +251,38 @@ export function isVllmOffloadActive(
   cfg?: VllmOffloadConfig | null
 ): cfg is VllmOffloadConfig {
   return Boolean(cfg && cfg.enabled === true);
+}
+
+/**
+ * Computes SharedOffloadRegion page-alignment padding efficiency. On 64 KiB ARM64
+ * kernels (`CONFIG_ARM64_64K_PAGES`), `CPUOffloadingSpec` (`perRankRegion = true`)
+ * wastes `/dev/shm` capacity if a worker's KV block bytes drop below `65,536 B`.
+ */
+export function computeSharedOffloadPaddingEfficiency(params: {
+  workerKvBytesPerToken: number;
+  blockSize: number;
+  worldSize?: number;
+  pageSizeBytes?: number;
+  perRankRegion?: boolean;
+}): {
+  rawChunkBytes: number;
+  alignedChunkBytes: number;
+  paddingEfficiency: number;
+} {
+  const worldSize = Math.max(1, Math.floor(params.worldSize ?? 1));
+  const pageSize = Math.max(4096, Math.floor(params.pageSizeBytes ?? 65536));
+  const roundUp = (x: number) => Math.ceil(x / pageSize) * pageSize;
+  const rawWorker = Math.max(1, Math.floor(params.workerKvBytesPerToken * params.blockSize));
+  const rawTotal = rawWorker * worldSize;
+  const alignedChunkBytes = params.perRankRegion
+    ? worldSize * roundUp(rawWorker)
+    : roundUp(rawTotal);
+  const paddingEfficiency = alignedChunkBytes > 0 ? Number((rawTotal / alignedChunkBytes).toFixed(4)) : 0;
+  return {
+    rawChunkBytes: rawTotal,
+    alignedChunkBytes,
+    paddingEfficiency,
+  };
 }
 
 export function sanitizeGpuMemoryUtilization(
@@ -339,6 +392,36 @@ function sanitizeWeightMode(
     : fallback;
 }
 
+function sanitizeKvSpecName(
+  raw: unknown
+): VllmKvOffloadSpecName | undefined {
+  return typeof raw === 'string' && VALID_KV_SPEC_NAMES.has(raw as VllmKvOffloadSpecName)
+    ? (raw as VllmKvOffloadSpecName)
+    : undefined;
+}
+
+function sanitizeEvictionPolicy(
+  raw: unknown,
+  fallback: VllmKvEvictionPolicy = 'lru'
+): VllmKvEvictionPolicy {
+  return typeof raw === 'string' && VALID_EVICTION_POLICIES.has(raw as VllmKvEvictionPolicy)
+    ? (raw as VllmKvEvictionPolicy)
+    : fallback;
+}
+
+export function sanitizeOffloadParams(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = stripControlChars(item).trim();
+    if (trimmed && !trimmed.includes('..') && SAFE_PARAM_SEGMENT_RE.test(trimmed) && !out.includes(trimmed)) {
+      out.push(trimmed);
+    }
+  }
+  return out.length > 0 ? out : undefined;
+}
+
 /**
  * Normalizes and sanitizes a raw `VllmOffloadConfig` object.
  * Returns `undefined` when offloading is disabled/unset so compiler output omits
@@ -376,7 +459,8 @@ export function normalizeVllmOffloadConfig(
           maxLocalCpuGb: sanitizePositiveInt(lmcRaw.maxLocalCpuGb ?? cpuBytesToUseGb, 16, 1, 4096),
           chunkSize: sanitizePositiveInt(lmcRaw.chunkSize, 256, 16, 4096),
           configFilePath: sanitizeVllmConfigFilePath(lmcRaw.configFilePath, './lmcache_config.yaml'),
-          saveDecodeCache: lmcRaw.saveDecodeCache !== false,
+          saveDecodeCache: lmcRaw.saveDecodeCache === true,
+          useOdirect: lmcRaw.useOdirect !== false,
         }
       : undefined;
 
@@ -385,12 +469,14 @@ export function normalizeVllmOffloadConfig(
   const groupSize = sanitizePositiveInt(weightRaw.groupSize, 4, 1, 256);
   const numInGroup = sanitizePositiveInt(weightRaw.numInGroup, Math.min(2, groupSize), 1, groupSize);
   const prefetchStep = sanitizePositiveInt(weightRaw.prefetchStep, 1, 1, 64);
+  const offloadParams = sanitizeOffloadParams(weightRaw.offloadParams);
 
   const normalizedWeight: VllmWeightOffloadConfig =
     weightMode === 'uva'
       ? {
           mode: 'uva',
           cpuOffloadGb: sanitizePositiveInt(weightRaw.cpuOffloadGb, 32, 1, 4096),
+          ...(offloadParams ? { offloadParams } : {}),
         }
       : weightMode === 'prefetch'
         ? {
@@ -398,8 +484,25 @@ export function normalizeVllmOffloadConfig(
             groupSize,
             numInGroup,
             prefetchStep,
+            ...(offloadParams ? { offloadParams } : {}),
           }
         : { mode: 'none' };
+
+  const specName = sanitizeKvSpecName(kvRaw.specName);
+  const evictionPolicy = sanitizeEvictionPolicy(kvRaw.evictionPolicy, 'lru');
+  const fsReadThreads = kvRaw.fsReadThreads !== undefined
+    ? sanitizePositiveInt(kvRaw.fsReadThreads, 16, 1, 256)
+    : undefined;
+  const fsWriteThreads = kvRaw.fsWriteThreads !== undefined
+    ? sanitizePositiveInt(kvRaw.fsWriteThreads, 16, 1, 256)
+    : undefined;
+  const blockSize = kvRaw.blockSize !== undefined
+    ? sanitizePositiveInt(kvRaw.blockSize, 64, 16, 1024)
+    : undefined;
+  const gdsBackend =
+    kvRaw.gdsBackend === 'gds' || kvRaw.gdsBackend === 'posix'
+      ? kvRaw.gdsBackend
+      : undefined;
 
   const normalizedKv: VllmKvOffloadConfig = kvEnabled
     ? {
@@ -407,7 +510,17 @@ export function normalizeVllmOffloadConfig(
         connector: kvConnector,
         kvRole: sanitizeKvRole(kvRaw.kvRole, 'kv_both'),
         cpuBytesToUseGb,
-        ...(kvConnector === 'OffloadingConnector' ? { secondaryTiers } : {}),
+        ...(kvConnector === 'OffloadingConnector'
+          ? {
+              ...(specName ? { specName } : {}),
+              ...(kvRaw.evictionPolicy ? { evictionPolicy } : {}),
+              ...(blockSize !== undefined ? { blockSize } : {}),
+              ...(gdsBackend !== undefined ? { gdsBackend } : {}),
+              secondaryTiers,
+              ...(fsReadThreads !== undefined ? { fsReadThreads } : {}),
+              ...(fsWriteThreads !== undefined ? { fsWriteThreads } : {}),
+            }
+          : {}),
         ...(lmcacheNormalized ? { lmcache: lmcacheNormalized } : {}),
       }
     : {
@@ -441,6 +554,9 @@ export function needsNvramStorageMount(cfg?: VllmOffloadConfig | null): boolean 
     return true;
   }
   if (cfg.kvOffload.connector === 'OffloadingConnector') {
+    const specName = sanitizeKvSpecName(cfg.kvOffload.specName);
+    if (specName === 'FSOffloadingSpec') return true;
+    if (specName === 'CPUOffloadingSpec') return false;
     const tiers = sanitizeSecondaryTiers(cfg.kvOffload.secondaryTiers);
     return tiers.includes('STORAGE') || tiers.includes('NVRAM');
   }
@@ -448,11 +564,13 @@ export function needsNvramStorageMount(cfg?: VllmOffloadConfig | null): boolean 
 }
 
 /**
- * Builds the `--kv-transfer-config` JSON object for native vLLM `OffloadingConnector`
- * (`TieringOffloadingSpec`) or `LMCacheConnectorV1`.
+ * Builds the `--kv-transfer-config` JSON object for native vLLM V1 `OffloadingConnector`
+ * (`TieringOffloadingSpec` with `type: "fs"` secondary tier dicts, `CPUOffloadingSpec`,
+ * or `FSOffloadingSpec` direct `cuFile` GDS) or `LMCacheConnectorV1`.
  */
 export function buildVllmKvTransferConfig(
-  cfg?: VllmOffloadConfig | null
+  cfg?: VllmOffloadConfig | null,
+  options?: { containerMode?: boolean }
 ): Record<string, unknown> | null {
   if (!isVllmOffloadActive(cfg) || cfg.kvOffload?.enabled !== true) {
     return null;
@@ -463,14 +581,67 @@ export function buildVllmKvTransferConfig(
 
   if (connector === 'OffloadingConnector') {
     const cpuGb = sanitizePositiveInt(cfg.kvOffload.cpuBytesToUseGb, 32, 1, 4096);
+    const evictionPolicy = sanitizeEvictionPolicy(cfg.kvOffload.evictionPolicy, 'lru');
     const secondaryTiers = sanitizeSecondaryTiers(cfg.kvOffload.secondaryTiers);
+    const hasFsTier = secondaryTiers.includes('STORAGE') || secondaryTiers.includes('NVRAM');
+    const explicitSpec = sanitizeKvSpecName(cfg.kvOffload.specName);
+    const effectiveSpec: VllmKvOffloadSpecName =
+      explicitSpec || (hasFsTier ? 'TieringOffloadingSpec' : 'CPUOffloadingSpec');
+    const rootDir = options?.containerMode
+      ? resolveOffloadContainerNvramPath(cfg)
+      : resolveOffloadHostNvramPath(cfg);
+    const blockSize =
+      cfg.kvOffload.blockSize !== undefined
+        ? sanitizePositiveInt(cfg.kvOffload.blockSize, 64, 16, 1024)
+        : undefined;
+
+    if (effectiveSpec === 'FSOffloadingSpec') {
+      return {
+        kv_connector: 'OffloadingConnector',
+        kv_role: kvRole,
+        kv_connector_extra_config: {
+          spec_name: 'FSOffloadingSpec',
+          fs_backend: cfg.kvOffload.gdsBackend === 'posix' ? 'posix' : 'gds',
+          root_dir: rootDir,
+          gds_max_io_threads: sanitizePositiveInt(cfg.kvOffload.fsReadThreads, 32, 1, 256),
+          ...(blockSize !== undefined ? { block_size: blockSize } : {}),
+        },
+      };
+    }
+
+    if (effectiveSpec === 'CPUOffloadingSpec') {
+      return {
+        kv_connector: 'OffloadingConnector',
+        kv_role: kvRole,
+        kv_connector_extra_config: {
+          spec_name: 'CPUOffloadingSpec',
+          cpu_bytes_to_use: cpuGb * GIB_BYTES,
+          ...(blockSize !== undefined ? { block_size: blockSize } : {}),
+          eviction_policy: evictionPolicy,
+        },
+      };
+    }
+
+    const nReadThreads = sanitizePositiveInt(cfg.kvOffload.fsReadThreads, 16, 1, 256);
+    const nWriteThreads = sanitizePositiveInt(cfg.kvOffload.fsWriteThreads, 16, 1, 256);
     return {
       kv_connector: 'OffloadingConnector',
       kv_role: kvRole,
       kv_connector_extra_config: {
         spec_name: 'TieringOffloadingSpec',
         cpu_bytes_to_use: cpuGb * GIB_BYTES,
-        secondary_tiers: secondaryTiers,
+        ...(blockSize !== undefined ? { block_size: blockSize } : {}),
+        eviction_policy: evictionPolicy,
+        secondary_tiers: hasFsTier
+          ? [
+              {
+                type: 'fs',
+                root_dir: rootDir,
+                n_read_threads: nReadThreads,
+                n_write_threads: nWriteThreads,
+              },
+            ]
+          : [],
       },
     };
   }
@@ -486,7 +657,8 @@ export function buildVllmKvTransferConfig(
  * offloading, and model weight offloading (UVA or async layerwise prefetch).
  */
 export function buildVllmOffloadServeArgs(
-  cfg?: VllmOffloadConfig | null
+  cfg?: VllmOffloadConfig | null,
+  options?: { containerMode?: boolean }
 ): string[] {
   if (!isVllmOffloadActive(cfg)) {
     return [];
@@ -497,16 +669,20 @@ export function buildVllmOffloadServeArgs(
     sanitizeGpuMemoryUtilization(cfg.gpuMemoryUtilization, 0.9).toFixed(2),
   ];
 
-  const kvTransfer = buildVllmKvTransferConfig(cfg);
+  const kvTransfer = buildVllmKvTransferConfig(cfg, options);
   if (kvTransfer) {
     args.push('--kv-transfer-config', JSON.stringify(kvTransfer));
   }
 
   const w = cfg.weightOffload;
   const weightMode = sanitizeWeightMode(w?.mode, 'none');
+  const offloadParams = sanitizeOffloadParams(w?.offloadParams);
   if (weightMode === 'uva') {
     const offloadGb = sanitizePositiveInt(w?.cpuOffloadGb, 32, 1, 4096);
     args.push('--cpu-offload-gb', String(offloadGb));
+    if (offloadParams) {
+      args.push('--cpu-offload-params', ...offloadParams);
+    }
   } else if (weightMode === 'prefetch') {
     const groupSize = sanitizePositiveInt(w?.groupSize, 4, 1, 256);
     const numInGroup = sanitizePositiveInt(w?.numInGroup, Math.min(2, groupSize), 1, groupSize);
@@ -521,6 +697,9 @@ export function buildVllmOffloadServeArgs(
       '--offload-prefetch-step',
       String(prefetchStep)
     );
+    if (offloadParams) {
+      args.push('--offload-params', ...offloadParams);
+    }
   }
 
   return args;
@@ -535,6 +714,10 @@ const VALUE_TAKING_OFFLOAD_FLAGS = new Set([
   '--offload-num-in-group',
   '--offload-prefetch-step',
 ]);
+const VARIADIC_OFFLOAD_FLAGS = new Set([
+  '--cpu-offload-params',
+  '--offload-params',
+]);
 
 /**
  * Merges active offload CLI arguments onto an existing `vllm serve` argv list
@@ -542,13 +725,14 @@ const VALUE_TAKING_OFFLOAD_FLAGS = new Set([
  */
 export function mergeVllmOffloadArgs(
   baseArgs: string[],
-  cfg?: VllmOffloadConfig | null
+  cfg?: VllmOffloadConfig | null,
+  options?: { containerMode?: boolean }
 ): string[] {
   if (!isVllmOffloadActive(cfg)) {
     return [...baseArgs];
   }
 
-  const offloadArgs = buildVllmOffloadServeArgs(cfg);
+  const offloadArgs = buildVllmOffloadServeArgs(cfg, options);
   if (offloadArgs.length === 0) {
     return [...baseArgs];
   }
@@ -565,7 +749,11 @@ export function mergeVllmOffloadArgs(
     const tok = baseArgs[i];
     const flagName = tok.startsWith('--') ? tok.split('=')[0] : '';
     if (flagName && emittedFlags.has(flagName)) {
-      if (!tok.includes('=') && VALUE_TAKING_OFFLOAD_FLAGS.has(flagName) && i + 1 < baseArgs.length) {
+      if (!tok.includes('=') && VARIADIC_OFFLOAD_FLAGS.has(flagName)) {
+        while (i + 1 < baseArgs.length && !baseArgs[i + 1].startsWith('--')) {
+          i += 1;
+        }
+      } else if (!tok.includes('=') && VALUE_TAKING_OFFLOAD_FLAGS.has(flagName) && i + 1 < baseArgs.length) {
         i += 1; // skip paired value
       }
       continue;
@@ -597,7 +785,8 @@ export function generateLmCacheConfigYaml(
     4096
   );
   const maxLocalDiskSize = sanitizePositiveInt(lmc.maxLocalDiskGb, 100, 1, 65536);
-  const saveDecodeCache = lmc.saveDecodeCache !== false;
+  const saveDecodeCache = lmc.saveDecodeCache === true;
+  const useOdirect = lmc.useOdirect !== false;
   const hostDiskPath = sanitizeVllmStoragePath(
     lmc.localDiskPath || cfg!.nvramMountPath,
     '/mnt/nvme/lmcache'
@@ -605,7 +794,7 @@ export function generateLmCacheConfigYaml(
   const effectiveDiskPath = options?.containerMode ? '/var/cache/lmcache' : hostDiskPath;
   const fileUri = `file://${effectiveDiskPath.replace(/\/+$/, '')}/`;
 
-  return [
+  const yamlLines = [
     '# Auto-generated by Eluvix — LMCache v1 NVMe / NVRAM Disk Offload Configuration',
     `chunk_size: ${chunkSize}`,
     'local_cpu: true',
@@ -613,8 +802,12 @@ export function generateLmCacheConfigYaml(
     `local_disk: ${JSON.stringify(fileUri)}`,
     `max_local_disk_size: ${maxLocalDiskSize}`,
     `save_decode_cache: ${saveDecodeCache ? 'true' : 'false'}`,
-    '',
-  ].join('\n');
+  ];
+  if (useOdirect) {
+    yamlLines.push('extra_config:', '  use_odirect: true');
+  }
+  yamlLines.push('');
+  return yamlLines.join('\n');
 }
 
 export function resolveOffloadHostNvramPath(cfg?: VllmOffloadConfig | null): string {
@@ -654,7 +847,8 @@ export function generateVllmOffloadLaunchScript(
   const vendor = options?.gpuVendor || 'nvidia';
   const image = vendor === 'amd' ? 'vllm/vllm-openai-rocm:latest' : 'vllm/vllm-openai:latest';
   const util = sanitizeGpuMemoryUtilization(cfg.gpuMemoryUtilization, 0.9).toFixed(2);
-  const offloadArgs = buildVllmOffloadServeArgs(cfg);
+  const offloadArgs = buildVllmOffloadServeArgs(cfg, { containerMode: false });
+  const containerOffloadArgs = buildVllmOffloadServeArgs(cfg, { containerMode: true });
 
   const tp =
     options?.tensorParallelSize && Number.isFinite(options.tensorParallelSize) && options.tensorParallelSize >= 1
@@ -777,7 +971,7 @@ export function generateVllmOffloadLaunchScript(
     '8000',
     ...(tp ? ['--tensor-parallel-size', String(tp)] : []),
     ...(kvDtype ? ['--kv-cache-dtype', kvDtype] : []),
-    ...offloadArgs,
+    ...containerOffloadArgs,
   ];
   for (const arg of containerArgs) {
     dockerParts.push(escapeShellArg(arg, ''));
@@ -810,7 +1004,7 @@ export function generateVllmOffloadComposeOverrideYaml(
     vendor === 'amd' ? 'vllm/vllm-openai-rocm:latest' : 'vllm/vllm-openai:latest'
   );
   const cleanModel = stripControlChars(model || 'meta-llama/Llama-3.3-70B-Instruct').trim() || 'meta-llama/Llama-3.3-70B-Instruct';
-  const offloadArgs = buildVllmOffloadServeArgs(cfg);
+  const containerOffloadArgs = buildVllmOffloadServeArgs(cfg, { containerMode: true });
 
   const tp =
     options?.tensorParallelSize && Number.isFinite(options.tensorParallelSize) && options.tensorParallelSize >= 1
@@ -829,7 +1023,7 @@ export function generateVllmOffloadComposeOverrideYaml(
     '8000',
     ...(tp ? ['--tensor-parallel-size', String(tp)] : []),
     ...(kvDtype ? ['--kv-cache-dtype', kvDtype] : []),
-    ...offloadArgs,
+    ...containerOffloadArgs,
   ];
 
   const volumeLines = ['      - vllm_hf_cache:/root/.cache/huggingface'];

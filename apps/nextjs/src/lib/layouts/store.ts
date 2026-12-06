@@ -41,8 +41,8 @@ function atomicWrite(filePath: string, contents: string): void {
 function readState(): LayoutsState {
   const { stateFile } = getDirs();
   try {
-    if (fs.existsSync(stateFile)) {
-      return JSON.parse(fs.readFileSync(stateFile, 'utf-8'));
+    if (fs.existsSync(/*turbopackIgnore: true*/ stateFile)) {
+      return JSON.parse(fs.readFileSync(/*turbopackIgnore: true*/ stateFile, 'utf-8'));
     }
   } catch {}
   return {};

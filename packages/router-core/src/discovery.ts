@@ -161,6 +161,12 @@ export async function detectUpstreamModelDetails(
       `${baseWithoutV1}/api/tags`,
       `${baseWithoutV1}/models`
     );
+  } else if (upstream.type === 'llamacpp') {
+    candidateUrls.push(
+      `${baseWithoutV1}/v1/models`,
+      `${baseWithoutV1}/props`,
+      `${baseWithoutV1}/models`
+    );
   } else if (upstream.type === 'lemonade' || upstream.type === 'ramalama') {
     candidateUrls.push(
       `${baseWithoutV1}/v1/models`,
@@ -300,6 +306,29 @@ export function parseModelDetails(data: any): UpstreamDiscoveryResult {
         details.push({ id, name: id });
       }
     });
+  }
+
+  if (modelSet.size === 0) {
+    const propsModel =
+      typeof data.default_generation_settings?.model === 'string' &&
+      data.default_generation_settings.model.trim()
+        ? data.default_generation_settings.model.trim()
+        : typeof data.model_path === 'string' && data.model_path.trim()
+          ? data.model_path.trim()
+          : '';
+    if (propsModel) {
+      const normalized = propsModel.split('/').pop() || propsModel;
+      modelSet.add(normalized);
+      details.push({
+        id: normalized,
+        name: normalized,
+        recipe: 'llamacpp',
+        contextLength:
+          typeof data.default_generation_settings?.n_ctx === 'number'
+            ? data.default_generation_settings.n_ctx
+            : undefined,
+      });
+    }
   }
 
   return {

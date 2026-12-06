@@ -905,7 +905,15 @@ export async function forwardMulticaHarness(
     let latest: MulticaRun | undefined;
     let terminal: MulticaRun | undefined;
     while (remaining() > 0) {
-      const runs = await multicaListRuns(runner, issueKey, remaining(), clientSignal);
+      let runs: MulticaRun[];
+      try {
+        runs = await multicaListRuns(runner, issueKey, remaining(), clientSignal);
+      } catch (err) {
+        if (!clientSignal?.aborted && err instanceof Error && err.name === 'TimeoutError') {
+          break;
+        }
+        throw err;
+      }
       latest = runs[0];
       terminal = runs.find(r => MULTICA_TERMINAL_RUN_STATUSES.includes(r.status));
       if (terminal) break;

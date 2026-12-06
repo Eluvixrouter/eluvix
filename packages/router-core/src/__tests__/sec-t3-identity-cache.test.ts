@@ -41,7 +41,7 @@ const CLOUD: UpstreamConfig = {
   id: 'cloud-engine',
   name: 'Cloud Engine',
   type: 'openai-compatible',
-  endpoint: 'https://api.example.com/v1',
+  endpoint: 'https://93.184.216.34/v1',
   priority: 100,
   models: ['test-model', '*'],
   costPer1kTokens: 0

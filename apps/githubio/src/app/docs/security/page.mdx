@@ -81,10 +81,12 @@ When enabled, redacted fragments and their replacement styles are recorded in an
 
 The **Semantic Guard** acts as an application firewall against prompt injection attacks, jailbreaks, and adversarial manipulation:
 
-### Embedding & Classifier Models
-- **DeBERTa-v3-Injection**: Specialized transformer classifier tuned for prompt injection detection.
-- **BGE-Small-EN-v1.5**: Dense semantic embedding similarity matcher against known adversarial clusters.
-- **MiniLM-L6-v2**: Ultra-fast heuristic semantic analyzer for high-throughput pipelines.
+### Embedding & Neural Classifier Sidecar
+- **DeBERTa-v3-Injection & Heuristic Normalization**: Zero-width Unicode & Base64 decoding paired with instruction-override, DAN jailbreak, and leakage vectors.
+- **Neural Classifier Sidecar (`promptGuard.neuralClassifier`)**: Optional second-stage local classifier dispatch to `Qwen/Qwen3Guard-Gen-4B` or `Llama-Guard` with hop tracking (`x-eluvix-hops`), configurable timeout, `failClosed` strictness, `blockControversial` policy, and optional response inspection (`checkOutput`), emitting `X-Eluvix-Neural-Guard`.
+
+### Unified Socket-Pinned SSRF Protection (`pinned-fetch.ts`)
+Server-side HTTP dispatches execute single-shot DNS resolution (`dns.lookup`), validate every resolved IPv4/IPv6 address (blocking cloud IMDS, link-local, NAT64, and private bypasses), pin the underlying TCP/TLS socket (`createConnection`) to prevent TOCTOU DNS rebinding, and reject cross-origin redirects.
 
 ### Active Threat Vectors
 The Semantic Guard actively profiles requests for four distinct threat categories:

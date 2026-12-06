@@ -152,6 +152,11 @@ export interface SwitchyardConfig {
    */
   kvPrefixAffinity?: boolean;
   /**
+   * ETTC (Estimated Time-to-Completion) aware routing factoring TTFT, decode tok/s,
+   * and per-upstream `<think>` reasoning-token amplification.
+   */
+  ettcRouting?: boolean;
+  /**
    * Zero-Trust Confidential Computing policy (AMD SEV-SNP / Intel TDX + NVIDIA H100 CC / B200 TEE-I/O).
    */
   confidentialPolicy?: ConfidentialPolicy;
@@ -349,7 +354,10 @@ import {
   type OtelChildSpanInput,
   OtlpTraceExporter,
 } from './otel-exporter.js';
-import { validateUpstreamHttpEndpoint } from './ssrf-guard.js';
+import {
+  validateUpstreamHttpEndpoint,
+  validateUpstreamHttpEndpointLexical,
+} from './ssrf-guard.js';
 import { globalVramArbiter, type VramArbiterConfig } from './vram-arbiter.js';
 import {
   evaluateDraftQuality,
@@ -407,7 +415,24 @@ import {
   tryResolveCliExecutable,
   ANTIGRAVITY_CLI_BINARIES
 } from './cli-exec.js';
+export {
+  fetchWithPinnedDnsAndRedirects,
+  SsrfBlockedError,
+  type PinnedFetchOptions,
+} from './pinned-fetch.js';
+export * from './safetensors-inspector.js';
+export * from './ettc.js';
+export * from './prefix-radix.js';
+export * from './llamacpp.js';
+import type { LlamaCppConfig } from './llamacpp.js';
+import { fetchWithPinnedDnsAndRedirects } from './pinned-fetch.js';
 import { fetchWithSafeRedirects, readCappedText } from './fetch-policy.js';
+import {
+  recordUpstreamEttcSample,
+  estimateUpstreamEttcMs,
+  normalizeReasoningControlsForUpstream,
+} from './ettc.js';
+import { PrefixRadixTree, chunkMessagesToBlockHashes } from './prefix-radix.js';
 import * as dbModule from './db.js';
 
 function logRequest(...args: Parameters<typeof dbModule.logRequest>) {
@@ -488,7 +513,14 @@ function recordBanditArmOutcome(params: Parameters<typeof dbModule.recordBanditA
     // Tolerate partial ../db.js mocks in unit tests
   }
 }
-import { validateChatPrompt, applyPrivacyGuard, stripPromptThreats, scanResponseContent } from './guard.js';
+import {
+  validateChatPrompt,
+  applyPrivacyGuard,
+  stripPromptThreats,
+  scanResponseContent,
+  parseNeuralGuardVerdict,
+  type NeuralClassifierGuardConfig,
+} from './guard.js';
 import { clampTemperature, clampMaxTokens } from './sampling.js';
 import {
   type ContextProvider,
@@ -540,6 +572,7 @@ export interface RouteTraceStep {
     | 'prefill-isolation'
     | 'kv-prefix-affinity'
     | 'speculative-cascade'
+    | 'ettc-ranking'
     | 'ranking';
   detail: string;
   /** Upstream ids surviving this stage, when the stage filters. */
@@ -585,6 +618,7 @@ export type UpstreamType =
   | 'sglang'
   | 'switchyard'
   | 'ollama'
+  | 'llamacpp'
   | 'lemonade'
   | 'ramalama'
   | 'comfyui'
@@ -684,6 +718,7 @@ export interface UpstreamConfig {
   audio?: AudioVoiceConfig;
   vllmRecipe?: VllmRecipeConfig;
   vllmOffload?: VllmOffloadConfig;
+  llamacpp?: LlamaCppConfig;
   supportsStructuredOutputs?: boolean;
 }
 
@@ -844,6 +879,8 @@ export interface ChatRequest {
   frequency_penalty?: number;
   max_tokens?: number;
   max_completion_tokens?: number;
+  reasoning_effort?: string;
+  thinking?: { type?: string; budget_tokens?: number };
   confidentialPolicy?: ConfidentialPolicy;
   quantizationPolicy?: QuantizationPolicy;
   fabricPolicy?: FabricRoutingPolicy;
@@ -894,6 +931,7 @@ export class Eluvix {
   private requestCounts: Map<string, { count: number; resetTime: number }> = new Map();
   private contextProvider: ContextProvider | null = null;
   private kvPrefixAffinityMap: Map<string, { upstreamId: string; timestamp: number }> = new Map();
+  private prefixRadix = new PrefixRadixTree();
   private otelExporter: OtlpTraceExporter;
 
   /** Bounded prefix affinity lookup for KV cache reuse (30-min TTL). */
@@ -914,6 +952,86 @@ export class Eluvix {
       if (oldest !== undefined) this.kvPrefixAffinityMap.delete(oldest);
     }
     this.kvPrefixAffinityMap.set(prefixHash, { upstreamId, timestamp: Date.now() });
+  }
+
+  /**
+   * Classify messages against an external neural safety sidecar upstream (e.g.
+   * Qwen3Guard-Gen-4B or Llama-Guard) over internal OpenAI chat completions.
+   */
+  private async runNeuralGuardSidecar(
+    messages: Array<{ role: string; content: unknown }>,
+    ncConfig: NeuralClassifierGuardConfig,
+    hops: number
+  ): Promise<{ safe: boolean; status: string; categories: string[]; headerValue: string }> {
+    const sidecarUpstream = (this.config.upstreams || []).find((u) => u.id === ncConfig.upstreamId);
+    if (!sidecarUpstream?.endpoint) {
+      return ncConfig.failClosed
+        ? { safe: false, status: 'unsafe', categories: ['sidecar_missing'], headerValue: 'error-closed' }
+        : { safe: true, status: 'safe', categories: [], headerValue: 'error-open' };
+    }
+    const base = sidecarUpstream.endpoint.trim().replace(/\/+$/, '');
+    const url = base.endsWith('/v1') ? `${base}/chat/completions` : `${base}/v1/chat/completions`;
+    const endpointCheck = await validateUpstreamHttpEndpoint(url, { allowLoopbackAndLan: true });
+    if (!endpointCheck.ok) {
+      return ncConfig.failClosed
+        ? { safe: false, status: 'unsafe', categories: ['sidecar_ssrf_blocked'], headerValue: 'error-closed' }
+        : { safe: true, status: 'safe', categories: [], headerValue: 'error-open' };
+    }
+
+    const reqHeaders: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'x-eluvix-hops': String(hops + 1),
+    };
+    if (sidecarUpstream.apiKey) {
+      reqHeaders['Authorization'] = `Bearer ${sidecarUpstream.apiKey}`;
+    }
+
+    const timeoutMs = Math.max(100, Math.min(30_000, Number(ncConfig.timeoutMs) || 1200));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const init = {
+        method: 'POST',
+        headers: reqHeaders,
+        body: JSON.stringify({
+          model: ncConfig.model || sidecarUpstream.models?.[0] || 'Qwen/Qwen3Guard-Gen-4B',
+          messages,
+          temperature: 0,
+          max_tokens: 128,
+        }),
+        signal: controller.signal,
+      };
+      const res = this.deps?.fetch
+        ? await this.deps.fetch(url, init)
+        : await fetchWithPinnedDnsAndRedirects(
+            url,
+            { ...init, allowLoopbackAndLan: true },
+            timeoutMs
+          );
+      clearTimeout(timer);
+      if (!res.ok) {
+        return ncConfig.failClosed
+          ? { safe: false, status: 'unsafe', categories: [`http_${res.status}`], headerValue: 'error-closed' }
+          : { safe: true, status: 'safe', categories: [], headerValue: 'error-open' };
+      }
+      const data = (await res.json()) as any;
+      const content = String(data?.choices?.[0]?.message?.content ?? '');
+      const verdict = parseNeuralGuardVerdict(content, {
+        blockControversial: ncConfig.blockControversial,
+      });
+      return {
+        safe: verdict.safe,
+        status: verdict.status,
+        categories: verdict.categories,
+        headerValue: verdict.safe ? verdict.status : 'blocked',
+      };
+    } catch {
+      clearTimeout(timer);
+      return ncConfig.failClosed
+        ? { safe: false, status: 'unsafe', categories: ['sidecar_timeout'], headerValue: 'error-closed' }
+        : { safe: true, status: 'safe', categories: [], headerValue: 'error-open' };
+    }
   }
 
   /** Insert into the response cache, evicting oldest entries past the cap. */
@@ -1240,6 +1358,7 @@ export class Eluvix {
     }
 
     // 0b. Pre-Flight Prompt Injection Guard Check
+    let neuralGuardHeader: string | null = null;
     if (this.config.promptGuard?.enabled && effectiveRequest.messages) {
       const guardResult = validateChatPrompt(effectiveRequest.messages, this.config.promptGuard);
       if (!guardResult.passed) {
@@ -1311,6 +1430,45 @@ export class Eluvix {
               headers: { 'Content-Type': 'application/json' }
             }
           );
+        }
+      }
+
+      if (
+        this.config.promptGuard.neuralClassifier?.enabled &&
+        hops === 0 &&
+        effectiveRequest.messages
+      ) {
+        const ncCfg = this.config.promptGuard.neuralClassifier;
+        const ncVerdict = await this.runNeuralGuardSidecar(
+          effectiveRequest.messages as Array<{ role: string; content: unknown }>,
+          ncCfg,
+          hops
+        );
+        neuralGuardHeader = ncVerdict.headerValue;
+        if (!ncVerdict.safe) {
+          const action =
+            this.config.promptGuard.enforcementAction || (this.config.promptGuard as any).action || 'block';
+          if (action === 'warn') {
+            neuralGuardHeader = 'warn';
+          } else {
+            return new Response(
+              JSON.stringify({
+                error: {
+                  message: `Request blocked by Eluvix Neural Guard (${ncVerdict.status}): ${ncVerdict.categories.join(', ') || 'policy violation'}`,
+                  type: 'prompt_injection_violation',
+                  code: 'content_policy_violation',
+                  param: ncVerdict.categories[0] || ncVerdict.status,
+                },
+              }),
+              {
+                status: 400,
+                headers: {
+                  'Content-Type': 'application/json',
+                  'x-eluvix-neural-guard': ncVerdict.headerValue,
+                },
+              }
+            );
+          }
         }
       }
     }
@@ -2814,6 +2972,7 @@ export class Eluvix {
           
           if (response.ok) {
             let completionTokens = parseInt(response.headers.get('x-eluvix-completion-tokens') || '0', 10);
+            let reasoningTokens = 0;
             let promptTokens = parseInt(response.headers.get('x-eluvix-prompt-tokens') || '0', 10) || complexity.tokenEstimate;
             let cacheReadTokens = parseInt(response.headers.get('x-eluvix-cache-read-tokens') || '0', 10) || 0;
             let cacheWriteTokens = parseInt(response.headers.get('x-eluvix-cache-write-tokens') || '0', 10) || 0;
@@ -2838,6 +2997,12 @@ export class Eluvix {
                 let parsed = JSON.parse(rawData);
                 if (parsed.usage?.completion_tokens != null) {
                   completionTokens = parsed.usage.completion_tokens;
+                }
+                const usageReasoningTokens =
+                  parsed.usage?.completion_tokens_details?.reasoning_tokens ??
+                  parsed.usage?.reasoning_tokens;
+                if (typeof usageReasoningTokens === 'number' && usageReasoningTokens > 0) {
+                  reasoningTokens = usageReasoningTokens;
                 }
                 if (parsed.usage?.prompt_tokens != null) {
                   promptTokens = parsed.usage.prompt_tokens;
@@ -2954,6 +3119,52 @@ export class Eluvix {
                   }
                 }
 
+                if (
+                  !schemaValidationFailed &&
+                  assistantOutputText &&
+                  hops === 0 &&
+                  this.config.promptGuard?.enabled &&
+                  this.config.promptGuard.neuralClassifier?.enabled &&
+                  this.config.promptGuard.neuralClassifier.checkOutput
+                ) {
+                  const ncOut = await this.runNeuralGuardSidecar(
+                    [
+                      ...(lastUserQuery ? [{ role: 'user', content: lastUserQuery }] : []),
+                      { role: 'assistant', content: assistantOutputText },
+                    ],
+                    this.config.promptGuard.neuralClassifier,
+                    hops
+                  );
+                  if (!ncOut.safe) {
+                    const action =
+                      this.config.promptGuard.enforcementAction || (this.config.promptGuard as any).action || 'block';
+                    if (action === 'warn') {
+                      neuralGuardHeader = 'output-warn';
+                    } else {
+                      return new Response(
+                        JSON.stringify({
+                          error: {
+                            message: `Response blocked by Eluvix Neural Guard (${ncOut.status}): ${ncOut.categories.join(', ') || 'policy violation'}`,
+                            type: 'output_policy_violation',
+                            code: 'content_policy_violation',
+                            param: ncOut.categories[0] || ncOut.status,
+                          },
+                        }),
+                        {
+                          status: 400,
+                          headers: {
+                            'Content-Type': 'application/json',
+                            'x-eluvix-upstream': upstream.id,
+                            'x-eluvix-neural-guard': 'output-blocked',
+                          },
+                        }
+                      );
+                    }
+                  } else if (!neuralGuardHeader) {
+                    neuralGuardHeader = ncOut.headerValue;
+                  }
+                }
+
                 rawData = JSON.stringify(parsed);
                 if (!schemaValidationFailed && cacheConfig?.enabled && cacheKey) {
                   this.setCachedResponse(cacheKey, parsed, lastUserQuery);
@@ -3052,6 +3263,13 @@ export class Eluvix {
                 ttftMs,
                 itlMs,
               });
+              recordUpstreamEttcSample({
+                upstreamId: upstream.id,
+                ttftMs,
+                totalDurationMs: duration_ms,
+                completionTokens: Math.max(1, completionTokens),
+                reasoningTokens,
+              });
               maybeTriggerAsyncDistillation(upstream, servedModel, assistantOutputText);
               logRequest({
                 model: servedModel,
@@ -3104,6 +3322,13 @@ export class Eluvix {
                   weight: finalDuration <= slaThresholdMs ? 1.0 : 0.4,
                   ttftMs,
                   itlMs: finalItl,
+                });
+                recordUpstreamEttcSample({
+                  upstreamId: upstream.id,
+                  ttftMs,
+                  totalDurationMs: finalDuration,
+                  completionTokens: Math.max(1, ct),
+                  reasoningTokens,
                 });
                 maybeTriggerAsyncDistillation(upstream, servedModel, fullAssistantText);
                 logRequest({
@@ -3230,6 +3455,15 @@ export class Eluvix {
             newResponse.headers.set('x-eluvix-tokens', promptTokens.toString());
             newResponse.headers.set('x-eluvix-ttft-ms', String(ttftMs));
             newResponse.headers.set('x-eluvix-cost-usd', syncCostUsd.toFixed(6));
+            if (neuralGuardHeader) {
+              newResponse.headers.set('x-eluvix-neural-guard', neuralGuardHeader);
+            }
+            if (selection.ettcEstimateMs != null && (this.config.switchyard?.ettcRouting || selection.ettcHasTelemetry)) {
+              newResponse.headers.set('x-eluvix-ettc-ms', String(selection.ettcEstimateMs));
+            }
+            if (selection.kvRadixHitRatio > 0) {
+              newResponse.headers.set('x-eluvix-kv-radix-hit-ratio', String(selection.kvRadixHitRatio));
+            }
             applyPaperclipResponseHeaders(
               newResponse.headers,
               options?.paperclip,
@@ -3433,6 +3667,12 @@ export class Eluvix {
               newResponse.headers.set('x-eluvix-kv-prefix-hash', reqPrefixHash);
               if (this.config.switchyard?.kvPrefixAffinity) {
                 this.setAffinityUpstream(reqPrefixHash, upstream.id);
+              }
+            }
+            if (this.config.switchyard?.kvPrefixAffinity && effectiveRequest.messages?.length) {
+              const radixBlocks = chunkMessagesToBlockHashes(effectiveRequest.messages as Array<{ role: string; content: unknown }>);
+              if (radixBlocks.length > 0) {
+                this.prefixRadix.recordPrefix(radixBlocks, upstream.id);
               }
             }
             if (effortHeader) {
@@ -3726,6 +3966,9 @@ export class Eluvix {
     vendorAlias?: VendorModelAliasResult;
     paperclipBias?: ResolvedPaperclipBias;
     agentStepTier?: PaperclipStepTier;
+    kvRadixHitRatio: number;
+    ettcEstimateMs: number | null;
+    ettcHasTelemetry: boolean;
   } {
     const steps: RouteTraceStep[] = [];
     const fail = (message: string): never => {
@@ -4474,14 +4717,17 @@ export class Eluvix {
         return b.priority - a.priority;
       });
     } else if (strategy === 'lowest-latency') {
+      const expectedTokens = Math.max(64, Math.min(4096, Number(effectiveRequest.max_tokens) || 256));
       targetUpstreams.sort((a, b) => {
         if (effectiveRequest.model !== 'auto') {
           const exactA = hasExactModelMatch(a, effectiveRequest.model);
           const exactB = hasExactModelMatch(b, effectiveRequest.model);
           if (exactA !== exactB) return exactB - exactA;
         }
-        const latA = a.latencyMs ?? (a.type === 'openai-compatible' || a.type === 'billama' || a.type === 'anthropic' ? 500 : 25);
-        const latB = b.latencyMs ?? (b.type === 'openai-compatible' || b.type === 'billama' || b.type === 'anthropic' ? 500 : 25);
+        const fallbackA = a.latencyMs ?? (a.type === 'openai-compatible' || a.type === 'billama' || a.type === 'anthropic' ? 500 : 25);
+        const fallbackB = b.latencyMs ?? (b.type === 'openai-compatible' || b.type === 'billama' || b.type === 'anthropic' ? 500 : 25);
+        const latA = estimateUpstreamEttcMs(a.id, expectedTokens, fallbackA).estimatedMs;
+        const latB = estimateUpstreamEttcMs(b.id, expectedTokens, fallbackB).estimatedMs;
         if (latA !== latB) return latA - latB;
         return b.priority - a.priority;
       });
@@ -4518,6 +4764,26 @@ export class Eluvix {
       detail: `strategy "${strategy}" ranked the surviving upstreams; the first is tried first, the rest are failover order`,
       kept: targetUpstreams.map(u => u.id)
     });
+
+    if (switchyardConfig.ettcRouting && targetUpstreams.length > 1) {
+      const expectedTokens = Math.max(64, Math.min(4096, Number(effectiveRequest.max_tokens) || 256));
+      targetUpstreams.sort((a, b) => {
+        if (effectiveRequest.model !== 'auto') {
+          const exactA = hasExactModelMatch(a, effectiveRequest.model);
+          const exactB = hasExactModelMatch(b, effectiveRequest.model);
+          if (exactA !== exactB) return exactB - exactA;
+        }
+        const ettcA = estimateUpstreamEttcMs(a.id, expectedTokens, a.latencyMs ?? 250).estimatedMs;
+        const ettcB = estimateUpstreamEttcMs(b.id, expectedTokens, b.latencyMs ?? 250).estimatedMs;
+        if (ettcA !== ettcB) return ettcA - ettcB;
+        return b.priority - a.priority;
+      });
+      steps.push({
+        stage: 'ettc-ranking',
+        detail: `switchyard.ettcRouting enabled: ranked surviving upstreams by Estimated Time-to-Completion (expectedTokens=${expectedTokens})`,
+        kept: targetUpstreams.map(u => u.id),
+      });
+    }
 
     if (
       this.config.cascade?.enabled &&
@@ -4869,8 +5135,26 @@ export class Eluvix {
     const prefixHash = cachePrefixText
       ? crypto.createHash('sha256').update(cachePrefixText).digest('hex').slice(0, 12)
       : computeKvPrefixHash(effectiveRequest.messages || []);
-    if (switchyardConfig.kvPrefixAffinity && prefixHash !== 'empty') {
-      const cachedUpstreamId = this.getAffinityUpstream(prefixHash);
+    let kvRadixHitRatio = 0;
+    if (switchyardConfig.kvPrefixAffinity) {
+      let cachedUpstreamId = prefixHash !== 'empty' ? this.getAffinityUpstream(prefixHash) : null;
+      let matchSource = 'exact-hash';
+      if (!cachedUpstreamId && effectiveRequest.messages?.length) {
+        const radixBlocks = chunkMessagesToBlockHashes(
+          effectiveRequest.messages as Array<{ role: string; content: unknown }>
+        );
+        if (radixBlocks.length > 0) {
+          const radixMatch = this.prefixRadix.matchPrefix(
+            radixBlocks,
+            targetUpstreams.map((u) => u.id)
+          );
+          kvRadixHitRatio = radixMatch.hitRatio;
+          if (radixMatch.upstreamId && radixMatch.hitRatio >= 0.25) {
+            cachedUpstreamId = radixMatch.upstreamId;
+            matchSource = `radix-${Math.round(radixMatch.hitRatio * 100)}pct`;
+          }
+        }
+      }
       if (cachedUpstreamId) {
         const cachedIdx = targetUpstreams.findIndex(u => u.id === cachedUpstreamId);
         if (cachedIdx > 0) {
@@ -4912,7 +5196,7 @@ export class Eluvix {
             targetUpstreams = [preferred, ...targetUpstreams.filter(u => u.id !== cachedUpstreamId)];
             steps.push({
               stage: 'kv-prefix-affinity',
-              detail: `prefixHash=${prefixHash} hit warm KV-cache affinity; prioritised upstream ${preferred.name} (${preferred.id})`,
+              detail: `prefixHash=${prefixHash} (${matchSource}) hit warm KV-cache affinity; prioritised upstream ${preferred.name} (${preferred.id})`,
               kept: [preferred.id]
             });
           }
@@ -4970,6 +5254,14 @@ export class Eluvix {
       }
     }
 
+    const topEttc = targetUpstreams[0]
+      ? estimateUpstreamEttcMs(
+          targetUpstreams[0].id,
+          Math.max(64, Math.min(4096, Number(effectiveRequest.max_tokens) || 256)),
+          targetUpstreams[0].latencyMs ?? 250
+        )
+      : null;
+
     return {
       effectiveRequest,
       complexity,
@@ -4982,6 +5274,9 @@ export class Eluvix {
       vendorAlias,
       paperclipBias,
       agentStepTier: resolvedStepTier,
+      kvRadixHitRatio,
+      ettcEstimateMs: topEttc?.estimatedMs ?? null,
+      ettcHasTelemetry: Boolean(topEttc?.hasTelemetry),
     };
   }
 
@@ -5007,7 +5302,7 @@ export class Eluvix {
         return false;
       }
       // Local inference engines shouldn't greedily capture explicit cloud/agent/harness models
-      if (['lemonade', 'ollama', 'ramalama', 'comfyui', 'vllm', 'vllm-sr', 'sglang', 'switchyard'].includes(upstream.type)) {
+      if (['lemonade', 'ollama', 'llamacpp', 'ramalama', 'comfyui', 'vllm', 'vllm-sr', 'sglang', 'switchyard'].includes(upstream.type)) {
         if (/^(gemini-|claude-|gpt-oss-120b|harness\/)/i.test(requestedModel)) return false;
       }
       if (
@@ -5090,20 +5385,16 @@ export class Eluvix {
       return this.forwardComfyUI(upstream, effectiveRequest, timeoutMs, clientSignal);
     }
 
-    // H2: validate the upstream endpoint before any credential-bearing
-    // fetch. The DNS-aware guard refuses cloud-metadata / link-local /
-    // 0.0.0.0 targets (including DNS names resolving to one) and fails
-    // closed on DNS errors. Loopback/LAN stay permitted: local engines
-    // (Ollama, vLLM, ComfyUI-adjacent servers) are the product's core
-    // use case, so the carve-out matches the other guard call sites
-    // (ComfyUI, Multica, webhooks, OTLP) rather than strict public-only
-    // egress. Harness/antigravity/comfyui upstreams returned above.
-    const endpointCheck = await validateUpstreamHttpEndpoint(upstream.endpoint, {
+    // H2: validate endpoint + resolve DNS once + pin socket to the validated IP
+    // in a single pass via fetchWithPinnedDnsAndRedirects (closing DNS-rebinding
+    // TOCTOU and avoiding double DNS resolution while keeping loopback/LAN permitted).
+    // Harness/antigravity/comfyui upstreams returned above.
+    const endpointLexicalCheck = validateUpstreamHttpEndpointLexical(upstream.endpoint, {
       allowLoopbackAndLan: true,
     });
-    if (!endpointCheck.ok) {
+    if (!endpointLexicalCheck.ok) {
       throw new Error(
-        `Refusing to forward chat to upstream "${upstream.name}": ${endpointCheck.reason || 'blocked SSRF or cloud metadata target'}`
+        `Refusing to forward chat to upstream "${upstream.name}": ${endpointLexicalCheck.reason || 'blocked SSRF or cloud metadata target'}`
       );
     }
 
@@ -5174,6 +5465,10 @@ export class Eluvix {
       outboundRequest as unknown as Record<string, any>,
       upstream
     );
+    const normalizedPayload = normalizeReasoningControlsForUpstream(
+      structuredTranslation.payload,
+      upstream.type
+    );
 
     // Clean trailing slashes and ensure OpenAI-compatible completion path
     const trimmed = upstream.endpoint.trim().replace(/\/+$/, '');
@@ -5184,7 +5479,7 @@ export class Eluvix {
     const fetchOptions: RequestInit = {
       method: 'POST',
       headers,
-      body: JSON.stringify(structuredTranslation.payload)
+      body: JSON.stringify(normalizedPayload)
     };
 
     const controller = new AbortController();
@@ -5215,11 +5510,26 @@ export class Eluvix {
     const fetchStartTime = Date.now();
 
     try {
-      const fetchFn = this.deps?.fetch || fetchWithSafeRedirects;
-      const res = await fetchFn(url, {
-        ...fetchOptions,
-        signal: controller.signal
-      });
+      const res = this.deps?.fetch
+        ? await (async () => {
+            const check = await validateUpstreamHttpEndpoint(upstream.endpoint, {
+              allowLoopbackAndLan: true,
+            });
+            if (!check.ok) {
+              throw new Error(
+                `Refusing to forward chat to upstream "${upstream.name}": ${check.reason || 'blocked SSRF or cloud metadata target'}`
+              );
+            }
+            return this.deps!.fetch!(url, {
+              ...fetchOptions,
+              signal: controller.signal,
+            });
+          })()
+        : await fetchWithPinnedDnsAndRedirects(url, {
+            ...fetchOptions,
+            allowLoopbackAndLan: true,
+            signal: controller.signal,
+          });
       const headersReceivedMs = Date.now() - fetchStartTime;
 
       if (!res.ok) {
@@ -5357,7 +5667,7 @@ export class Eluvix {
     const defaultWorkspace = path.join(homeDir, '.eluvix', 'workspace');
     const workingDir = upstream.antigravity?.cwd || defaultWorkspace;
     try {
-      if (!fs.existsSync(workingDir)) {
+      if (!fs.existsSync(/*turbopackIgnore: true*/ workingDir)) {
         fs.mkdirSync(workingDir, { recursive: true });
       }
     } catch {}

@@ -8,6 +8,8 @@ function upstreamToNodeType(u: UpstreamConfig): string {
       return 'lemonadeNode';
     case 'ollama':
       return 'ollamaNode';
+    case 'llamacpp':
+      return 'llamacppNode';
     case 'ramalama':
       return 'ramalamaNode';
     case 'comfyui':
@@ -110,6 +112,9 @@ export function decompileConfigToGraph(config: RouterConfig): {
           obfuscation: true,
         },
         bannedPhrases: config.promptGuard.bannedPhrases || [],
+        ...(config.promptGuard.neuralClassifier?.enabled
+          ? { neuralClassifier: config.promptGuard.neuralClassifier }
+          : {}),
       },
     });
     edges.push({
@@ -176,6 +181,7 @@ export function decompileConfigToGraph(config: RouterConfig): {
       codeEscalation: swCfg.codeEscalation !== false,
       maxCostPerRequest: swCfg.maxCostPerRequest ?? 0.05,
       ...(swCfg.mediaIntentRouting !== undefined ? { mediaIntentRouting: swCfg.mediaIntentRouting } : {}),
+      ...(swCfg.ettcRouting === true ? { ettcRouting: true } : {}),
       ...(typeof swCfg.maxDailySpendUsd === 'number' && swCfg.maxDailySpendUsd > 0
         ? {
             maxDailySpendUsd: swCfg.maxDailySpendUsd,
@@ -235,6 +241,7 @@ export function decompileConfigToGraph(config: RouterConfig): {
       ...(u.audio ? { audio: { ...u.audio } } : {}),
       ...(u.vllmRecipe ? { vllmRecipe: { ...u.vllmRecipe } } : {}),
       ...(u.vllmOffload ? { vllmOffload: JSON.parse(JSON.stringify(u.vllmOffload)) } : {}),
+      ...(u.llamacpp ? { llamacpp: { ...u.llamacpp } } : {}),
     };
 
     if (nodeType === 'antigravityNode' && u.antigravity) {

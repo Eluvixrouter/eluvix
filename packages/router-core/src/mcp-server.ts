@@ -638,7 +638,74 @@ export const ELUVIX_MCP_RESOURCES = [
     description: 'Online alpha/beta success posteriors and EWMA TTFT telemetry per complexity tier.',
     mimeType: 'application/json',
   },
+  {
+    uri: 'eluvix://telemetry/cluster',
+    name: 'Sovereign Cluster Telemetry & Host VRAM/Shmem Snapshot',
+    description: 'Cluster egress policy, strategy, host Shmem/GPU telemetry, VRAM arbiter, and 24h spend.',
+    mimeType: 'application/json',
+  },
+  {
+    uri: 'eluvix://observability/spend',
+    name: 'Eluvix Rolling Cost & Budget Guardrail Summary',
+    description: '24-hour and 30-day rolling USD spend along with configured Switchyard budget caps.',
+    mimeType: 'application/json',
+  },
+  {
+    uri: 'eluvix://config/topology',
+    name: 'Redacted Eluvix Router Topology Configuration',
+    description: 'Sanitized RouterConfig JSON snapshot with upstream, memory, knowledge, and webhook secrets redacted.',
+    mimeType: 'application/json',
+  },
 ];
+
+export const ELUVIX_MCP_RESOURCE_TEMPLATES = [
+  {
+    uriTemplate: 'eluvix://route-explain/{prompt}',
+    name: 'Switchyard Dry-Run Route Explanation',
+    description: 'Deterministically simulate how Switchyard classifies, guards, and ranks upstreams for a URL-encoded prompt.',
+    mimeType: 'application/json',
+  },
+];
+
+export interface McpSamplingMessage {
+  role: 'user' | 'assistant';
+  content: { type: 'text'; text: string };
+}
+
+export interface McpSamplingRequestOptions {
+  id?: string | number;
+  messages: McpSamplingMessage[];
+  systemPrompt?: string;
+  maxTokens?: number;
+  temperature?: number;
+  includeContext?: 'none' | 'thisServer' | 'allServers';
+  modelPreferences?: {
+    hints?: Array<{ name: string }>;
+    costPriority?: number;
+    speedPriority?: number;
+    intelligencePriority?: number;
+  };
+}
+
+/**
+ * Builds a standards-compliant MCP `2025-06-18` server->client `sampling/createMessage`
+ * JSON-RPC 2.0 request for bidirectional agent-assisted workflows.
+ */
+export function buildMcpSamplingRequest(options: McpSamplingRequestOptions): JsonRpcRequest {
+  return {
+    jsonrpc: '2.0',
+    id: options.id ?? `sampling-${Date.now()}`,
+    method: 'sampling/createMessage',
+    params: {
+      messages: options.messages,
+      maxTokens: Math.max(1, Math.min(32_768, Math.floor(Number(options.maxTokens) || 512))),
+      ...(options.systemPrompt ? { systemPrompt: options.systemPrompt } : {}),
+      ...(typeof options.temperature === 'number' ? { temperature: options.temperature } : {}),
+      includeContext: options.includeContext ?? 'thisServer',
+      ...(options.modelPreferences ? { modelPreferences: options.modelPreferences } : {}),
+    },
+  };
+}
 
 function jsonRpcError(
   id: string | number | null,
@@ -1058,7 +1125,7 @@ async function executeMcpToolCall(
       const inlineImages: Array<{ type: 'image'; data: string; mimeType: string }> = [];
 
       if (wantsFileWrite) {
-        const realRoot = fs.realpathSync(sandboxRoot);
+        const realRoot = fs.realpathSync(/*turbopackIgnore: true*/ sandboxRoot);
         const token = crypto.randomBytes(4).toString('hex');
         const ts = Date.now();
         for (let idx = 0; idx < items.length; idx++) {
@@ -1099,7 +1166,7 @@ async function executeMcpToolCall(
           ...body,
           data: sanitizedData,
           ...(wantsFileWrite
-            ? { saved_files: savedFiles, sandbox_root: fs.realpathSync(sandboxRoot) }
+            ? { saved_files: savedFiles, sandbox_root: fs.realpathSync(/*turbopackIgnore: true*/ sandboxRoot) }
             : {}),
         };
         if (inlineImages.length > 0) {
@@ -1183,7 +1250,7 @@ async function executeMcpToolCall(
           return mcpTextResult({
             mode: 'speak',
             output_path: targetWavPath,
-            sandbox_root: fs.realpathSync(sandboxRoot),
+            sandbox_root: fs.realpathSync(/*turbopackIgnore: true*/ sandboxRoot),
             content_type: contentType,
             upstream,
             byte_length: buf.byteLength,
@@ -1837,6 +1904,16 @@ export async function handleEluvixMcpMessage(
         };
       }
 
+      case 'resources/templates/list': {
+        return {
+          jsonrpc: '2.0',
+          id: reqId,
+          result: {
+            resourceTemplates: ELUVIX_MCP_RESOURCE_TEMPLATES,
+          },
+        };
+      }
+
       case 'resources/read': {
         const uri = message.params?.uri;
         if (typeof uri !== 'string' || !uri) {
@@ -1890,6 +1967,125 @@ export async function handleEluvixMcpMessage(
                   uri,
                   mimeType: 'application/json',
                   text: JSON.stringify({ arms: listBanditArms() }, null, 2),
+                },
+              ],
+            },
+          };
+        }
+
+        const scopeUserId = ctx.scope?.userId || 'default';
+
+        if (uri === 'eluvix://telemetry/cluster') {
+          const spend24h = getRollingSpendUsd(24, scopeUserId);
+          return {
+            jsonrpc: '2.0',
+            id: reqId,
+            result: {
+              contents: [
+                {
+                  uri,
+                  mimeType: 'application/json',
+                  text: JSON.stringify(
+                    {
+                      user_id: scopeUserId,
+                      egress_policy: ctx.config.egressPolicy || 'allow-egress',
+                      strategy: ctx.config.switchyard?.strategy || ctx.config.strategy || 'cost-complexity',
+                      rolling_24h_spend_usd: Number(spend24h.toFixed(6)),
+                      upstream_count: (ctx.config.upstreams || []).length,
+                      vram_arbiter: getVramArbiterStats(),
+                      bandit_arms_count: listBanditArms().length,
+                    },
+                    null,
+                    2
+                  ),
+                },
+              ],
+            },
+          };
+        }
+
+        if (uri === 'eluvix://observability/spend') {
+          const spend24h = getRollingSpendUsd(24, scopeUserId);
+          const spend30d = getRollingSpendUsd(720, scopeUserId);
+          return {
+            jsonrpc: '2.0',
+            id: reqId,
+            result: {
+              contents: [
+                {
+                  uri,
+                  mimeType: 'application/json',
+                  text: JSON.stringify(
+                    {
+                      user_id: scopeUserId,
+                      rolling_24h_spend_usd: Number(spend24h.toFixed(6)),
+                      rolling_30d_spend_usd: Number(spend30d.toFixed(6)),
+                      max_cost_per_request: ctx.config.switchyard?.maxCostPerRequest ?? null,
+                      max_daily_spend_usd: ctx.config.switchyard?.maxDailySpendUsd ?? null,
+                    },
+                    null,
+                    2
+                  ),
+                },
+              ],
+            },
+          };
+        }
+
+        if (uri === 'eluvix://config/topology') {
+          const redactKeys = (obj: unknown): unknown => {
+            if (Array.isArray(obj)) return obj.map(redactKeys);
+            if (!obj || typeof obj !== 'object') return obj;
+            const out: Record<string, unknown> = {};
+            for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
+              if (/^(apiKey|webhookSecret|secret|bearerToken|bindPassword|password|token)$/i.test(k)) {
+                if (v) out[k] = '[REDACTED]';
+                continue;
+              }
+              out[k] = redactKeys(v);
+            }
+            return out;
+          };
+          return {
+            jsonrpc: '2.0',
+            id: reqId,
+            result: {
+              contents: [
+                {
+                  uri,
+                  mimeType: 'application/json',
+                  text: JSON.stringify(redactKeys(ctx.config), null, 2),
+                },
+              ],
+            },
+          };
+        }
+
+        if (uri.startsWith('eluvix://route-explain/')) {
+          const rawPrompt = uri.slice('eluvix://route-explain/'.length);
+          let decodedPrompt = rawPrompt;
+          try {
+            decodedPrompt = decodeURIComponent(rawPrompt);
+          } catch {}
+          if (!decodedPrompt.trim()) {
+            return jsonRpcError(reqId, -32602, 'Prompt in eluvix://route-explain/{prompt} must not be empty');
+          }
+          const explanation = ctx.router.explainRoute(
+            {
+              model: 'eluvix/auto',
+              messages: [{ role: 'user', content: decodedPrompt }],
+            },
+            { scope: ctx.scope }
+          );
+          return {
+            jsonrpc: '2.0',
+            id: reqId,
+            result: {
+              contents: [
+                {
+                  uri,
+                  mimeType: 'application/json',
+                  text: JSON.stringify(explanation, null, 2),
                 },
               ],
             },

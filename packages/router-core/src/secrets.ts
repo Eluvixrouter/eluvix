@@ -119,7 +119,7 @@ export function resolveUpstreamSecretSync(
     const { configDir } = getAppPaths(options?.appName || 'eluvix');
     const resolvedBase = path.resolve(configDir);
     const candidatePath = path.isAbsolute(parsed.target)
-      ? path.resolve(parsed.target)
+      ? path.resolve(/*turbopackIgnore: true*/ parsed.target)
       : path.resolve(resolvedBase, parsed.target);
     // Restrict relative or config-scoped secret files to configDir to prevent arbitrary file reads
     if (

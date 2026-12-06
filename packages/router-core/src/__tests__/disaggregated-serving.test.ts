@@ -186,7 +186,7 @@ describe('Disaggregated LLM Serving & KV Cache Mathematics', () => {
             id: 'vllm-prefill',
             name: 'vLLM Prefill Worker',
             type: 'vllm',
-            endpoint: 'http://prefill.local:8000',
+            endpoint: 'http://10.0.0.1:8000',
             priority: 30,
             models: ['*'],
             disaggregation: {
@@ -199,7 +199,7 @@ describe('Disaggregated LLM Serving & KV Cache Mathematics', () => {
             id: 'vllm-decode',
             name: 'vLLM Decode Worker',
             type: 'vllm',
-            endpoint: 'http://decode.local:8001',
+            endpoint: 'http://10.0.0.2:8001',
             priority: 30,
             models: ['*'],
             disaggregation: {
@@ -212,7 +212,7 @@ describe('Disaggregated LLM Serving & KV Cache Mathematics', () => {
             id: 'sglang-colocated',
             name: 'SGLang Colocated Node',
             type: 'sglang',
-            endpoint: 'http://sglang.local:30000',
+            endpoint: 'http://10.0.0.3:30000',
             priority: 20,
             models: ['*'],
             disaggregation: {

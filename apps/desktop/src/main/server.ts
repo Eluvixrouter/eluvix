@@ -90,6 +90,7 @@ import {
   registerAlertWebhook,
   deleteAlertWebhook,
   dispatchAlertWebhooks,
+  inspectSafetensorsCheckpoint,
 } from '@eluvix/router-core';
 import EventEmitter from 'node:events';
 
@@ -215,7 +216,7 @@ const DESKTOP_UPSTREAM_KNOWN_FIELDS = new Set([
   'antigravity', 'codex', 'claudeCode', 'organization', 'harness',
   'disaggregation', 'confidential', 'quantization', 'fabric', 'crs',
   'vectorcraft', 'artcraft', 'attentionKernel', 'ramalama', 'comfyui',
-  'audio', 'vllmRecipe', 'vllmOffload', 'supportsStructuredOutputs',
+  'audio', 'vllmRecipe', 'vllmOffload', 'llamacpp', 'supportsStructuredOutputs',
 ]);
 
 /**
@@ -1917,6 +1918,28 @@ export class DesktopRouterServer extends EventEmitter {
         });
         res.writeHead(rerankRes.status, headers);
         res.end(outText);
+        return;
+      }
+
+      // Zero-VRAM `.safetensors` Checkpoint Header Inspector (`/v1/vllm/inspect-checkpoint` & `/api/v1/vllm/inspect-checkpoint`)
+      if (
+        (pathname === '/v1/vllm/inspect-checkpoint' ||
+          pathname === '/api/v1/vllm/inspect-checkpoint') &&
+        req.method === 'POST'
+      ) {
+        try {
+          const body = this.parseJsonBody(await this.readBody(req));
+          const checkpointDir = typeof body?.checkpointDir === 'string' ? body.checkpointDir.trim() : '';
+          if (!checkpointDir) {
+            this.rejectJson(res, 400, 'Missing non-empty checkpointDir string.', 'invalid_request_error');
+            return;
+          }
+          const report = inspectSafetensorsCheckpoint(checkpointDir);
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify(report));
+        } catch (err: any) {
+          this.rejectJson(res, 400, err?.message || 'Checkpoint inspection failed', 'invalid_request_error');
+        }
         return;
       }
 

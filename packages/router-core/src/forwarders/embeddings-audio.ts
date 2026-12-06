@@ -15,6 +15,7 @@ import {
   estimateUpstreamRequestCostUsd,
 } from '../cost.js';
 import { validateUpstreamHttpEndpoint } from '../ssrf-guard.js';
+import { fetchWithPinnedDnsAndRedirects } from '../pinned-fetch.js';
 import { resolveUpstreamSecret } from '../secrets.js';
 import {
   normalizeEmbeddingVector,
@@ -41,7 +42,14 @@ export async function executeEmbeddingsForward(
   },
   deps?: RouterDeps
 ): Promise<Response> {
-  const fetchFn = deps?.fetch || globalThis.fetch;
+  const secretFetch: typeof fetch =
+    deps?.fetch ||
+    ((u: string | URL | Request, i?: RequestInit) =>
+      fetchWithPinnedDnsAndRedirects(u, { ...(i || {}), allowLoopbackAndLan: true }));
+  const reqFetch: typeof fetch = deps?.fetch
+    ? deps.fetch
+    : (u: string | URL | Request, i?: RequestInit) =>
+        fetchWithPinnedDnsAndRedirects(u, { ...(i || {}), allowLoopbackAndLan: true });
   const logRequestFn = deps?.db?.logRequest || dbModule.logRequest;
   const getRollingSpendFn = deps?.db?.getRollingSpendUsd || dbModule.getRollingSpendUsd;
 
@@ -244,7 +252,7 @@ export async function executeEmbeddingsForward(
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (upstream.apiKey) {
         const resolvedKey =
-          (await resolveUpstreamSecret(upstream.apiKey, { fetchImpl: fetchFn })) || upstream.apiKey;
+          (await resolveUpstreamSecret(upstream.apiKey, { fetchImpl: secretFetch })) || upstream.apiKey;
         headers['Authorization'] = `Bearer ${resolvedKey}`;
       }
 
@@ -254,7 +262,7 @@ export async function executeEmbeddingsForward(
         options.signal.addEventListener('abort', () => controller.abort(), { once: true });
       }
 
-      let res = await fetchFn(
+      let res = await reqFetch(
         trimmed.endsWith('/v1') ? `${trimmed}/embeddings` : `${trimmed}/v1/embeddings`,
         {
           method: 'POST',
@@ -269,7 +277,7 @@ export async function executeEmbeddingsForward(
       );
 
       if (!res.ok && res.status === 404 && upstream.type === 'ollama') {
-        res = await fetchFn(`${baseWithoutV1}/api/embed`, {
+        res = await reqFetch(`${baseWithoutV1}/api/embed`, {
           method: 'POST',
           headers,
           body: JSON.stringify({
@@ -411,7 +419,14 @@ export async function executeAudioTranscriptionForward(
   },
   deps?: RouterDeps
 ): Promise<Response> {
-  const fetchFn = deps?.fetch || globalThis.fetch;
+  const secretFetch: typeof fetch =
+    deps?.fetch ||
+    ((u: string | URL | Request, i?: RequestInit) =>
+      fetchWithPinnedDnsAndRedirects(u, { ...(i || {}), allowLoopbackAndLan: true }));
+  const reqFetch: typeof fetch = deps?.fetch
+    ? deps.fetch
+    : (u: string | URL | Request, i?: RequestInit) =>
+        fetchWithPinnedDnsAndRedirects(u, { ...(i || {}), allowLoopbackAndLan: true });
   const logRequestFn = deps?.db?.logRequest || dbModule.logRequest;
 
   const hops = options?.hops ?? 0;
@@ -555,7 +570,7 @@ export async function executeAudioTranscriptionForward(
       // embeddings path above); an unresolvable reference sends no
       // Authorization header instead of leaking the literal reference.
       const resolvedKey = await resolveUpstreamSecret(upstream.apiKey, {
-        fetchImpl: fetchFn,
+        fetchImpl: secretFetch,
       });
       if (resolvedKey) {
         headers['Authorization'] = `Bearer ${resolvedKey}`;
@@ -570,7 +585,7 @@ export async function executeAudioTranscriptionForward(
         options.signal.addEventListener('abort', () => controller.abort(), { once: true });
       }
 
-      const res = await fetchFn(url, {
+      const res = await reqFetch(url, {
         method: 'POST',
         headers,
         body: form,
@@ -696,7 +711,14 @@ export async function executeAudioSpeechForward(
   },
   deps?: RouterDeps
 ): Promise<Response> {
-  const fetchFn = deps?.fetch || globalThis.fetch;
+  const secretFetch: typeof fetch =
+    deps?.fetch ||
+    ((u: string | URL | Request, i?: RequestInit) =>
+      fetchWithPinnedDnsAndRedirects(u, { ...(i || {}), allowLoopbackAndLan: true }));
+  const reqFetch: typeof fetch = deps?.fetch
+    ? deps.fetch
+    : (u: string | URL | Request, i?: RequestInit) =>
+        fetchWithPinnedDnsAndRedirects(u, { ...(i || {}), allowLoopbackAndLan: true });
   const logRequestFn = deps?.db?.logRequest || dbModule.logRequest;
 
   const hops = options?.hops ?? 0;
@@ -878,7 +900,7 @@ export async function executeAudioSpeechForward(
       // embeddings path above); an unresolvable reference sends no
       // Authorization header instead of leaking the literal reference.
       const resolvedKey = await resolveUpstreamSecret(upstream.apiKey, {
-        fetchImpl: fetchFn,
+        fetchImpl: secretFetch,
       });
       if (resolvedKey) {
         headers['Authorization'] = `Bearer ${resolvedKey}`;
@@ -893,7 +915,7 @@ export async function executeAudioSpeechForward(
         options.signal.addEventListener('abort', () => controller.abort(), { once: true });
       }
 
-      const res = await fetchFn(url, {
+      const res = await reqFetch(url, {
         method: 'POST',
         headers,
         body: JSON.stringify({

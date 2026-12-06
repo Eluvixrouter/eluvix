@@ -42,6 +42,7 @@ import {
   type TtsBackendPreset
 } from '@eluvix/router-core/audio';
 import type { SpeculativeCascadeConfig } from '@eluvix/router-core/cascade';
+import { generateLlamaCppLaunchScript, type LlamaCppConfig } from '@eluvix/router-core/llamacpp';
 import {
   generateVllmRecipeComposeOverrideYaml,
   generateVllmRecipeLaunchScript,
@@ -82,6 +83,7 @@ export interface CompilationResult {
   vectorcraftSetup?: string;
   artcraftSetup?: string;
   ramalamaSetup?: string;
+  llamacppSetup?: string;
   comfyuiSetup?: string;
   audioSetup?: string;
   diagnostics?: GraphDiagnosticsReport;
@@ -96,6 +98,7 @@ export function compileGraph(nodes: Node[], edges: Edge[]): CompilationResult {
       n.type === 'vllmNode' ||
       n.type === 'sglangNode' ||
       n.type === 'ollamaNode' ||
+      n.type === 'llamacppNode' ||
       n.type === 'ramalamaNode' ||
       n.type === 'comfyuiNode' ||
       n.type === 'audioVoiceNode'
@@ -225,6 +228,8 @@ export function compileGraph(nodes: Node[], edges: Edge[]): CompilationResult {
   const vllmComposeOverrideYaml = generateVllmComposeOverride(vllmNodes);
   const vllmOffloadSetup = generateVllmOffloadSetup(vllmNodes);
   const lmcacheConfigYaml = generateVllmLmCacheConfig(vllmNodes);
+  const llamacppNodes = localEngineNodes.filter(n => n.type === 'llamacppNode');
+  const llamacppSetup = llamacppNodes.length > 0 ? generateLlamaCppSetup(llamacppNodes) : undefined;
   const diagnostics = analyzeGraphDiagnostics(nodes, edges);
 
   return {
@@ -248,6 +253,7 @@ export function compileGraph(nodes: Node[], edges: Edge[]): CompilationResult {
     vectorcraftSetup: vcSetupScript,
     artcraftSetup: vcSetupScript,
     ramalamaSetup: ramalamaSetupScript,
+    ...(llamacppSetup ? { llamacppSetup } : {}),
     comfyuiSetup: comfyuiSetupScript,
     ...(audioSetupScript ? { audioSetup: audioSetupScript } : {}),
     diagnostics,
@@ -535,6 +541,10 @@ function generateEluvixConfig(
       type = 'ollama';
       defaultEndpoint = 'http://localhost:11434';
       defaultName = 'Ollama Engine';
+    } else if (node.type === 'llamacppNode') {
+      type = 'llamacpp';
+      defaultEndpoint = 'http://localhost:8081';
+      defaultName = 'llama.cpp Server';
     } else if (node.type === 'ramalamaNode') {
       type = 'ramalama';
       defaultEndpoint = 'http://localhost:8080';
@@ -574,6 +584,10 @@ function generateEluvixConfig(
         : undefined;
     const vllmOffloadCfg: VllmOffloadConfig | undefined =
       type === 'vllm' ? normalizeVllmOffloadConfig((node.data as any)?.vllmOffload) : undefined;
+    const llamacppCfg: LlamaCppConfig | undefined =
+      type === 'llamacpp' && (node.data as any)?.llamacpp && typeof (node.data as any).llamacpp === 'object'
+        ? { ...(node.data as any).llamacpp }
+        : undefined;
     const selected = node.data?.selectedModel && node.data.selectedModel !== '*'
       ? [String(node.data.selectedModel)]
       : (discovered.length > 0
@@ -848,7 +862,8 @@ function generateEluvixConfig(
       ...(comfyuiCfg ? { comfyui: comfyuiCfg } : {}),
       ...(audioCfg ? { audio: audioCfg } : {}),
       ...(vllmRecipeCfg ? { vllmRecipe: vllmRecipeCfg } : {}),
-      ...(vllmOffloadCfg ? { vllmOffload: vllmOffloadCfg } : {})
+      ...(vllmOffloadCfg ? { vllmOffload: vllmOffloadCfg } : {}),
+      ...(llamacppCfg ? { llamacpp: llamacppCfg } : {})
     });
   });
 
@@ -1371,6 +1386,7 @@ function generateEluvixConfig(
       ? Number(swData.prefillIsolationThresholdTokens)
       : undefined,
     kvPrefixAffinity: swData.kvPrefixAffinity !== false,
+    ...(swData.ettcRouting === true ? { ettcRouting: true } : {}),
     ...(swData.strictModelMatch === true ? { strictModelMatch: true } : {}),
     ...(swData.agentStepTiering === true ? { agentStepTiering: true } : {}),
     ...(swData.mediaIntentRouting !== undefined ? { mediaIntentRouting: Boolean(swData.mediaIntentRouting) } : {}),
@@ -1694,7 +1710,22 @@ function generateEluvixConfig(
         systemPromptLeak: true,
         obfuscation: true
       },
-      bannedPhrases: Array.isArray(sgData.bannedPhrases) ? sgData.bannedPhrases : []
+      bannedPhrases: Array.isArray(sgData.bannedPhrases) ? sgData.bannedPhrases : [],
+      ...(sgData.neuralClassifier?.enabled && sgData.neuralClassifier?.upstreamId
+        ? {
+            neuralClassifier: {
+              enabled: true,
+              upstreamId: String(sgData.neuralClassifier.upstreamId),
+              ...(sgData.neuralClassifier.model ? { model: String(sgData.neuralClassifier.model) } : {}),
+              ...(typeof sgData.neuralClassifier.timeoutMs === 'number'
+                ? { timeoutMs: sgData.neuralClassifier.timeoutMs }
+                : {}),
+              ...(sgData.neuralClassifier.failClosed === true ? { failClosed: true } : {}),
+              ...(sgData.neuralClassifier.checkOutput === true ? { checkOutput: true } : {}),
+              ...(sgData.neuralClassifier.blockControversial === true ? { blockControversial: true } : {}),
+            },
+          }
+        : {}),
     },
     privacyGuard: {
       enabled: privacyGuards.length > 0,
@@ -1807,6 +1838,8 @@ function generateBifrostYaml(
       ? 'sglang'
       : node.type === 'ramalamaNode'
       ? 'ramalama'
+      : node.type === 'llamacppNode'
+      ? 'llamacpp'
       : node.type === 'comfyuiNode'
       ? 'comfyui'
       : node.type === 'audioVoiceNode'
@@ -1817,6 +1850,7 @@ function generateBifrostYaml(
       type === 'vllm' ? 'http://localhost:8000' :
       type === 'sglang' ? 'http://localhost:30000' :
       type === 'ramalama' ? 'http://localhost:8080' :
+      type === 'llamacpp' ? 'http://localhost:8081' :
       type === 'comfyui' ? 'http://localhost:8188' :
       type === 'audio' ? 'http://localhost:8005' :
       'http://localhost:11434'
@@ -2881,6 +2915,25 @@ function generateVectorCraftSetup(
     readRoots,
     writeRoots
   });
+}
+
+function generateLlamaCppSetup(llamacppNodes: Node[]): string {
+  const sections: string[] = [
+    '#!/usr/bin/env bash',
+    '# ============================================================================',
+    '# Eluvix — llama.cpp (llama-server) Launch Configuration',
+    '# Continuous Batching, Flash Attention, Quantized KV Cache & Speculative Draft',
+    '# ============================================================================',
+    'set -euo pipefail',
+    '',
+  ];
+  llamacppNodes.forEach((node, idx) => {
+    const data = (node.data || {}) as Record<string, any>;
+    const endpoint = String(data.endpoint || 'http://localhost:8081');
+    const cfg = ((data.llamacpp && typeof data.llamacpp === 'object' ? data.llamacpp : {}) as LlamaCppConfig);
+    sections.push(generateLlamaCppLaunchScript(String(node.id || `llamacpp-${idx + 1}`), endpoint, cfg), '');
+  });
+  return sections.join('\n').trimEnd();
 }
 
 function generateRamalamaSetup(

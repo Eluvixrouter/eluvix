@@ -63,7 +63,7 @@ export class OrchestrationManager {
     if (fs.existsSync(path.join(process.cwd(), 'helm', 'eluvix'))) {
       this.repoRoot = process.cwd();
     } else if (fs.existsSync(path.join(process.cwd(), '..', 'helm', 'eluvix'))) {
-      this.repoRoot = path.resolve(process.cwd(), '..');
+      this.repoRoot = path.resolve(/*turbopackIgnore: true*/ process.cwd(), '..');
     }
   }
 
