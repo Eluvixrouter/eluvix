@@ -1,7 +1,7 @@
 {
   "name": "eluvix",
   "displayName": "Eluvix Sovereign AI OS",
-  "version": "1.0.23",
+  "version": "1.0.24",
   "description": "Route prompts to $0.00 local models and frontier agents, scrub PII/prompt-injections, synthesize local ComfyUI media and speech, embed & rerank, run Switchyard Golden Evals, and query/store T5-gated sovereign memories.",
   "author": {
     "name": "Eluvix"

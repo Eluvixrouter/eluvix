@@ -8,6 +8,8 @@ import { PassThrough } from 'node:stream';
 import {
   Eluvix,
   ELUVIX_MCP_TOOLS,
+  ELUVIX_MCP_RESOURCES,
+  ELUVIX_MCP_RESOURCE_TEMPLATES,
   ELUVIX_MCP_PROTOCOL_VERSION,
   ELUVIX_MCP_INSTRUCTIONS,
   handleEluvixMcpMessage,
@@ -775,7 +777,32 @@ describe('Eluvix Antigravity MCP Server Hardening, Tools & Plugin Bundle', () =>
     }
 
     expect(fs.existsSync(path.join(pluginDir, 'scripts', 'eluvix-mcp-launcher.mjs'))).toBe(true);
-    expect(fs.existsSync(path.join(pluginDir, 'skills', 'eluvix', 'SKILL.md'))).toBe(true);
+    const skillPath = path.join(pluginDir, 'skills', 'eluvix', 'SKILL.md');
+    const mcpRefPath = path.join(pluginDir, 'skills', 'eluvix', 'references', 'mcp-tools-and-resources.md');
+    const adminRefPath = path.join(pluginDir, 'skills', 'eluvix', 'references', 'gateway-admin-and-hardware.md');
+    expect(fs.existsSync(skillPath)).toBe(true);
+    expect(fs.existsSync(mcpRefPath)).toBe(true);
+    expect(fs.existsSync(adminRefPath)).toBe(true);
+
+    const skillText = fs.readFileSync(skillPath, 'utf-8');
+    expect(skillText).toMatch(/^---\n[\s\S]*name:\s*eluvix\n[\s\S]*description:/);
+    expect(skillText.split('\n').length).toBeLessThanOrEqual(160);
+
+    const combinedDocs = [
+      skillText,
+      fs.readFileSync(mcpRefPath, 'utf-8'),
+      fs.readFileSync(adminRefPath, 'utf-8'),
+    ].join('\n');
+    for (const tool of ELUVIX_MCP_TOOLS) {
+      expect(combinedDocs).toContain(tool.name);
+    }
+    for (const res of ELUVIX_MCP_RESOURCES) {
+      expect(combinedDocs).toContain(res.uri);
+    }
+    for (const tmpl of ELUVIX_MCP_RESOURCE_TEMPLATES) {
+      expect(combinedDocs).toContain(tmpl.uriTemplate);
+    }
+
     expect(fs.existsSync(path.join(repoRoot, 'scripts', 'install-antigravity-plugin.mjs'))).toBe(true);
   });
 });

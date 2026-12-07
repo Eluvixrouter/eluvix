@@ -5,7 +5,7 @@ This directory packages **Eluvix** as a native [Google Antigravity](https://anti
 - `plugin.json` — plugin metadata and starter prompts
 - `mcp_config.json` — MCP `2025-06-18` server wiring via `agy-node` with eager registration for core tools
 - `scripts/eluvix-mcp-launcher.mjs` — portable symlink-aware launcher resolving `packages/router-core/dist/mcp-stdio.js`
-- `skills/eluvix/SKILL.md` — progressive-disclosure guide for the 17 Eluvix MCP tools and 3 `eluvix://` resources
+- `skills/eluvix/SKILL.md` & `skills/eluvix/references/*.md` — progressive-disclosure guide covering Antigravity usage (`eluvix_eluvix` vs `eluvix`, eager vs lazy `call_mcp_tool`), all 17 Eluvix MCP tools, 6 sanitized `eluvix://` resources + `eluvix://route-explain/{prompt}` template, and gateway/hardware tuning (`vllm` HBM+NVRAM, `llamacpp`, `.safetensors` inspector)
 
 ## Quick Install
 
