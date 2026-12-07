@@ -64,6 +64,7 @@ import {
 import { autoLayoutGraph } from '@/lib/orchestration/auto-layout';
 import { decompileConfigToGraph } from '@/lib/orchestration/decompiler';
 import { useCanvasTelemetry } from './useCanvasTelemetry';
+import { applyHeatOverlayToEdges, matchTelemetryForNode } from './edge-heat';
 import { useGraphHistory } from './useGraphHistory';
 import { diffRouterConfigs, type ConfigDiff } from '@/lib/config-diff';
 import SaveAsModal from './SaveAsModal';
@@ -822,9 +823,23 @@ export default function RoutingEditor() {
     () => analyzeGraphDiagnostics(nodes, edges),
     [nodes, edges]
   );
+  // Live edge heat is composed UNDER the simulation overlay: heat first,
+  // then simulation, so an open route simulation always wins over heat.
+  // Neither overlay mutates stored `edges` state (which gets saved/compiled).
   const displayedEdges = useMemo(
-    () => applySimulationOverlayToEdges(edges, nodes, simulatedExplanation),
-    [edges, nodes, simulatedExplanation]
+    () =>
+      applySimulationOverlayToEdges(
+        applyHeatOverlayToEdges(
+          edges,
+          nodes,
+          telemetrySnapshot.byUpstreamId,
+          Date.now(),
+          liveTelemetryEnabled
+        ),
+        nodes,
+        simulatedExplanation
+      ),
+    [edges, nodes, simulatedExplanation, telemetrySnapshot, liveTelemetryEnabled]
   );
 
   // Sync live telemetry onto nodes and edges when enabled
@@ -846,13 +861,7 @@ export default function RoutingEditor() {
     const byUp = telemetrySnapshot.byUpstreamId;
     setNodes((nds) =>
       nds.map((n) => {
-        const exact = byUp[n.id];
-        const prefixKey = Object.keys(byUp).find(
-          (k) =>
-            k.toLowerCase() === n.id.toLowerCase() ||
-            (n.type && k.toLowerCase().includes(n.type.replace(/Node$/i, '').toLowerCase()))
-        );
-        const matched = exact || (prefixKey ? byUp[prefixKey] : undefined);
+        const matched = matchTelemetryForNode(n, byUp);
         return {
           ...n,
           data: {

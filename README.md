@@ -173,7 +173,7 @@ npm --prefix packages/paperclip-plugin test && npm --prefix packages/paperclip-a
 # Run offline Paperclip x Eluvix full-stack E2E harness (loopback HTTP + SQLite + adapter + plugin; also run in CI)
 node scripts/paperclip-e2e.mjs
 
-# Test Next.js application & Eluvix Visual Node Routing Editor (32 test files, 272 tests)
+# Test Next.js application & Eluvix Visual Node Routing Editor (33 test files, 296 tests)
 npm --prefix apps/nextjs test
 
 # Test Desktop application (2 test files, 22 tests)
@@ -182,7 +182,7 @@ npm --prefix apps/desktop test
 # Run Golden Routing & Security Regression Eval Suite from CLI
 npx eluvix-eval run suite.json
 
-# Run full monorepo production build (builds only — run the test commands above to verify the suites; 101 passing Vitest files / 1002 tests + offline E2E)
+# Run full monorepo production build (builds only — run the test commands above to verify the suites; 102 passing Vitest files / 1026 tests + offline E2E)
 pnpm build
 ```
 

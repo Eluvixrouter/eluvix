@@ -7,6 +7,8 @@ export interface NodeLiveTelemetry {
   p95LatencyMs?: number;
   hitSharePct: number;
   activeRecently?: boolean;
+  /** Epoch-ms of the newest request-log timestamp seen for this upstream (poll time when none parsed). Drives edge-heat age decay. */
+  lastSeenAt?: number;
 }
 
 export default function NodeHealthIndicator({
