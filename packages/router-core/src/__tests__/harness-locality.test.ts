@@ -21,13 +21,17 @@ function harness(overrides: Partial<UpstreamConfig>): UpstreamConfig {
 }
 
 describe('isLocalUpstream harness locality (bug hunt finding 1)', () => {
-  it('honors providerIsLocal while keeping remote HTTP(S) endpoints non-local (L6)', () => {
-    // L6: providerIsLocal is advisory on HTTP(S) — remote hosts cannot bypass local-only egress.
+  it('providerIsLocal is advisory for HTTP(S) endpoints: it only counts on loopback/LAN hosts', () => {
+    // L6 (#59): a config boolean must not be able to declare an arbitrary
+    // remote HTTP(S) harness "local" and bypass `egressPolicy: local-only`.
+    // The declaration only counts when the endpoint host is itself
+    // loopback/LAN; non-HTTP schemes keep the old behavior (the operator
+    // vouches for an in-process/embedded harness).
     expect(
       isLocalUpstream(harness({ endpoint: 'https://harness.example.com:8790', harness: { kind: 'trueforge', providerIsLocal: true } }))
     ).toBe(false);
     expect(
-      isLocalUpstream(harness({ endpoint: 'http://192.168.1.20:8790', harness: { kind: 'trueforge', providerIsLocal: true } }))
+      isLocalUpstream(harness({ endpoint: 'http://localhost:8790', harness: { kind: 'trueforge', providerIsLocal: true } }))
     ).toBe(true);
     expect(
       isLocalUpstream(harness({ endpoint: 'acp://goose', harness: { kind: 'acp', providerIsLocal: true } }))

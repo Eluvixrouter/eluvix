@@ -25,7 +25,8 @@ const mockConfig: RouterConfig = {
       id: 'cloud-fallback',
       name: 'Cloud Fallback',
       type: 'openai-compatible',
-      endpoint: 'https://api.openai.com',
+      // H2 (#59): public IP literal, not a hostname — the DNS-aware SSRF guard resolves hostnames, and the sandbox resolver answers CGNAT (198.18/15) for every name. 93.184.216.34 is example.com's address; fetch is mocked, nothing is ever connected to.
+      endpoint: 'https://93.184.216.34',
       priority: 5,
       models: ['test-model'],
       costPer1kTokens: 0.005,
@@ -200,7 +201,7 @@ describe('Switchyard Core Routing Logic', () => {
     let routedUpstreamId = '';
     const originalFetch = globalThis.fetch;
     globalThis.fetch = vi.fn().mockImplementation(async (url: string) => {
-      if (url.includes('api.openai.com')) routedUpstreamId = 'cloud-fallback';
+      if (url.includes('93.184.216.34')) routedUpstreamId = 'cloud-fallback';
       if (url.includes('localhost:8000')) routedUpstreamId = 'local-fast';
       return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), {
         status: 200,
@@ -219,7 +220,7 @@ describe('Switchyard Core Routing Logic', () => {
             id: 'cloud-fallback',
             name: 'Cloud Fallback',
             type: 'openai-compatible',
-            endpoint: 'https://api.openai.com',
+            endpoint: 'https://93.184.216.34',
             priority: 100, // Higher priority
             models: ['test-model'],
             costPer1kTokens: 0.01, // 1000 tokens would cost $0.01 > $0.001 ceiling
@@ -613,7 +614,7 @@ describe('Switchyard Core Routing Logic', () => {
             id: 'frontier-cloud',
             name: 'Frontier Cloud',
             type: 'openai-compatible',
-            endpoint: 'https://api.openai.com',
+            endpoint: 'https://93.184.216.34',
             priority: 10,
             models: ['*'],
             maxComplexityScore: 4
@@ -681,7 +682,7 @@ describe('Egress policy (local-only)', () => {
     id: 'cloud-pricey',
     name: 'Cloud',
     type: 'openai-compatible',
-    endpoint: 'https://api.openai.com/v1',
+    endpoint: 'https://93.184.216.34/v1',
     priority: 30,
     models: ['shared-model'],
     costPer1kTokens: 0.005,
@@ -697,7 +698,7 @@ describe('Egress policy (local-only)', () => {
     expect(isLocalUpstream({ ...base, id: 'a', type: 'lemonade', endpoint: 'http://localhost:13305' })).toBe(true);
     expect(isLocalUpstream({ ...base, id: 'b', type: 'ollama', endpoint: 'http://192.168.1.50:11434' })).toBe(true);
     expect(isLocalUpstream({ ...base, id: 'c', type: 'vllm', endpoint: 'http://10.0.0.8:8000' })).toBe(true);
-    expect(isLocalUpstream({ ...base, id: 'd', type: 'openai-compatible', endpoint: 'https://api.openai.com/v1' })).toBe(false);
+    expect(isLocalUpstream({ ...base, id: 'd', type: 'openai-compatible', endpoint: 'https://93.184.216.34/v1' })).toBe(false);
     expect(isLocalUpstream({ ...base, id: 'e', type: 'billama', endpoint: 'https://api.billama.dev' })).toBe(false);
     // The AGY CLI runs locally but the prompt leaves the machine.
     expect(isLocalUpstream({ ...base, id: 'f', type: 'antigravity', endpoint: 'cli://agy' })).toBe(false);

@@ -41,6 +41,7 @@ const CLOUD: UpstreamConfig = {
   id: 'cloud-engine',
   name: 'Cloud Engine',
   type: 'openai-compatible',
+  // H2 (#59): public IP literal, not a hostname — the DNS-aware SSRF guard resolves hostnames, and the sandbox resolver answers CGNAT (198.18/15) for every name. 93.184.216.34 is example.com's address; fetch is mocked, nothing is ever connected to.
   endpoint: 'https://93.184.216.34/v1',
   priority: 100,
   models: ['test-model', '*'],
