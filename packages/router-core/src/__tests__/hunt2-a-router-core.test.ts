@@ -65,7 +65,12 @@ function stubUpstream(id: string, model = 'test-model') {
     id,
     name: id,
     type: 'ollama' as const,
-    endpoint: `http://localhost:11434-${id}`,
+    // H2 (#59): the forward path runs the DNS-aware SSRF guard, so stub
+    // endpoints must be syntactically valid URLs. The old
+    // `http://localhost:11434-<id>` (non-numeric port) fails `new URL()`
+    // and is refused before the mocked fetch ever runs. Loopback + a
+    // per-stub path keeps each stub distinct and local (Ollama).
+    endpoint: `http://127.0.0.1:11434/${id}`,
     priority: 10,
     models: [model, '*'],
   };
@@ -505,8 +510,11 @@ describe('L9/L10: locality classification', () => {
   it('treats metadata.google.internal as a cloud metadata endpoint, not local', () => {
     expect(isLocalUpstream({ endpoint: 'https://metadata.google.internal' } as any)).toBe(false);
     expect(isLocalUpstream({ endpoint: 'https://metadata.google.internal./' } as any)).toBe(false);
-    // Genuine .internal names stay local.
-    expect(isLocalUpstream({ endpoint: 'https://db.corp.internal' } as any)).toBe(true);
+    // L6 (#59): `.internal` is never local — the SSRF guard blocks the
+    // whole suffix, so such an upstream could never serve a request, and
+    // local-only egress must exclude it at the routing stage rather than
+    // admit it and fail at forward time.
+    expect(isLocalUpstream({ endpoint: 'https://db.corp.internal' } as any)).toBe(false);
   });
 
   it('treats undeclared non-harness acp:// endpoints as non-local', () => {

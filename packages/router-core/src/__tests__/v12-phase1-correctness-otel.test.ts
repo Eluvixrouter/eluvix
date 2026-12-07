@@ -90,7 +90,8 @@ describe('v1.2 Phase 1 — Prompt Caching, Structured Outputs, Output Guard DLP 
       id: 'claude-cloud',
       name: 'Claude Cloud',
       type: 'anthropic' as const,
-      endpoint: 'https://api.anthropic.com/v1',
+      // H2 (#59): public IP literal, not a hostname — the DNS-aware SSRF guard resolves hostnames, and the sandbox resolver answers CGNAT (198.18/15) for every name. 93.184.216.34 is example.com's address; fetch is mocked, nothing is ever connected to.
+      endpoint: 'https://93.184.216.34/v1',
       models: ['*'],
       priority: 10,
       costPer1kTokens: 0.01, // $0.01 per 1k tokens

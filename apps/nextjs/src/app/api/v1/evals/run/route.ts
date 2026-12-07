@@ -132,7 +132,7 @@ export async function POST(req: Request) {
 
     for (const u of override.upstreams) {
       if (u?.endpoint && /^https?:\/\//i.test(u.endpoint)) {
-        const check = validateUpstreamHttpEndpoint(u.endpoint, { allowLoopbackAndLan: true });
+        const check = await validateUpstreamHttpEndpoint(u.endpoint, { allowLoopbackAndLan: true });
         if (!check.ok) {
           return NextResponse.json(
             {

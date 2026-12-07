@@ -307,6 +307,10 @@ describe('TrueForge & Eluvix-Forked OpenCode Deep Integration', () => {
         endpoint: listenUrl,
         priority: 95,
         models: ['harness/opencode', '*'],
+        // S2 (#59): the server is always authenticated now; forward the
+        // generated token as the upstream key so forwardOpencodeHarness
+        // sends it as the Bearer token.
+        apiKey: ocServer.authToken,
         harness: {
           kind: 'opencode',
           forked: true,

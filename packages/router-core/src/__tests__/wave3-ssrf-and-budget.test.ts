@@ -221,7 +221,8 @@ describe('Wave 3 — Track 7: Rolling 24h Cloud Spend Guardrails & Cost Persiste
           id: 'paid-cloud',
           name: 'Paid Cloud Frontier',
           type: 'openai-compatible',
-          endpoint: 'https://api.paid-cloud.example',
+          // H2 (#59): public IP literal, not a hostname — the DNS-aware SSRF guard resolves hostnames, and the sandbox resolver answers CGNAT (198.18/15) for every name. 93.184.216.34 is example.com's address; fetch is mocked, nothing is ever connected to.
+          endpoint: 'https://93.184.216.34',
           apiKey: 'sk-test',
           priority: 100,
           costPer1kTokens: 0.02,
@@ -294,7 +295,7 @@ describe('Wave 3 — Track 7: Rolling 24h Cloud Spend Guardrails & Cost Persiste
           id: 'paid-cloud',
           name: 'Paid Cloud Only',
           type: 'openai-compatible',
-          endpoint: 'https://api.paid-cloud.example',
+          endpoint: 'https://93.184.216.34',
           priority: 20,
           costPer1kTokens: 0.015,
           models: ['*'],
@@ -350,7 +351,7 @@ describe('Wave 3 — Track 7: Rolling 24h Cloud Spend Guardrails & Cost Persiste
           id: 'paid-cloud',
           name: 'Paid Cloud',
           type: 'openai-compatible',
-          endpoint: 'https://api.paid-cloud.example',
+          endpoint: 'https://93.184.216.34',
           apiKey: 'sk-live',
           priority: 100,
           costPer1kTokens: 0.1, // $0.10 per 1K tokens -> 1,000 tokens = $0.10 (> $0.05 cap!)
@@ -370,7 +371,7 @@ describe('Wave 3 — Track 7: Rolling 24h Cloud Spend Guardrails & Cost Persiste
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
-      if (url.includes('api.paid-cloud.example')) {
+      if (url.includes('93.184.216.34')) {
         return new Response(
           JSON.stringify({
             id: 'chatcmpl-paid-1',

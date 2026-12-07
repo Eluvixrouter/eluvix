@@ -47,7 +47,12 @@ function stubUpstream(id: string, model = 'test-model') {
     id,
     name: id,
     type: 'ollama' as const,
-    endpoint: `http://localhost:11434-${id}`,
+    // H2 (#59): the forward path runs the DNS-aware SSRF guard, so stub
+    // endpoints must be syntactically valid URLs. The old
+    // `http://localhost:11434-<id>` (non-numeric port) fails `new URL()`
+    // and is refused before the mocked fetch ever runs. Loopback + a
+    // per-stub path keeps each stub distinct and local (Ollama).
+    endpoint: `http://127.0.0.1:11434/${id}`,
     priority: 10,
     models: [model, '*'],
   };
@@ -569,7 +574,11 @@ describe('L-A6: temperature / max_tokens must be clamped', () => {
           id: 'cloud',
           name: 'cloud',
           type: 'openai-compatible',
-          endpoint: 'https://api.example.com/v1',
+          // H2 (#59): public IP literal, not a hostname — the DNS-aware
+          // SSRF guard resolves hostnames, and the sandbox resolver answers
+          // CGNAT (198.18/15) for every name. 93.184.216.34 is example.com's
+          // address; fetch is mocked, nothing is ever connected to.
+          endpoint: 'https://93.184.216.34/v1',
           priority: 10,
           models: ['test-model'],
         } as any,
