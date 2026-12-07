@@ -60,7 +60,8 @@ describe('Vision capability inference (P2)', () => {
           id: 'openai-direct',
           name: 'OpenAI Direct',
           type: 'openai-compatible',
-          endpoint: 'https://api.openai.com',
+          // H2 (#59): public IP literal, not a hostname — the DNS-aware SSRF guard resolves hostnames, and the sandbox resolver answers CGNAT (198.18/15) for every name. 93.184.216.34 is example.com's address; fetch is mocked, nothing is ever connected to.
+          endpoint: 'https://93.184.216.34',
           priority: 10,
           models: ['gpt-4o', '*']
         }
@@ -166,7 +167,7 @@ describe('explainRoute (P2)', () => {
           id: 'b-cloud',
           name: 'Cloud',
           type: 'openai-compatible',
-          endpoint: 'https://api.openai.com',
+          endpoint: 'https://93.184.216.34',
           priority: 5,
           models: ['test-model'],
           costPer1kTokens: 0.005,
@@ -195,7 +196,7 @@ describe('explainRoute (P2)', () => {
           id: 'b-cloud',
           name: 'Cloud',
           type: 'openai-compatible',
-          endpoint: 'https://api.openai.com',
+          endpoint: 'https://93.184.216.34',
           priority: 5,
           models: ['test-model']
         }

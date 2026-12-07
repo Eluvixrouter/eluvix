@@ -10,7 +10,10 @@ async function resolveAndValidatePaperclipBaseUrl(rawUrl: string): Promise<
   | { ok: true; normalizedBaseUrl: string }
   | { ok: false; status: number; error: string }
 > {
-  const urlCheck = validateUpstreamHttpEndpoint(rawUrl, { allowLoopbackAndLan: true });
+  // #59 made validateUpstreamHttpEndpoint async (DNS-aware); it must be
+  // awaited — without the await the Promise itself is truthy-but-.ok-less,
+  // so every base URL was refused as 403.
+  const urlCheck = await validateUpstreamHttpEndpoint(rawUrl, { allowLoopbackAndLan: true });
   if (!urlCheck.ok) {
     const isSchemeOrSyntax =
       urlCheck.reason?.includes('Invalid') || urlCheck.reason?.includes('Unsupported URL protocol');

@@ -343,11 +343,14 @@ describe('multica harness', () => {
     }
   });
 
-  it('SSRF guard: a metadata server URL is rejected before the CLI ever runs', () => {
+  // #59 made resolveMulticaConfig async (DNS-aware SSRF guard); both
+  // URLs below are lexically blocked, but the rejection now arrives as a
+  // rejected promise, not a synchronous throw.
+  it('SSRF guard: a metadata server URL is rejected before the CLI ever runs', async () => {
     const upstream = multicaUpstream('x', 'y', { endpoint: 'http://169.254.169.254/' });
-    expect(() => resolveMulticaConfig(upstream, SCOPE)).toThrow(/SSRF guard/);
+    await expect(resolveMulticaConfig(upstream, SCOPE)).rejects.toThrow(/SSRF guard/);
     const creds = multicaUpstream('x', 'y', { endpoint: 'http://user:pass@127.0.0.1:8080/' });
-    expect(() => resolveMulticaConfig(creds, SCOPE)).toThrow(/SSRF guard/);
+    await expect(resolveMulticaConfig(creds, SCOPE)).rejects.toThrow(/SSRF guard/);
   });
 
   it('tool-bearing requests are refused instead of silently dropping the tools', async () => {
@@ -518,7 +521,7 @@ describe('multica harness', () => {
   it('cancel + rerun helpers invoke the exact CLI commands', async () => {
     const { script, recordPath, scenarioPath } = writeFakeMultica({});
     const upstream = wirePaths(multicaUpstream(script, scenarioPath), recordPath, scenarioPath);
-    const cfg = resolveMulticaConfig(upstream, SCOPE);
+    const cfg = await resolveMulticaConfig(upstream, SCOPE);
     const pat = await resolveMulticaPat(upstream);
     const runner = await createMulticaRunner(upstream, cfg, pat, 0);
     await multicaCancelRun(runner, 'MUL-123', 'run-1', 10000);
