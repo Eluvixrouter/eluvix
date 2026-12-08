@@ -216,7 +216,7 @@ const DESKTOP_UPSTREAM_KNOWN_FIELDS = new Set([
   'antigravity', 'codex', 'claudeCode', 'organization', 'harness',
   'disaggregation', 'confidential', 'quantization', 'fabric', 'crs',
   'vectorcraft', 'artcraft', 'attentionKernel', 'ramalama', 'comfyui',
-  'audio', 'vllmRecipe', 'vllmOffload', 'llamacpp', 'supportsStructuredOutputs',
+  'audio', 'vllmRecipe', 'vllmOffload', 'llamacpp', 'eluvixPeer', 'supportsStructuredOutputs',
 ]);
 
 /**
@@ -665,7 +665,12 @@ export class DesktopRouterServer extends EventEmitter {
 
     try {
       // Health / Status check
-      if (pathname === '/' || pathname === '/health' || pathname === '/v1/health') {
+      if (
+        pathname === '/' ||
+        pathname === '/health' ||
+        pathname === '/v1/health' ||
+        pathname === '/api/health'
+      ) {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
           status: 'ok',
@@ -679,7 +684,7 @@ export class DesktopRouterServer extends EventEmitter {
       }
 
       // Models list (OpenAI-compatible)
-      if (pathname === '/v1/models' && req.method === 'GET') {
+      if ((pathname === '/v1/models' || pathname === '/api/v1/models') && req.method === 'GET') {
         const upstreams = this.router.getUpstreams();
         const modelSet = new Set<string>();
         // 'auto' is a routable model id (the router resolves it to a

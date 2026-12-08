@@ -17,6 +17,11 @@ import { fetchWithPinnedDnsAndRedirects } from './pinned-fetch.js';
 import { resolveUpstreamSecret } from './secrets.js';
 import { logRequest } from './db.js';
 import { estimateUpstreamRequestCostUsd } from './cost.js';
+import {
+  buildEluvixPeerAuthHeaders,
+  checkEluvixPeerChainLoop,
+  normalizeEluvixPeerEndpoint,
+} from './eluvix-peer.js';
 import type { RouterConfig, UpstreamConfig } from './index.js';
 
 export interface RerankRequest {
@@ -100,8 +105,41 @@ export async function executeRerankRequest(
     userId?: string;
     signal?: AbortSignal;
     timeoutMs?: number;
+    hops?: number;
+    peerChain?: string | null;
+    instanceId?: string;
   }
 ): Promise<Response> {
+  const hops = options?.hops ?? 0;
+  if (hops >= 2) {
+    return new Response(
+      JSON.stringify({
+        error: {
+          message: `Routing loop detected (x-eluvix-hops=${hops} >= 2).`,
+          type: 'loop_detected',
+          code: 'max_hops_exceeded',
+        },
+      }),
+      { status: 429, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
+  const peerLoopCheck = checkEluvixPeerChainLoop(
+    options?.peerChain,
+    options?.instanceId || config.instanceId || 'eluvix-local'
+  );
+  if (!peerLoopCheck.ok) {
+    return new Response(
+      JSON.stringify({
+        error: {
+          message: peerLoopCheck.reason,
+          type: 'loop_detected',
+          code: 'peer_routing_cycle_detected',
+        },
+      }),
+      { status: 429, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
+
   if (!request || typeof request.query !== 'string' || !request.query.trim()) {
     return new Response(
       JSON.stringify({
@@ -191,6 +229,9 @@ export async function executeRerankRequest(
   // Filter candidate HTTP upstreams that support rerank
   const candidates = (upstreams || []).filter((u) => {
     if (u.type === 'comfyui' || u.type === 'antigravity' || u.type === 'harness') return false;
+    if (u.type === 'eluvix') {
+      return u.eluvixPeer?.forwardModalities?.rerank !== false;
+    }
     if (requestedModel !== 'auto') {
       if (u.models?.includes(requestedModel) || u.models?.includes('*')) return true;
     }
@@ -200,7 +241,7 @@ export async function executeRerankRequest(
     );
   });
 
-  const fetchFn: typeof fetch =
+  const secretFetch: typeof fetch =
     options?.fetchImpl ||
     ((u: string | URL | Request, i?: RequestInit) =>
       fetchWithPinnedDnsAndRedirects(u, { ...(i || {}), allowLoopbackAndLan: true }));
@@ -214,21 +255,38 @@ export async function executeRerankRequest(
       requestedModel !== 'auto'
         ? requestedModel
         : upstream.models?.find((m) => /rerank/i.test(m)) ||
-          upstream.models?.find((m) => m !== '*' && m !== 'auto') ||
-          'bge-reranker-v2-m3';
+          (upstream.type === 'eluvix'
+            ? 'auto'
+            : upstream.models?.find((m) => m !== '*' && m !== 'auto') || 'bge-reranker-v2-m3');
 
     const trimmed = upstream.endpoint.trim().replace(/\/+$/, '');
-    const url = trimmed.endsWith('/v1') ? `${trimmed}/rerank` : `${trimmed}/v1/rerank`;
+    const url =
+      upstream.type === 'eluvix'
+        ? `${normalizeEluvixPeerEndpoint(upstream.endpoint).v1Base}/rerank`
+        : trimmed.endsWith('/v1')
+          ? `${trimmed}/rerank`
+          : `${trimmed}/v1/rerank`;
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (upstream.apiKey) {
       const resolvedKey =
-        (await resolveUpstreamSecret(upstream.apiKey, { fetchImpl: fetchFn })) || upstream.apiKey;
-      headers['Authorization'] = `Bearer ${resolvedKey}`;
+        (await resolveUpstreamSecret(upstream.apiKey, { fetchImpl: secretFetch })) || upstream.apiKey;
+      if (upstream.type === 'eluvix') {
+        Object.assign(
+          headers,
+          buildEluvixPeerAuthHeaders(resolvedKey, upstream.eluvixPeer?.authMode)
+        );
+      } else {
+        headers['Authorization'] = `Bearer ${resolvedKey}`;
+      }
+    }
+    if (upstream.type === 'eluvix') {
+      headers['x-eluvix-hops'] = String(Math.max(1, hops));
+      headers['x-eluvix-peer-chain'] = peerLoopCheck.nextHeader;
     }
 
     const startTime = Date.now();
     try {
-      const res = await fetchFn(url, {
+      const reqInit: RequestInit = {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -239,7 +297,16 @@ export async function executeRerankRequest(
           return_documents: returnDocuments,
         }),
         signal: options?.signal || AbortSignal.timeout(timeoutMs),
-      });
+      };
+      const res = options?.fetchImpl
+        ? await options.fetchImpl(url, reqInit)
+        : await fetchWithPinnedDnsAndRedirects(url, {
+            ...reqInit,
+            allowLoopbackAndLan: true,
+            ...(upstream.type === 'eluvix' && upstream.eluvixPeer
+              ? { tlsOptions: upstream.eluvixPeer }
+              : {}),
+          });
 
       if (!res.ok) continue;
       const json = (await res.json()) as Record<string, any>;
@@ -286,11 +353,14 @@ export async function executeRerankRequest(
         },
       };
 
+      const remotePeerUpstream =
+        upstream.type === 'eluvix' ? res.headers.get('x-eluvix-upstream') : null;
       return new Response(JSON.stringify(responsePayload), {
         status: 200,
         headers: {
           'Content-Type': 'application/json',
           'x-eluvix-upstream': upstream.id,
+          ...(remotePeerUpstream ? { 'x-eluvix-remote-upstream': remotePeerUpstream } : {}),
           'x-eluvix-rerank-model': effectiveModel,
           'x-eluvix-cost-usd': costUsd.toFixed(6),
         },

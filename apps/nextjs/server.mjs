@@ -6,7 +6,11 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
 import next from 'next';
-import { getOrCreateLocalCert, getOrCreateAuthConfig } from '@eluvix/router-core';
+import {
+  getOrCreateLocalCert,
+  getOrCreateAuthConfig,
+  collectLocalPeerSanDomains,
+} from '@eluvix/router-core';
 import { resolveSafeRedirectHost } from './src/lib/redirect-host.mjs';
 
 // The startup banner must print the Next.js version actually installed,
@@ -210,10 +214,7 @@ async function startServer() {
   const certDomains = Array.from(
     new Set(
       [
-        'localhost',
-        '127.0.0.1',
-        '::1',
-        'eluvix.local',
+        ...collectLocalPeerSanDomains(hostname),
         hostname,
         nextAuthParsed?.hostname?.replace(/^\[|\]$/g, ''),
       ].filter((d) => d && d !== '0.0.0.0')

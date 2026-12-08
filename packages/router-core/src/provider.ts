@@ -922,20 +922,31 @@ export class EluvixProviderAgent extends EventEmitter {
       throw new Error('Cannot register a provider node without a configured node token.');
     }
     const registerUrl = `${this.config.serverUrl.replace(/\/+$/, '')}/api/nodes/register`;
+    const vramTotalGb = Math.max(0, Math.min(2048, Number(this.gpuInfo?.vramTotalGb ?? 16.0)));
+    const vramFreeGb = Math.max(
+      0,
+      Math.min(vramTotalGb, Number(this.gpuInfo?.vramFreeGb ?? Math.min(12.0, vramTotalGb)))
+    );
+    const rawPublicEndpoint = typeof this.config.publicIp === 'string' ? this.config.publicIp.trim() : '';
+    const normalizedPublicEndpoint = rawPublicEndpoint
+      ? /^https?:\/\//i.test(rawPublicEndpoint)
+        ? rawPublicEndpoint
+        : `https://${rawPublicEndpoint}`
+      : undefined;
     const payload = {
       name: this.config.nodeName || `${os.hostname()} (Eluvix GPU Node)`,
       nodeToken: this.config.nodeToken,
       hostname: os.hostname(),
-      publicIp: this.config.publicIp || undefined,
+      publicIp: normalizedPublicEndpoint,
       gpuModel: this.gpuInfo?.model || 'Host Inference Accelerator',
       gpuVendor: this.gpuInfo?.vendor || 'CPU',
-      gpuCount: this.gpuInfo?.count || 1,
-      vramTotalGb: this.gpuInfo?.vramTotalGb || 16.0,
-      vramFreeGb: this.gpuInfo?.vramFreeGb || 12.0,
+      gpuCount: Math.max(1, Math.min(64, Math.floor(Number(this.gpuInfo?.count ?? 1)))),
+      vramTotalGb,
+      vramFreeGb,
       region: 'us-east',
-      models: this.installedModels.map((m) => ({
-        modelName: m.name,
-        vramUsageMb: m.vramUsageMb || 4096,
+      models: this.installedModels.slice(0, 50).map((m) => ({
+        modelName: String(m.name || '').slice(0, 128),
+        vramUsageMb: Math.max(0, Math.min(2048 * 1024, Math.round(Number(m.vramUsageMb || 4096)))),
       })),
     };
 
@@ -963,13 +974,19 @@ export class EluvixProviderAgent extends EventEmitter {
       this.reputationScore = data.node.reputationScore;
     }
 
-    if (data.rawToken) {
-      this.config.nodeToken = data.rawToken;
+    const issuedToken =
+      typeof data.token === 'string' && data.token
+        ? data.token
+        : typeof data.rawToken === 'string' && data.rawToken
+          ? data.rawToken
+          : undefined;
+    if (issuedToken) {
+      this.config.nodeToken = issuedToken;
     }
 
     saveProviderSettings({
       node_id: this.nodeId || undefined,
-      node_token: data.rawToken || this.config.nodeToken,
+      node_token: issuedToken || this.config.nodeToken,
       reputation_score: this.reputationScore,
     });
 

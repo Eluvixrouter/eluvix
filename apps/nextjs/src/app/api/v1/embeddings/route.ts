@@ -80,11 +80,13 @@ export async function POST(req: Request) {
       origin: keyOrigin || 'client',
     };
     const hops = Math.max(0, parseInt(req.headers.get('x-eluvix-hops') || '0', 10) || 0);
+    const peerChain = req.headers.get('x-eluvix-peer-chain');
 
     const response = await router.routeEmbeddings(body as any, {
       signal: req.signal,
       scope,
       hops,
+      peerChain,
     });
 
     const traceHeaders: Record<string, string> = {};

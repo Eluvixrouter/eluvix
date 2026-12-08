@@ -116,7 +116,8 @@ The Routing Editor organizes nodes into functional categories:
   - Context and long-term memory providers: `openviking`, `mem0`, `claudemem`, `sqlite`.
   - Configurable max memory token budget (100–2,000 tokens) prepended in `<recalled_context>`.
   - Privacy Egress Firewall: `cloudMode: "filter"` or `cloudMode: "strip"` to safeguard private memory from third-party cloud leakage.
-- **Local Engine & Synthesis Nodes (`llamacppNode`, `ramalamaNode`, `comfyuiNode`, `lemonadeNode`, `vllmNode`, `ollamaNode`)**:
+- **Local Engine & Synthesis Nodes (`eluvixPeerNode`, `llamacppNode`, `ramalamaNode`, `comfyuiNode`, `lemonadeNode`, `vllmNode`, `ollamaNode`)**:
+  - **Remote Eluvix GPU Peer (`eluvixPeerNode`)**: Federates a CPU-only Eluvix gateway (such as `axonwall`) with a second Eluvix instance (`https://<gpu-host>:3588` or Desktop `:3001`) running `vLLM`, `Ollama`, `llama.cpp`, `RamaLama`, and `ComfyUI` across private LAN or Tailscale (`100.64.0.0/10`). Features one-click **Probe & Pin TLS** SHA-256 X.509 fingerprint pinning, `$0.00` sovereign `local-only` eligibility, `0 GB` local VRAM footprint diagnostics, `x-eluvix-peer-chain` cycle protection, and `x-eluvix-remote-upstream` attribution.
   - **llama.cpp (`llamacppNode`)**: Native `llama-server` GGUF serving (`:8081`) with `-c` context size, `-ngl` GPU layers, `-np` parallel slots, `-fa on` Flash Attention, KV cache quantization (`q8_0` / `q4_0`), and `-md` speculative draft model controls.
   - **RamaLama (`ramalamaNode`)**: Rootless Podman/Docker OCI inference (`:8080`) with `--rag` artifacts, SELinux isolation, `--network=none` air-gapping, and systemd Quadlet `.container` unit generation.
   - **ComfyUI (`comfyuiNode`)**: Local diffusion, video, and 3D mesh DAG engine (`:8188`) with workflow presets (`flux-txt2img`, `sdxl-txt2img`, `wan21-txt2vid`, `hunyuan3d-mesh`), live VRAM status, local LLM prompt enhancer, and ArtCraft post-processing.

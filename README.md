@@ -33,6 +33,7 @@
 - **Disaggregated LLM Serving (RDMA / RoCEv2)**: Separates compute-bound prompt Prefill ($>2,048\text{ FLOPs/Byte}$) from memory-bound auto-regressive Decode ($16\text{–}32\text{ FLOPs/Byte}$) across 100G/200G/400G/800G fabrics using **vLLM NIXL** and **SGLang Mooncake** layer-pipelined connectors.
 - **DeepSeek MLA & GQA KV-Cache Modeling**: Built-in KV-footprint math modeling Grouped-Query Attention ($160\text{ KiB/tok}$ in FP8) vs. DeepSeek Multi-Head Latent Attention ($34.3\text{ KiB/tok}$ in FP8, a **$4.66\times$ compression**).
 - **Switchyard Prefill-Isolation, ETTC & Radix Prefix Affinity**: Steers heavy prompts ($\ge 1,024$ tokens) to dedicated prefill workers, models Expected Time-to-Completion across TTFT, decode speed, and `<think>` amplification (`ettcRouting`), and combines exact prefix hashes with a chunk-boundary `PrefixRadixTree` to pin multi-turn extensions to warm KV-cache GPUs.
+- **Remote Eluvix GPU Peer Federation (`EluvixPeerNode` & `@eluvix/router-core/eluvix-peer`)**: Pair a CPU-only Eluvix gateway (such as `axonwall`) with a second Eluvix instance running on a LAN or Tailscale (`100.64.0.0/10`) GPU machine (`:3588` or Desktop `:3001`) to discover and route across remote `vLLM`, `Ollama`, `llama.cpp`, `RamaLama`, and `ComfyUI` backends (chat, embeddings, audio STT/TTS, rerank, and `/v1/images/generations`) at `$0.00` sovereign cost under `egressPolicy: "local-only"`, with pre-handshake SHA-256 TLS certificate pinning (`probeTls`), `x-eluvix-peer-chain` cycle protection, `x-eluvix-remote-upstream` attribution, and synchronized Billama (`blm_live_...` / `EluvixProviderAgent`) failover.
 - **First-Class `llama.cpp`, vLLM Offload & Zero-VRAM Checkpoint Inspector**: Orchestrates `llama-server` (`:8081` `/slots` + `/props`) alongside vLLM `64K` page-aligned offloading (`block_size: 64`, `FSOffloadingSpec` `cuFile` GDS) and admin-only header-only `.safetensors` inspection (`POST /api/v1/vllm/inspect-checkpoint`).
 - **Split TTFT vs. ITL Telemetry**: Measures Time to First Token (TTFT) and Inter-Token Latency (ITL) per request, tracking real-time **SLA Goodput %** ($\text{TTFT} \le 1,500\text{ms}, \text{ITL} \le 30\text{ms/tok}$).
 - **Autonomous Agent & SWE Harness Mesh**: First-class gateways for coding agents including **OpenHands**, **Devin**, **SWE-bench**, **TrueForge**, and **Antigravity**, coupled with isolated **Sandboxes** (Docker, gVisor, Firecracker).
@@ -164,7 +165,7 @@ docker compose --profile core --profile inference --profile harnesses --profile 
 Eluvix maintains a comprehensive test suite across the monorepo:
 
 ```bash
-# Test router core (64 active test files, 688 passing tests; 1 opt-in live-ollama smoke skip)
+# Test router core (65 active test files, 692 passing tests; 1 opt-in live-ollama smoke skip)
 npm --prefix packages/router-core test
 
 # Test Paperclip plugin & adapter packages (3 test files, 20 tests)
@@ -173,7 +174,7 @@ npm --prefix packages/paperclip-plugin test && npm --prefix packages/paperclip-a
 # Run offline Paperclip x Eluvix full-stack E2E harness (loopback HTTP + SQLite + adapter + plugin; also run in CI)
 node scripts/paperclip-e2e.mjs
 
-# Test Next.js application & Eluvix Visual Node Routing Editor (33 test files, 296 tests)
+# Test Next.js application & Eluvix Visual Node Routing Editor (34 test files, 298 tests)
 npm --prefix apps/nextjs test
 
 # Test Desktop application (2 test files, 22 tests)
@@ -182,7 +183,7 @@ npm --prefix apps/desktop test
 # Run Golden Routing & Security Regression Eval Suite from CLI
 npx eluvix-eval run suite.json
 
-# Run full monorepo production build (builds only — run the test commands above to verify the suites; 102 passing Vitest files / 1026 tests + offline E2E)
+# Run full monorepo production build (builds only — run the test commands above to verify the suites; 104 passing Vitest files / 1032 tests + offline E2E)
 pnpm build
 ```
 

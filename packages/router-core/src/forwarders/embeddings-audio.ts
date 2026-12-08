@@ -21,8 +21,31 @@ import {
   normalizeEmbeddingVector,
   encodeFloat32VectorBase64,
 } from '../protocol-adapters.js';
+import {
+  buildEluvixPeerAuthHeaders,
+  checkEluvixPeerChainLoop,
+  normalizeEluvixPeerEndpoint,
+} from '../eluvix-peer.js';
 import * as dbModule from '../db.js';
 import type { RouterDeps } from '../routing/strategies.js';
+
+function dispatchUpstreamFetch(
+  upstream: UpstreamConfig,
+  url: string,
+  init: RequestInit,
+  deps?: RouterDeps
+): Promise<Response> {
+  if (deps?.fetch) {
+    return deps.fetch(url, init);
+  }
+  return fetchWithPinnedDnsAndRedirects(url, {
+    ...init,
+    allowLoopbackAndLan: true,
+    ...(upstream.type === 'eluvix' && upstream.eluvixPeer
+      ? { tlsOptions: upstream.eluvixPeer }
+      : {}),
+  });
+}
 
 export async function executeEmbeddingsForward(
   config: RouterConfig,
@@ -39,6 +62,8 @@ export async function executeEmbeddingsForward(
     timeoutMs?: number;
     scope?: Partial<RequestScope>;
     hops?: number;
+    peerChain?: string | null;
+    instanceId?: string;
   },
   deps?: RouterDeps
 ): Promise<Response> {
@@ -46,10 +71,6 @@ export async function executeEmbeddingsForward(
     deps?.fetch ||
     ((u: string | URL | Request, i?: RequestInit) =>
       fetchWithPinnedDnsAndRedirects(u, { ...(i || {}), allowLoopbackAndLan: true }));
-  const reqFetch: typeof fetch = deps?.fetch
-    ? deps.fetch
-    : (u: string | URL | Request, i?: RequestInit) =>
-        fetchWithPinnedDnsAndRedirects(u, { ...(i || {}), allowLoopbackAndLan: true });
   const logRequestFn = deps?.db?.logRequest || dbModule.logRequest;
   const getRollingSpendFn = deps?.db?.getRollingSpendUsd || dbModule.getRollingSpendUsd;
 
@@ -61,6 +82,22 @@ export async function executeEmbeddingsForward(
           message: `Routing loop detected (x-eluvix-hops=${hops} >= 2).`,
           type: 'loop_detected',
           code: 'max_hops_exceeded',
+        },
+      }),
+      { status: 429, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
+  const peerLoopCheck = checkEluvixPeerChainLoop(
+    options?.peerChain,
+    options?.instanceId || config.instanceId || 'eluvix-local'
+  );
+  if (!peerLoopCheck.ok) {
+    return new Response(
+      JSON.stringify({
+        error: {
+          message: peerLoopCheck.reason,
+          type: 'loop_detected',
+          code: 'peer_routing_cycle_detected',
         },
       }),
       { status: 429, headers: { 'Content-Type': 'application/json' } }
@@ -124,6 +161,7 @@ export async function executeEmbeddingsForward(
       u.type !== 'antigravity' &&
       u.type !== 'harness' &&
       u.type !== 'anthropic' &&
+      !(u.type === 'eluvix' && u.eluvixPeer?.forwardModalities?.embeddings === false) &&
       !isDedicatedAudioUpstreamType(u.type) &&
       !u.endpoint?.startsWith('cli://') &&
       !u.endpoint?.startsWith('acp://')
@@ -235,10 +273,13 @@ export async function executeEmbeddingsForward(
       requestedModel !== 'auto' &&
       (upstream.models?.includes(requestedModel) ||
         upstream.models?.includes('*') ||
+        upstream.type === 'eluvix' ||
         !isLocalUpstream(upstream))
         ? requestedModel
         : upstream.models?.find((m) => /embed|bge|nomic|mxbai|e5|gte/i.test(m)) ||
-          (upstream.type === 'ollama'
+          (upstream.type === 'eluvix'
+            ? 'auto'
+            : upstream.type === 'ollama'
             ? 'nomic-embed-text'
             : requestedModel !== 'auto'
             ? requestedModel
@@ -246,6 +287,12 @@ export async function executeEmbeddingsForward(
 
     const trimmed = upstream.endpoint.trim().replace(/\/+$/, '');
     const baseWithoutV1 = trimmed.replace(/\/v1$/, '');
+    const embeddingsUrl =
+      upstream.type === 'eluvix'
+        ? `${normalizeEluvixPeerEndpoint(upstream.endpoint).v1Base}/embeddings`
+        : trimmed.endsWith('/v1')
+        ? `${trimmed}/embeddings`
+        : `${trimmed}/v1/embeddings`;
     const startTime = Date.now();
 
     try {
@@ -253,7 +300,18 @@ export async function executeEmbeddingsForward(
       if (upstream.apiKey) {
         const resolvedKey =
           (await resolveUpstreamSecret(upstream.apiKey, { fetchImpl: secretFetch })) || upstream.apiKey;
-        headers['Authorization'] = `Bearer ${resolvedKey}`;
+        if (upstream.type === 'eluvix') {
+          Object.assign(
+            headers,
+            buildEluvixPeerAuthHeaders(resolvedKey, upstream.eluvixPeer?.authMode)
+          );
+        } else {
+          headers['Authorization'] = `Bearer ${resolvedKey}`;
+        }
+      }
+      if (upstream.type === 'eluvix') {
+        headers['x-eluvix-hops'] = String(Math.max(1, hops));
+        headers['x-eluvix-peer-chain'] = peerLoopCheck.nextHeader;
       }
 
       const controller = new AbortController();
@@ -262,8 +320,9 @@ export async function executeEmbeddingsForward(
         options.signal.addEventListener('abort', () => controller.abort(), { once: true });
       }
 
-      let res = await reqFetch(
-        trimmed.endsWith('/v1') ? `${trimmed}/embeddings` : `${trimmed}/v1/embeddings`,
+      let res = await dispatchUpstreamFetch(
+        upstream,
+        embeddingsUrl,
         {
           method: 'POST',
           headers,
@@ -273,19 +332,25 @@ export async function executeEmbeddingsForward(
             ...(pinnedDimensions ? { dimensions: pinnedDimensions } : {}),
           }),
           signal: controller.signal,
-        }
+        },
+        deps
       );
 
       if (!res.ok && res.status === 404 && upstream.type === 'ollama') {
-        res = await reqFetch(`${baseWithoutV1}/api/embed`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            model: effectiveModel,
-            input: inputs,
-          }),
-          signal: controller.signal,
-        });
+        res = await dispatchUpstreamFetch(
+          upstream,
+          `${baseWithoutV1}/api/embed`,
+          {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              model: effectiveModel,
+              input: inputs,
+            }),
+            signal: controller.signal,
+          },
+          deps
+        );
       }
 
       clearTimeout(timer);
@@ -341,6 +406,8 @@ export async function executeEmbeddingsForward(
         user_id: options?.scope?.userId || 'default',
       });
 
+      const remotePeerUpstream =
+        upstream.type === 'eluvix' ? res.headers.get('x-eluvix-upstream') : null;
       return new Response(
         JSON.stringify({
           object: 'list',
@@ -356,6 +423,7 @@ export async function executeEmbeddingsForward(
           headers: {
             'Content-Type': 'application/json',
             'x-eluvix-upstream': upstream.id,
+            ...(remotePeerUpstream ? { 'x-eluvix-remote-upstream': remotePeerUpstream } : {}),
             'x-eluvix-model': effectiveModel,
             'x-eluvix-embedding-dims': String(resolvedDims),
             'x-eluvix-embedding-dimensions': String(resolvedDims),
@@ -416,6 +484,8 @@ export async function executeAudioTranscriptionForward(
     timeoutMs?: number;
     scope?: Partial<RequestScope>;
     hops?: number;
+    peerChain?: string | null;
+    instanceId?: string;
   },
   deps?: RouterDeps
 ): Promise<Response> {
@@ -423,10 +493,6 @@ export async function executeAudioTranscriptionForward(
     deps?.fetch ||
     ((u: string | URL | Request, i?: RequestInit) =>
       fetchWithPinnedDnsAndRedirects(u, { ...(i || {}), allowLoopbackAndLan: true }));
-  const reqFetch: typeof fetch = deps?.fetch
-    ? deps.fetch
-    : (u: string | URL | Request, i?: RequestInit) =>
-        fetchWithPinnedDnsAndRedirects(u, { ...(i || {}), allowLoopbackAndLan: true });
   const logRequestFn = deps?.db?.logRequest || dbModule.logRequest;
 
   const hops = options?.hops ?? 0;
@@ -437,6 +503,22 @@ export async function executeAudioTranscriptionForward(
           message: `Routing loop detected (x-eluvix-hops=${hops} >= 2).`,
           type: 'loop_detected',
           code: 'max_hops_exceeded',
+        },
+      }),
+      { status: 429, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
+  const peerLoopCheck = checkEluvixPeerChainLoop(
+    options?.peerChain,
+    options?.instanceId || config.instanceId || 'eluvix-local'
+  );
+  if (!peerLoopCheck.ok) {
+    return new Response(
+      JSON.stringify({
+        error: {
+          message: peerLoopCheck.reason,
+          type: 'loop_detected',
+          code: 'peer_routing_cycle_detected',
         },
       }),
       { status: 429, headers: { 'Content-Type': 'application/json' } }
@@ -458,6 +540,9 @@ export async function executeAudioTranscriptionForward(
 
   let candidates = upstreams.filter((u) => {
     if (u.type === 'kokoro-tts') return false;
+    if (u.type === 'eluvix') {
+      return u.eluvixPeer?.forwardModalities?.audio !== false;
+    }
     if (isDedicatedAudioUpstreamType(u.type)) {
       return u.audio?.mode !== 'tts';
     }
@@ -550,9 +635,12 @@ export async function executeAudioTranscriptionForward(
           'whisper-1';
 
     const trimmed = rawTargetEndpoint.trim().replace(/\/+$/, '');
-    const url = trimmed.endsWith('/v1')
-      ? `${trimmed}/audio/transcriptions`
-      : `${trimmed}/v1/audio/transcriptions`;
+    const url =
+      upstream.type === 'eluvix'
+        ? `${normalizeEluvixPeerEndpoint(rawTargetEndpoint).v1Base}/audio/transcriptions`
+        : trimmed.endsWith('/v1')
+        ? `${trimmed}/audio/transcriptions`
+        : `${trimmed}/v1/audio/transcriptions`;
 
     const form = new FormData();
     form.append('file', fileBlob, filename);
@@ -573,8 +661,19 @@ export async function executeAudioTranscriptionForward(
         fetchImpl: secretFetch,
       });
       if (resolvedKey) {
-        headers['Authorization'] = `Bearer ${resolvedKey}`;
+        if (upstream.type === 'eluvix') {
+          Object.assign(
+            headers,
+            buildEluvixPeerAuthHeaders(resolvedKey, upstream.eluvixPeer?.authMode)
+          );
+        } else {
+          headers['Authorization'] = `Bearer ${resolvedKey}`;
+        }
       }
+    }
+    if (upstream.type === 'eluvix') {
+      headers['x-eluvix-hops'] = String(Math.max(1, hops));
+      headers['x-eluvix-peer-chain'] = peerLoopCheck.nextHeader;
     }
 
     const startTime = Date.now();
@@ -585,12 +684,17 @@ export async function executeAudioTranscriptionForward(
         options.signal.addEventListener('abort', () => controller.abort(), { once: true });
       }
 
-      const res = await reqFetch(url, {
-        method: 'POST',
-        headers,
-        body: form,
-        signal: controller.signal,
-      });
+      const res = await dispatchUpstreamFetch(
+        upstream,
+        url,
+        {
+          method: 'POST',
+          headers,
+          body: form,
+          signal: controller.signal,
+        },
+        deps
+      );
       clearTimeout(timer);
 
       if (!res.ok) {
@@ -708,6 +812,8 @@ export async function executeAudioSpeechForward(
     timeoutMs?: number;
     scope?: Partial<RequestScope>;
     hops?: number;
+    peerChain?: string | null;
+    instanceId?: string;
   },
   deps?: RouterDeps
 ): Promise<Response> {
@@ -715,10 +821,6 @@ export async function executeAudioSpeechForward(
     deps?.fetch ||
     ((u: string | URL | Request, i?: RequestInit) =>
       fetchWithPinnedDnsAndRedirects(u, { ...(i || {}), allowLoopbackAndLan: true }));
-  const reqFetch: typeof fetch = deps?.fetch
-    ? deps.fetch
-    : (u: string | URL | Request, i?: RequestInit) =>
-        fetchWithPinnedDnsAndRedirects(u, { ...(i || {}), allowLoopbackAndLan: true });
   const logRequestFn = deps?.db?.logRequest || dbModule.logRequest;
 
   const hops = options?.hops ?? 0;
@@ -729,6 +831,22 @@ export async function executeAudioSpeechForward(
           message: `Routing loop detected (x-eluvix-hops=${hops} >= 2).`,
           type: 'loop_detected',
           code: 'max_hops_exceeded',
+        },
+      }),
+      { status: 429, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
+  const peerLoopCheck = checkEluvixPeerChainLoop(
+    options?.peerChain,
+    options?.instanceId || config.instanceId || 'eluvix-local'
+  );
+  if (!peerLoopCheck.ok) {
+    return new Response(
+      JSON.stringify({
+        error: {
+          message: peerLoopCheck.reason,
+          type: 'loop_detected',
+          code: 'peer_routing_cycle_detected',
         },
       }),
       { status: 429, headers: { 'Content-Type': 'application/json' } }
@@ -776,6 +894,9 @@ export async function executeAudioSpeechForward(
   }
 
   let candidates = upstreams.filter((u) => {
+    if (u.type === 'eluvix') {
+      return u.eluvixPeer?.forwardModalities?.audio !== false;
+    }
     if (u.type === 'whisper' || u.type === 'speaches') {
       return Boolean(u.audio && u.audio.mode !== 'stt' && u.audio.ttsEndpoint);
     }
@@ -890,9 +1011,12 @@ export async function executeAudioSpeechForward(
       request.response_format || upstream.audio?.responseFormat || 'mp3';
 
     const trimmed = rawTargetEndpoint.trim().replace(/\/+$/, '');
-    const url = trimmed.endsWith('/v1')
-      ? `${trimmed}/audio/speech`
-      : `${trimmed}/v1/audio/speech`;
+    const url =
+      upstream.type === 'eluvix'
+        ? `${normalizeEluvixPeerEndpoint(rawTargetEndpoint).v1Base}/audio/speech`
+        : trimmed.endsWith('/v1')
+        ? `${trimmed}/audio/speech`
+        : `${trimmed}/v1/audio/speech`;
 
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (upstream.apiKey) {
@@ -903,8 +1027,19 @@ export async function executeAudioSpeechForward(
         fetchImpl: secretFetch,
       });
       if (resolvedKey) {
-        headers['Authorization'] = `Bearer ${resolvedKey}`;
+        if (upstream.type === 'eluvix') {
+          Object.assign(
+            headers,
+            buildEluvixPeerAuthHeaders(resolvedKey, upstream.eluvixPeer?.authMode)
+          );
+        } else {
+          headers['Authorization'] = `Bearer ${resolvedKey}`;
+        }
       }
+    }
+    if (upstream.type === 'eluvix') {
+      headers['x-eluvix-hops'] = String(Math.max(1, hops));
+      headers['x-eluvix-peer-chain'] = peerLoopCheck.nextHeader;
     }
 
     const startTime = Date.now();
@@ -915,18 +1050,23 @@ export async function executeAudioSpeechForward(
         options.signal.addEventListener('abort', () => controller.abort(), { once: true });
       }
 
-      const res = await reqFetch(url, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          model: effectiveModel,
-          input: speechInput,
-          voice: effectiveVoice,
-          response_format: format,
-          ...(typeof request.speed === 'number' ? { speed: request.speed } : {}),
-        }),
-        signal: controller.signal,
-      });
+      const res = await dispatchUpstreamFetch(
+        upstream,
+        url,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            model: effectiveModel,
+            input: speechInput,
+            voice: effectiveVoice,
+            response_format: format,
+            ...(typeof request.speed === 'number' ? { speed: request.speed } : {}),
+          }),
+          signal: controller.signal,
+        },
+        deps
+      );
       clearTimeout(timer);
 
       if (!res.ok) {

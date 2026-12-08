@@ -1,5 +1,6 @@
 import { Eluvix, RouterConfig, getAppPaths, isSecretReference } from '@eluvix/router-core';
 import { ANTIGRAVITY_CLI_BINARIES, getDeniedCliDirs } from '@eluvix/router-core/cli-exec';
+import { normalizeSha256Fingerprint } from '@eluvix/router-core/eluvix-peer';
 import { DEFAULT_CONFIG } from './default-config';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -421,6 +422,25 @@ function upstreamProblem(upstream: any): string | null {
       if (!/^\/[a-zA-Z0-9._\/-]+$/.test(off.nvramMountPath.trim()) || off.nvramMountPath.split('/').includes('..')) {
         return `unsafe vllmOffload.nvramMountPath "${off.nvramMountPath}"`;
       }
+    }
+  }
+  if (upstream.eluvixPeer !== undefined) {
+    const peer = upstream.eluvixPeer;
+    if (!peer || typeof peer !== 'object' || Array.isArray(peer)) {
+      return '"eluvixPeer" must be an object';
+    }
+    if (
+      peer.authMode !== undefined &&
+      !['api-key', 'admin-password', 'desktop-token'].includes(peer.authMode)
+    ) {
+      return `invalid eluvixPeer.authMode "${String(peer.authMode)}"`;
+    }
+    if (
+      typeof peer.tlsFingerprintSha256 === 'string' &&
+      peer.tlsFingerprintSha256.trim().length > 0 &&
+      !normalizeSha256Fingerprint(peer.tlsFingerprintSha256)
+    ) {
+      return `invalid eluvixPeer.tlsFingerprintSha256 "${peer.tlsFingerprintSha256}" (expected 64-hex SHA-256 fingerprint)`;
     }
   }
   return null;

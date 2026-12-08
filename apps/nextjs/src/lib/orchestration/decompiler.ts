@@ -10,6 +10,8 @@ function upstreamToNodeType(u: UpstreamConfig): string {
       return 'ollamaNode';
     case 'llamacpp':
       return 'llamacppNode';
+    case 'eluvix':
+      return 'eluvixPeerNode';
     case 'ramalama':
       return 'ramalamaNode';
     case 'comfyui':
@@ -242,6 +244,8 @@ export function decompileConfigToGraph(config: RouterConfig): {
       ...(u.vllmRecipe ? { vllmRecipe: { ...u.vllmRecipe } } : {}),
       ...(u.vllmOffload ? { vllmOffload: JSON.parse(JSON.stringify(u.vllmOffload)) } : {}),
       ...(u.llamacpp ? { llamacpp: { ...u.llamacpp } } : {}),
+      ...(u.eluvixPeer ? { eluvixPeer: JSON.parse(JSON.stringify(u.eluvixPeer)) } : {}),
+      ...(u.apiKey ? { apiKey: u.apiKey } : {}),
     };
 
     if (nodeType === 'antigravityNode' && u.antigravity) {

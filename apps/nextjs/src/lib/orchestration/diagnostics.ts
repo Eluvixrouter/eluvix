@@ -32,7 +32,8 @@ export interface GraphDiagnostic {
     | 'AIRGAP_VIOLATION'
     | 'RECIPE_HARDWARE_ADJUSTED'
     | 'VLLM_OFFLOAD_CONFLICT'
-    | 'LLAMACPP_CONTEXT_SQUEEZE';
+    | 'LLAMACPP_CONTEXT_SQUEEZE'
+    | 'ELUVIX_PEER_SELF_LOOP';
   message: string;
   nodeIds: string[];
   details?: Record<string, any>;
@@ -299,9 +300,13 @@ export function analyzeGraphDiagnostics(
     }
   }
 
-  // Check unconnected local engines when edges exist on the canvas
+  // Check unconnected local engines and remote Eluvix peers when edges exist on the canvas
+  const engineAndPeerNodes = [
+    ...localNodes,
+    ...nodes.filter((n) => n.type === 'eluvixPeerNode'),
+  ];
   if (edges.length > 0 && nodes.length > 1) {
-    for (const node of localNodes) {
+    for (const node of engineAndPeerNodes) {
       const hasIncoming = edges.some((e) => e.target === node.id);
       if (!hasIncoming) {
         diagnostics.push({
@@ -447,12 +452,31 @@ export function analyzeGraphDiagnostics(
     }
   }
 
+  for (const peerNode of nodes.filter((n) => n.type === 'eluvixPeerNode')) {
+    const d = (peerNode.data || {}) as Record<string, any>;
+    const rawEp = String(d.endpoint || 'https://10.0.0.50:3588').trim();
+    const hp = normalizeHostPort(rawEp);
+    if (hp === 'localhost:3588') {
+      diagnostics.push({
+        id: `eluvix-peer-self-loop-${peerNode.id}`,
+        severity: 'error',
+        code: 'ELUVIX_PEER_SELF_LOOP',
+        message: `Remote Eluvix peer "${String(d.label || peerNode.id)}" points to ${rawEp} (this host's default :3588 port), which will trigger x-eluvix-peer-chain cycle rejection.`,
+        nodeIds: [peerNode.id],
+        details: { endpoint: rawEp },
+      });
+    }
+  }
+
   for (const pc of nodes.filter((n) => n.type === 'paperclipBridgeNode')) {
     const d = (pc.data || {}) as Record<string, any>;
     const crit = d.priorityPolicy?.critical;
     if (crit && crit.allowCloud === false) {
       const hasLocalFrontier = nodes.some(
-        (n) => LOCAL_ENGINE_NODE_TYPES.has(n.type || '') && Number((n.data as any)?.maxComplexityScore || 2) >= 4
+        (n) =>
+          (LOCAL_ENGINE_NODE_TYPES.has(n.type || '') ||
+            (n.type === 'eluvixPeerNode' && (n.data as any)?.eluvixPeer?.sovereignLocal !== false)) &&
+          Number((n.data as any)?.maxComplexityScore || 2) >= 4
       );
       if (!hasLocalFrontier) {
         diagnostics.push({

@@ -75,6 +75,7 @@ const COMPARED_FIELDS: Array<keyof UpstreamConfig> = [
   'vllmRecipe',
   'vllmOffload',
   'llamacpp',
+  'eluvixPeer',
 ];
 
 const MEMORY_FIELDS: Array<keyof MemoryConfig> = [

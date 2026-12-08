@@ -34,6 +34,7 @@ import VllmNode from './nodes/VllmNode';
 import SglangNode from './nodes/SglangNode';
 import OllamaNode from './nodes/OllamaNode';
 import LlamaCppNode from './nodes/LlamaCppNode';
+import EluvixPeerNode from './nodes/EluvixPeerNode';
 import RamalamaNode from './nodes/RamalamaNode';
 import ComfyUINode from './nodes/ComfyUINode';
 import AudioVoiceNode from './nodes/AudioVoiceNode';
@@ -240,6 +241,28 @@ const DEFAULT_NODE_DATA: Record<string, any> = {
       cacheTypeV: 'q8_0',
       continuousBatching: true
     }
+  },
+  eluvixPeerNode: {
+    label: 'Remote Eluvix GPU Peer',
+    endpoint: 'https://10.0.0.50:3588',
+    priority: 23,
+    selectedModel: '*',
+    visionCapable: true,
+    maxContextTokens: 32768,
+    maxParallelRequests: 16,
+    eluvixPeer: {
+      authMode: 'api-key',
+      allowSelfSignedLan: true,
+      sovereignLocal: true,
+      excludeVirtualAliases: true,
+      forwardModalities: {
+        chat: true,
+        embeddings: true,
+        images: true,
+        audio: true,
+        rerank: true,
+      },
+    },
   },
   ramalamaNode: {
     label: 'RamaLama Engine',
@@ -701,6 +724,7 @@ const nodeTypes = {
   sglangNode: SglangNode,
   ollamaNode: OllamaNode,
   llamacppNode: LlamaCppNode,
+  eluvixPeerNode: EluvixPeerNode,
   ramalamaNode: RamalamaNode,
   comfyuiNode: ComfyUINode,
   audioVoiceNode: AudioVoiceNode,
@@ -1525,7 +1549,7 @@ export default function RoutingEditor() {
       if (!sourceNode || !targetNode) return false;
 
       // Define valid target types for each source type
-      const allUpstreamTargets = ['lemonadeNode', 'vllmNode', 'sglangNode', 'ollamaNode', 'llamacppNode', 'ramalamaNode', 'comfyuiNode', 'audioVoiceNode', 'modelGatewayNode', 'billamaNode', 'openaiNode', 'claudeNode', 'antigravityNode', 'codexNode', 'claudeCodeNode', 'harnessNode', 'agentNode', 'consensusNode', 'fallbackChainNode'];
+      const allUpstreamTargets = ['lemonadeNode', 'vllmNode', 'sglangNode', 'ollamaNode', 'llamacppNode', 'eluvixPeerNode', 'ramalamaNode', 'comfyuiNode', 'audioVoiceNode', 'modelGatewayNode', 'billamaNode', 'openaiNode', 'claudeNode', 'antigravityNode', 'codexNode', 'claudeCodeNode', 'harnessNode', 'agentNode', 'consensusNode', 'fallbackChainNode'];
       const preRouteTargets = ['privacyGuardNode', 'semanticGuardNode', 'memoryNode', 'knowledgeBaseNode', 'semanticCacheNode', 'confidentialEnclaveNode', 'crsNode', 'taskRouterNode', 'switchyardNode', ...allUpstreamTargets];
 
       const rules: Record<string, string[]> = {
@@ -1557,6 +1581,7 @@ export default function RoutingEditor() {
         sglangNode: ['switchyardNode', 'comfyuiNode', 'observabilityNode'],
         ollamaNode: ['switchyardNode', 'comfyuiNode', 'observabilityNode'],
         llamacppNode: ['switchyardNode', 'comfyuiNode', 'observabilityNode'],
+        eluvixPeerNode: ['switchyardNode', 'comfyuiNode', 'observabilityNode'],
         ramalamaNode: ['switchyardNode', 'comfyuiNode', 'observabilityNode'],
         comfyuiNode: ['switchyardNode', 'vectorcraftNode', 'artcraftNode', 'harnessNode', 'observabilityNode'],
         audioVoiceNode: ['switchyardNode', 'harnessNode', 'observabilityNode'],
@@ -2144,6 +2169,23 @@ export default function RoutingEditor() {
                 </div>
               </div>
               <span className="text-[10px] text-gray-400 group-hover:text-lime-400">+ Add</span>
+            </div>
+
+            {/* Remote Eluvix GPU Peer */}
+            <div
+              className="p-2.5 mb-2 border border-indigo-400/80 bg-indigo-950/25 rounded-sm cursor-grab hover:bg-indigo-900/35 transition flex items-center justify-between group"
+              onDragStart={(e) => onDragStart(e, 'eluvixPeerNode')}
+              onClick={() => addNode('eluvixPeerNode')}
+              draggable
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-lg">🛰️</span>
+                <div>
+                  <div className="font-semibold text-xs text-indigo-300 group-hover:text-indigo-200">Remote Eluvix GPU Peer</div>
+                  <div className="text-[10px] text-gray-400 font-mono">:3588 • Federated vLLM + Ollama</div>
+                </div>
+              </div>
+              <span className="text-[10px] text-gray-400 group-hover:text-indigo-300">+ Add</span>
             </div>
 
             {/* RamaLama */}
@@ -2979,6 +3021,7 @@ export default function RoutingEditor() {
                  if (n.type === 'sglangNode') return '#10b981';
                  if (n.type === 'ollamaNode') return '#c084fc';
                  if (n.type === 'llamacppNode') return '#a3e635';
+                 if (n.type === 'eluvixPeerNode') return '#818cf8';
                  if (n.type === 'ramalamaNode') return '#fb923c';
                  if (n.type === 'comfyuiNode') return '#e879f9';
                  if (n.type === 'audioVoiceNode') return '#22d3ee';
@@ -4299,7 +4342,7 @@ export default function RoutingEditor() {
                     </div>
                   )}
 
-                  {(node.type === 'lemonadeNode' || node.type === 'vllmNode' || node.type === 'sglangNode' || node.type === 'ollamaNode' || node.type === 'llamacppNode' || node.type === 'ramalamaNode') && (
+                  {(node.type === 'lemonadeNode' || node.type === 'vllmNode' || node.type === 'sglangNode' || node.type === 'ollamaNode' || node.type === 'llamacppNode' || node.type === 'eluvixPeerNode' || node.type === 'ramalamaNode') && (
                     <div className="space-y-4">
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Local Server Endpoint</label>

@@ -24,8 +24,11 @@ export async function POST(req: Request) {
   }
 
   const router = getRouter();
+  const hops = Math.max(0, parseInt(req.headers.get('x-eluvix-hops') || '0', 10) || 0);
   return router.routeRerank(body, {
     userId: caller.userId,
     signal: req.signal,
+    hops,
+    peerChain: req.headers.get('x-eluvix-peer-chain'),
   });
 }

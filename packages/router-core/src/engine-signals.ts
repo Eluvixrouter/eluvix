@@ -11,10 +11,11 @@
  */
 
 import { validateUpstreamHttpEndpoint } from './ssrf-guard.js';
+import { normalizeEluvixPeerEndpoint } from './eluvix-peer.js';
 
 export interface EngineLoadSignal {
   upstreamId: string;
-  engineType: 'vllm' | 'sglang' | 'ollama' | 'llamacpp' | 'comfyui' | 'generic';
+  engineType: 'vllm' | 'sglang' | 'ollama' | 'llamacpp' | 'comfyui' | 'eluvix' | 'generic';
   reachable: boolean;
   scrapedAtMs: number;
   queueWaiting: number;
@@ -387,6 +388,25 @@ export async function probeEngineLoadSignal(
         queueWaiting: parsed.queueWaiting,
         queueRunning: parsed.queueRunning,
         kvCacheUsageRatio: parsed.kvCacheUsageRatio,
+      };
+      engineSignalCache.set(upstream.id, { signal, expiresAtMs: nowMs + ttlMs });
+      return signal;
+    }
+
+    if (upstream.type === 'eluvix') {
+      const peerBase = normalizeEluvixPeerEndpoint(upstream.endpoint);
+      const res = await fetchFn(`${peerBase.rootBase}/api/health`, {
+        method: 'GET',
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!res.ok) return undefined;
+      const signal: EngineLoadSignal = {
+        upstreamId: upstream.id,
+        engineType: 'eluvix',
+        reachable: true,
+        scrapedAtMs: nowMs,
+        queueWaiting: 0,
+        queueRunning: 0,
       };
       engineSignalCache.set(upstream.id, { signal, expiresAtMs: nowMs + ttlMs });
       return signal;

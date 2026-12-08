@@ -31,7 +31,7 @@ node scripts/install-antigravity-plugin.mjs
 - **Inspect Config**: `GET /api/v1/config` (returns secrets redacted with `*Configured` flags).
 - **Authoritative Update**: `POST /api/v1/config?authoritative=1` replaces the active topology atomically without downtime (or sends a partial patch that preserves redacted secrets). Wait/verify by calling `POST /api/v1/detect-models` or reading `eluvix://topology/upstreams`.
 - **Switchyard & Guard Telemetry Headers**:
-  - `x-eluvix-upstream`, `x-eluvix-model`, `x-eluvix-ttft-ms`, `x-eluvix-itl-ms`
+  - `x-eluvix-upstream`, `x-eluvix-remote-upstream` (remote engine behind a federated `type: "eluvix"` GPU peer), `x-eluvix-model`, `x-eluvix-ttft-ms`, `x-eluvix-itl-ms`
   - `x-eluvix-ettc-ms`: Expected Time-to-Completion predicted from EWMA TTFT, decode tok/s, and `<think>` reasoning-token amplification when `switchyard.ettcRouting: true`.
   - `x-eluvix-kv-radix-hit-ratio`: Partial prefix hit ratio (`0.25`–`1.0`) when `switchyard.kvPrefixAffinity: true` matches via `PrefixRadixTree` (`256`-char / ~64-token blocks).
   - `x-eluvix-neural-guard`: Verdict from `promptGuard.neuralClassifier` (`safe`, `controversial`, `warn`, `blocked`, `output-blocked`, `error-open`, `error-closed`).
@@ -62,6 +62,9 @@ Returns per-dtype (`BF16`, `F8_E4M3`, `U8`) and per-component (`routed_experts`,
 
 ### D. Neural Classifier Sidecar (`promptGuard.neuralClassifier`)
 Point `promptGuard.neuralClassifier` at a small local vLLM/llama.cpp sidecar (e.g. `Qwen/Qwen3Guard-Gen-4B` or `Llama-Guard`) with `timeoutMs`, `failClosed`, `blockControversial`, and `checkOutput`. Nested sidecar requests automatically increment `x-eluvix-hops`. *(Audit rule: keep `promptGuard.mode` omitted or `'heuristic'`; configure neural sidecars solely under `promptGuard.neuralClassifier`.)*
+
+### E. Remote Eluvix GPU Peer Federation (`type: "eluvix"`, Default `:3588`)
+When running Eluvix on a CPU-only host (such as `axonwall`), add an upstream with `type: "eluvix"` pointing at a second Eluvix instance on a GPU machine (`https://<gpu-ip>:3588` or Desktop `:3001`) with an `elx_...` API key (or `eluvixPeer.authMode: "desktop-token"`). Use `POST /api/v1/detect-models` with `"probeTls": true` to pin `eluvixPeer.tlsFingerprintSha256` (pre-verified before sending `Authorization` headers), or `eluvixPeer.allowSelfSignedLan: true` on RFC1918 LAN / Tailscale (`100.64.0.0/10`). Cycle protection is enforced automatically via `x-eluvix-peer-chain`.
 
 ---
 

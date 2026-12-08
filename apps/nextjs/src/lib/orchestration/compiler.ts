@@ -43,6 +43,7 @@ import {
 } from '@eluvix/router-core/audio';
 import type { SpeculativeCascadeConfig } from '@eluvix/router-core/cascade';
 import { generateLlamaCppLaunchScript, type LlamaCppConfig } from '@eluvix/router-core/llamacpp';
+import type { EluvixPeerConfig } from '@eluvix/router-core/eluvix-peer';
 import {
   generateVllmRecipeComposeOverrideYaml,
   generateVllmRecipeLaunchScript,
@@ -99,6 +100,7 @@ export function compileGraph(nodes: Node[], edges: Edge[]): CompilationResult {
       n.type === 'sglangNode' ||
       n.type === 'ollamaNode' ||
       n.type === 'llamacppNode' ||
+      n.type === 'eluvixPeerNode' ||
       n.type === 'ramalamaNode' ||
       n.type === 'comfyuiNode' ||
       n.type === 'audioVoiceNode'
@@ -545,6 +547,10 @@ function generateEluvixConfig(
       type = 'llamacpp';
       defaultEndpoint = 'http://localhost:8081';
       defaultName = 'llama.cpp Server';
+    } else if (node.type === 'eluvixPeerNode') {
+      type = 'eluvix';
+      defaultEndpoint = 'https://10.0.0.50:3588';
+      defaultName = 'Remote Eluvix GPU Peer';
     } else if (node.type === 'ramalamaNode') {
       type = 'ramalama';
       defaultEndpoint = 'http://localhost:8080';
@@ -587,6 +593,18 @@ function generateEluvixConfig(
     const llamacppCfg: LlamaCppConfig | undefined =
       type === 'llamacpp' && (node.data as any)?.llamacpp && typeof (node.data as any).llamacpp === 'object'
         ? { ...(node.data as any).llamacpp }
+        : undefined;
+    const eluvixPeerCfg: EluvixPeerConfig | undefined =
+      type === 'eluvix'
+        ? {
+            authMode: 'api-key',
+            allowSelfSignedLan: true,
+            sovereignLocal: true,
+            excludeVirtualAliases: true,
+            ...((node.data as any)?.eluvixPeer && typeof (node.data as any).eluvixPeer === 'object'
+              ? (node.data as any).eluvixPeer
+              : {}),
+          }
         : undefined;
     const selected = node.data?.selectedModel && node.data.selectedModel !== '*'
       ? [String(node.data.selectedModel)]
@@ -840,11 +858,15 @@ function generateEluvixConfig(
       name: String(node.data?.label || defaultName),
       type,
       endpoint: String(node.data?.endpoint || defaultEndpoint),
-      priority: Number(node.data?.priority || (type === 'lemonade' ? 25 : type === 'sglang' ? 24 : type === 'vllm' ? 22 : type === 'comfyui' ? 22 : type === 'ramalama' ? 21 : 20)),
+      ...(node.data?.apiKey ? { apiKey: String(node.data.apiKey) } : {}),
+      priority: Number(node.data?.priority || (type === 'lemonade' ? 25 : type === 'sglang' ? 24 : type === 'eluvix' ? 23 : type === 'vllm' ? 22 : type === 'comfyui' ? 22 : type === 'ramalama' ? 21 : 20)),
       models: selected,
       tier: tierInfo.tierId,
       tierName: tierInfo.tierName,
-      costPer1kTokens: tierInfo.costPer1kTokens,
+      costPer1kTokens:
+        node.data?.costPer1kTokens !== undefined
+          ? Number(node.data.costPer1kTokens)
+          : tierInfo.costPer1kTokens,
       maxComplexityScore: capabilityCap(node),
       capabilities: node.data?.visionCapable ? ["vision"] : [],
       ...(node.data?.maxContextTokens ? { maxContextTokens: Number(node.data.maxContextTokens) } : {}),
@@ -863,7 +885,8 @@ function generateEluvixConfig(
       ...(audioCfg ? { audio: audioCfg } : {}),
       ...(vllmRecipeCfg ? { vllmRecipe: vllmRecipeCfg } : {}),
       ...(vllmOffloadCfg ? { vllmOffload: vllmOffloadCfg } : {}),
-      ...(llamacppCfg ? { llamacpp: llamacppCfg } : {})
+      ...(llamacppCfg ? { llamacpp: llamacppCfg } : {}),
+      ...(eluvixPeerCfg ? { eluvixPeer: eluvixPeerCfg } : {})
     });
   });
 
@@ -1840,6 +1863,8 @@ function generateBifrostYaml(
       ? 'ramalama'
       : node.type === 'llamacppNode'
       ? 'llamacpp'
+      : node.type === 'eluvixPeerNode'
+      ? 'eluvix'
       : node.type === 'comfyuiNode'
       ? 'comfyui'
       : node.type === 'audioVoiceNode'
@@ -1851,6 +1876,7 @@ function generateBifrostYaml(
       type === 'sglang' ? 'http://localhost:30000' :
       type === 'ramalama' ? 'http://localhost:8080' :
       type === 'llamacpp' ? 'http://localhost:8081' :
+      type === 'eluvix' ? 'https://10.0.0.50:3588' :
       type === 'comfyui' ? 'http://localhost:8188' :
       type === 'audio' ? 'http://localhost:8005' :
       'http://localhost:11434'

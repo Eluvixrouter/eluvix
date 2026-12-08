@@ -378,6 +378,20 @@ export function MockupEditor() {
               </div>
 
               <div
+                onClick={() => handleAddNode('eluvixPeerNode', 'Remote Eluvix GPU Peer')}
+                className="p-2 border border-indigo-400/60 bg-indigo-950/25 hover:bg-indigo-900/35 rounded-lg cursor-pointer transition flex items-center justify-between group"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="text-base">🛰️</span>
+                  <div>
+                    <div className="font-semibold text-xs text-indigo-300">Remote Eluvix GPU Peer</div>
+                    <div className="text-[9px] text-slate-400 font-mono">:3588 • Federated vLLM + Ollama</div>
+                  </div>
+                </div>
+                <span className="text-[10px] text-slate-400 group-hover:text-indigo-300 font-mono font-bold">+ Add</span>
+              </div>
+
+              <div
                 onClick={() => handleAddNode('ramalamaNode', 'RamaLama Engine')}
                 className="p-2 border border-orange-500/60 bg-orange-950/20 hover:bg-orange-900/30 rounded-lg cursor-pointer transition flex items-center justify-between group"
               >
@@ -812,6 +826,27 @@ export function MockupEditor() {
                     </div>
                   )}
 
+                  {node.type === 'eluvixPeerNode' && (
+                    <div className="bg-gray-900 border-2 border-indigo-400 rounded-lg p-3 w-72 shadow-2xl">
+                      <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-gray-800">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-lg">🛰️</span>
+                          <div>
+                            <div className="font-bold text-indigo-300 text-xs">{node.data?.label || 'Remote Eluvix GPU Peer'}</div>
+                            <div className="text-[9px] text-gray-400 font-mono">{node.data?.endpoint || 'https://10.0.0.50:3588'}</div>
+                          </div>
+                        </div>
+                        <span className="text-[9px] bg-indigo-500/20 text-indigo-300 px-1 py-0.2 rounded-sm font-mono font-bold">
+                          TLS PINNED
+                        </span>
+                      </div>
+                      <div className="text-[10px] font-mono text-slate-300">
+                        Models: <strong className="text-indigo-300">{node.data?.selectedModel || 'vLLM + Ollama (*)'}</strong>
+                        <div className="text-[9px] text-emerald-400 mt-1">✓ Sovereign LAN/Tailscale Peer ($0)</div>
+                      </div>
+                    </div>
+                  )}
+
                   {node.type === 'ramalamaNode' && (
                     <div className="bg-gray-900 border-2 border-orange-500 rounded-lg p-3 w-72 shadow-2xl">
                       <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-gray-800">
@@ -1016,7 +1051,7 @@ export function MockupEditor() {
                   )}
 
                   {/* Fallback for other node types */}
-                  {!['privacyGuardNode', 'semanticGuardNode', 'switchyardNode', 'speculativeCascadeNode', 'lemonadeNode', 'ollamaNode', 'llamacppNode', 'ramalamaNode', 'comfyuiNode', 'audioVoiceNode', 'vllmNode', 'antigravityNode', 'claudeCodeNode', 'observabilityNode', 'paperclipBridgeNode', 'inputNode'].includes(node.type) && (
+                  {!['privacyGuardNode', 'semanticGuardNode', 'switchyardNode', 'speculativeCascadeNode', 'lemonadeNode', 'ollamaNode', 'llamacppNode', 'eluvixPeerNode', 'ramalamaNode', 'comfyuiNode', 'audioVoiceNode', 'vllmNode', 'antigravityNode', 'claudeCodeNode', 'observabilityNode', 'paperclipBridgeNode', 'inputNode'].includes(node.type) && (
                     <div className="bg-gray-900 border-2 border-slate-700 rounded-lg p-3 w-64 shadow-xl">
                       <div className="font-bold text-xs text-white">{node.data?.label || node.type}</div>
                       <div className="text-[10px] font-mono text-slate-400">{node.type}</div>

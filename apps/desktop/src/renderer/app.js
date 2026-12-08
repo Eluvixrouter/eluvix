@@ -106,6 +106,7 @@ ${keyLine}`;
               <option value="vllm-sr" ${upstream.type === 'vllm-sr' ? 'selected' : ''}>vLLM-sr</option>
               <option value="ollama" ${upstream.type === 'ollama' ? 'selected' : ''}>Ollama</option>
               <option value="llamacpp" ${upstream.type === 'llamacpp' ? 'selected' : ''}>llama.cpp</option>
+              <option value="eluvix" ${upstream.type === 'eluvix' ? 'selected' : ''}>Remote Eluvix Peer</option>
               <option value="lemonade" ${upstream.type === 'lemonade' ? 'selected' : ''}>Lemonade</option>
               <option value="ramalama" ${upstream.type === 'ramalama' ? 'selected' : ''}>RamaLama</option>
               <option value="switchyard" ${upstream.type === 'switchyard' ? 'selected' : ''}>Switchyard</option>

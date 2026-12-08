@@ -9,6 +9,13 @@ import {
 } from './cli-exec.js';
 import { parseComfyModelsResponse } from './comfyui.js';
 import { fetchWithSafeRedirects, assertEndpointNotMetadata } from './fetch-policy.js';
+import { fetchWithPinnedDnsAndRedirects } from './pinned-fetch.js';
+import { resolveUpstreamSecret } from './secrets.js';
+import {
+  buildEluvixPeerAuthHeaders,
+  filterEluvixPeerModels,
+  normalizeEluvixPeerEndpoint,
+} from './eluvix-peer.js';
 
 export interface DiscoveredModel {
   id: string;
@@ -155,7 +162,14 @@ export async function detectUpstreamModelDetails(
     }
   }
 
-  if (upstream.type === 'ollama') {
+  if (upstream.type === 'eluvix') {
+    const peerBase = normalizeEluvixPeerEndpoint(upstream.endpoint);
+    candidateUrls.push(
+      `${peerBase.apiV1Base}/models`,
+      `${peerBase.rootBase}/v1/models`,
+      `${peerBase.rootBase}/models`
+    );
+  } else if (upstream.type === 'ollama') {
     candidateUrls.push(
       `${baseWithoutV1}/v1/models`,
       `${baseWithoutV1}/api/tags`,
@@ -193,10 +207,19 @@ export async function detectUpstreamModelDetails(
     Accept: 'application/json',
   };
   if (upstream.apiKey) {
-    headers['Authorization'] = `Bearer ${upstream.apiKey}`;
-    if (upstream.type === 'anthropic' || upstream.endpoint.includes('anthropic.com')) {
-      headers['x-api-key'] = upstream.apiKey;
-      headers['anthropic-version'] = '2023-06-01';
+    const resolvedKey =
+      (await resolveUpstreamSecret(upstream.apiKey).catch(() => undefined)) || upstream.apiKey;
+    if (upstream.type === 'eluvix') {
+      Object.assign(
+        headers,
+        buildEluvixPeerAuthHeaders(resolvedKey, upstream.eluvixPeer?.authMode)
+      );
+    } else {
+      headers['Authorization'] = `Bearer ${resolvedKey}`;
+      if (upstream.type === 'anthropic' || upstream.endpoint.includes('anthropic.com')) {
+        headers['x-api-key'] = resolvedKey;
+        headers['anthropic-version'] = '2023-06-01';
+      }
     }
   }
 
@@ -205,17 +228,34 @@ export async function detectUpstreamModelDetails(
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-      const res = await fetchWithSafeRedirects(url, {
-        method: 'GET',
-        headers,
-        signal: controller.signal,
-      });
+      const res =
+        upstream.type === 'eluvix' && upstream.eluvixPeer
+          ? await fetchWithPinnedDnsAndRedirects(url, {
+              method: 'GET',
+              headers,
+              signal: controller.signal,
+              allowLoopbackAndLan: true,
+              tlsOptions: upstream.eluvixPeer,
+            })
+          : await fetchWithSafeRedirects(url, {
+              method: 'GET',
+              headers,
+              signal: controller.signal,
+            });
       clearTimeout(timer);
 
       if (!res.ok) continue;
 
       const data = await res.json();
-      const result = parseModelDetails(data);
+      const rawResult = parseModelDetails(data);
+      const result =
+        upstream.type === 'eluvix'
+          ? filterEluvixPeerModels(
+              rawResult.models,
+              rawResult.details,
+              upstream.eluvixPeer?.excludeVirtualAliases !== false
+            )
+          : rawResult;
       if (result.models.length > 0) {
         return result;
       }

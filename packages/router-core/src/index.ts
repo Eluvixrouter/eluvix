@@ -277,6 +277,8 @@ export interface RouterConfig {
   integrations?: {
     paperclip?: PaperclipIntegrationConfig;
   };
+  /** Optional explicit federation instance identifier used in `x-eluvix-peer-chain` cycle checks. */
+  instanceId?: string;
 }
 
 export * from './paths.js';
@@ -417,14 +419,25 @@ import {
 } from './cli-exec.js';
 export {
   fetchWithPinnedDnsAndRedirects,
+  probeEndpointTlsFingerprint,
   SsrfBlockedError,
+  TlsPinMismatchError,
+  type PeerTlsOptions,
+  type ProbedTlsCertificateInfo,
   type PinnedFetchOptions,
 } from './pinned-fetch.js';
 export * from './safetensors-inspector.js';
 export * from './ettc.js';
 export * from './prefix-radix.js';
 export * from './llamacpp.js';
+export * from './eluvix-peer.js';
 import type { LlamaCppConfig } from './llamacpp.js';
+import {
+  type EluvixPeerConfig,
+  buildEluvixPeerAuthHeaders,
+  checkEluvixPeerChainLoop,
+  normalizeEluvixPeerEndpoint,
+} from './eluvix-peer.js';
 import { fetchWithPinnedDnsAndRedirects } from './pinned-fetch.js';
 import { fetchWithSafeRedirects, readCappedText } from './fetch-policy.js';
 import {
@@ -612,6 +625,7 @@ export interface RouteExplanation {
 export type UpstreamType = 
   | 'openai-compatible'
   | 'billama'
+  | 'eluvix'
   | 'anthropic'
   | 'vllm-sr'
   | 'vllm'
@@ -719,6 +733,7 @@ export interface UpstreamConfig {
   vllmRecipe?: VllmRecipeConfig;
   vllmOffload?: VllmOffloadConfig;
   llamacpp?: LlamaCppConfig;
+  eluvixPeer?: EluvixPeerConfig;
   supportsStructuredOutputs?: boolean;
 }
 
@@ -926,6 +941,7 @@ function stableStringify(value: any): string {
 export class Eluvix {
   private config: RouterConfig;
   private deps?: RouterDeps;
+  private instanceId: string;
   private roundRobinIndex: number = 0;
   private responseCache: Map<string, { response: any; timestamp: number; lastUserQuery?: string }> = new Map();
   private requestCounts: Map<string, { count: number; resetTime: number }> = new Map();
@@ -1066,6 +1082,11 @@ export class Eluvix {
   constructor(config: RouterConfig, deps?: RouterDeps) {
     liveRouterInstances.add(new WeakRef(this));
     this.deps = deps;
+    const rawInstanceId = (config.instanceId || process.env.ELUVIX_INSTANCE_ID || '').trim();
+    this.instanceId =
+      rawInstanceId && /^[A-Za-z0-9._:-]{1,96}$/.test(rawInstanceId)
+        ? rawInstanceId
+        : `elx-${crypto.randomUUID().slice(0, 12)}`;
     this.config = {
       ...config,
       upstreams: [...(config.upstreams || [])].sort((a, b) => b.priority - a.priority)
@@ -1127,6 +1148,10 @@ export class Eluvix {
 
   public getOtelExporter(): OtlpTraceExporter {
     return this.otelExporter;
+  }
+
+  public getInstanceId(): string {
+    return this.instanceId;
   }
 
   public async flushTraces(): Promise<{ sent: number; ok: boolean; error?: string }> {
@@ -1239,6 +1264,7 @@ export class Eluvix {
       signal?: AbortSignal;
       scope?: Partial<RequestScope>;
       hops?: number;
+      peerChain?: string | null;
       paperclip?: PaperclipRequestContext;
       silent?: boolean;
       /**
@@ -1268,6 +1294,16 @@ export class Eluvix {
       loopErr.statusCode = 429;
       loopErr.code = 'agent_recursion_limit_exceeded';
       throw loopErr;
+    }
+    const peerLoopCheck = checkEluvixPeerChainLoop(options?.peerChain, this.instanceId);
+    if (!peerLoopCheck.ok) {
+      const peerErr = new Error(peerLoopCheck.reason) as Error & {
+        statusCode?: number;
+        code?: string;
+      };
+      peerErr.statusCode = 429;
+      peerErr.code = 'peer_routing_cycle_detected';
+      throw peerErr;
     }
 
     const scope: RequestScope = {
@@ -2966,7 +3002,8 @@ export class Eluvix {
             scope,
             hops,
             Boolean(effectiveRequest.stream && (options?.paperclip?.runId || effectiveRequest.stream_options?.include_usage)),
-            options?.paperclip
+            options?.paperclip,
+            peerLoopCheck.nextHeader
           );
           const duration_ms = Date.now() - startTime;
           
@@ -3411,12 +3448,17 @@ export class Eluvix {
               );
             }
             
+            const remotePeerUpstream =
+              upstream.type === 'eluvix' ? response.headers.get('x-eluvix-upstream') : null;
             const newResponse = new Response(responseBody, {
               status: response.status,
               statusText: response.statusText,
               headers: new Headers(response.headers)
             });
             streamGuard.attach(newResponse.headers);
+            if (remotePeerUpstream) {
+              newResponse.headers.set('x-eluvix-remote-upstream', remotePeerUpstream);
+            }
             newResponse.headers.set('x-eluvix-upstream', upstream.id);
             if (explicitCacheBypass) {
               newResponse.headers.set('x-eluvix-cache', 'BYPASS');
@@ -3833,6 +3875,9 @@ export class Eluvix {
             } catch {}
             if (response.status === 429 && activeChain?.retryOn429 !== false) {
               break; // Immediately advance to next upstream in fallback chain on 429
+            }
+            if (response.status === 402 || response.status === 401 || response.status === 403) {
+              break; // Immediately advance to next upstream on depleted balance (Billama 402) or auth failure
             }
           }
         } catch (err) {
@@ -5327,18 +5372,20 @@ export class Eluvix {
     scope?: RequestScope,
     hops = 0,
     includeStreamUsage = false,
-    paperclip?: PaperclipRequestContext
+    paperclip?: PaperclipRequestContext,
+    nextPeerChain?: string
   ): Promise<Response> {
     // Translate 'auto' to a concrete model that this upstream supports
     let effectiveModel = request.model;
     if (request.model === 'auto') {
+      const defaultFallbackModel = upstream.type === 'eluvix' ? 'auto' : 'default';
       const hasTools = Array.isArray(request.tools) && request.tools.length > 0;
       if (hasTools) {
         effectiveModel = upstream.models.find(m =>
           m !== '*' && m !== 'auto' && /qwen|coder|tool|gemini|claude|gpt-4|gpt-oss/i.test(m)
-        ) || upstream.models.find(m => m !== '*' && m !== 'auto') || upstream.antigravity?.model || 'default';
+        ) || upstream.models.find(m => m !== '*' && m !== 'auto') || upstream.antigravity?.model || defaultFallbackModel;
       } else {
-        effectiveModel = upstream.models.find(m => m !== '*' && m !== 'auto') || upstream.antigravity?.model || 'default';
+        effectiveModel = upstream.models.find(m => m !== '*' && m !== 'auto') || upstream.antigravity?.model || defaultFallbackModel;
       }
     } else if (upstream.type === 'antigravity' || upstream.endpoint.startsWith('cli://')) {
       if (!isAntigravitySupportedModel(request.model, upstream.models)) {
@@ -5432,11 +5479,22 @@ export class Eluvix {
       const resolvedApiKey =
         (await resolveUpstreamSecret(upstream.apiKey, { fetchImpl: this.deps?.fetch })) ||
         upstream.apiKey;
-      headers['Authorization'] = `Bearer ${resolvedApiKey}`;
-      if (upstream.type === 'anthropic' || upstream.endpoint.includes('anthropic.com')) {
-        headers['x-api-key'] = resolvedApiKey;
-        headers['anthropic-version'] = '2023-06-01';
+      if (upstream.type === 'eluvix') {
+        Object.assign(
+          headers,
+          buildEluvixPeerAuthHeaders(resolvedApiKey, upstream.eluvixPeer?.authMode)
+        );
+      } else {
+        headers['Authorization'] = `Bearer ${resolvedApiKey}`;
+        if (upstream.type === 'anthropic' || upstream.endpoint.includes('anthropic.com')) {
+          headers['x-api-key'] = resolvedApiKey;
+          headers['anthropic-version'] = '2023-06-01';
+        }
       }
+    }
+    if (upstream.type === 'eluvix') {
+      headers['x-eluvix-hops'] = String(Math.max(1, hops));
+      headers['x-eluvix-peer-chain'] = nextPeerChain || this.instanceId;
     }
     if (
       (upstream.type === 'anthropic' || upstream.endpoint.includes('anthropic.com')) &&
@@ -5472,9 +5530,12 @@ export class Eluvix {
 
     // Clean trailing slashes and ensure OpenAI-compatible completion path
     const trimmed = upstream.endpoint.trim().replace(/\/+$/, '');
-    const url = trimmed.endsWith('/v1')
-      ? `${trimmed}/chat/completions`
-      : `${trimmed}/v1/chat/completions`;
+    const url =
+      upstream.type === 'eluvix'
+        ? `${normalizeEluvixPeerEndpoint(upstream.endpoint).v1Base}/chat/completions`
+        : trimmed.endsWith('/v1')
+        ? `${trimmed}/chat/completions`
+        : `${trimmed}/v1/chat/completions`;
 
     const fetchOptions: RequestInit = {
       method: 'POST',
@@ -5528,6 +5589,9 @@ export class Eluvix {
         : await fetchWithPinnedDnsAndRedirects(url, {
             ...fetchOptions,
             allowLoopbackAndLan: true,
+            ...(upstream.type === 'eluvix' && upstream.eluvixPeer
+              ? { tlsOptions: upstream.eluvixPeer }
+              : {}),
             signal: controller.signal,
           });
       const headersReceivedMs = Date.now() - fetchStartTime;
@@ -6418,7 +6482,14 @@ export class Eluvix {
       steps?: number;
       cfg?: number;
     },
-    options?: { signal?: AbortSignal; timeoutMs?: number; proxyBaseUrl?: string; hops?: number; userId?: string }
+    options?: {
+      signal?: AbortSignal;
+      timeoutMs?: number;
+      proxyBaseUrl?: string;
+      hops?: number;
+      peerChain?: string | null;
+      userId?: string;
+    }
   ): Promise<Response> {
     const hops = options?.hops ?? 0;
     if (hops >= 2) {
@@ -6428,6 +6499,19 @@ export class Eluvix {
             message: `Routing loop detected (x-eluvix-hops=${hops} >= 2).`,
             type: 'loop_detected',
             code: 'max_hops_exceeded'
+          }
+        }),
+        { status: 429, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    const peerLoopCheck = checkEluvixPeerChainLoop(options?.peerChain, this.instanceId);
+    if (!peerLoopCheck.ok) {
+      return new Response(
+        JSON.stringify({
+          error: {
+            message: peerLoopCheck.reason,
+            type: 'loop_detected',
+            code: 'peer_routing_cycle_detected'
           }
         }),
         { status: 429, headers: { 'Content-Type': 'application/json' } }
@@ -6464,15 +6548,22 @@ export class Eluvix {
 
     const startTime = Date.now();
 
-    // Find matching ComfyUI upstream or highest-priority healthy ComfyUI upstream
-    const allComfyUpstreams = this.getUpstreams()
-      .filter((u: UpstreamConfig) => u.type === 'comfyui')
+    // Find matching ComfyUI or Remote Eluvix GPU Peer upstream
+    const allImageUpstreams = this.getUpstreams()
+      .filter(
+        (u: UpstreamConfig) =>
+          u.type === 'comfyui' ||
+          (u.type === 'eluvix' && u.eluvixPeer?.forwardModalities?.images !== false)
+      )
+      .filter((u: UpstreamConfig) =>
+        this.config.egressPolicy === 'local-only' ? isLocalUpstream(u) : true
+      )
       .sort((a: UpstreamConfig, b: UpstreamConfig) => b.priority - a.priority);
 
-    const healthyComfyUpstreams = allComfyUpstreams.filter((u: UpstreamConfig) =>
+    const healthyImageUpstreams = allImageUpstreams.filter((u: UpstreamConfig) =>
       globalCircuitBreaker.isAllowed(u.id)
     );
-    const comfyPool = healthyComfyUpstreams.length > 0 ? healthyComfyUpstreams : allComfyUpstreams;
+    const comfyPool = healthyImageUpstreams.length > 0 ? healthyImageUpstreams : allImageUpstreams;
 
     const chosen: UpstreamConfig =
       (request.model
@@ -6486,6 +6577,83 @@ export class Eluvix {
         priority: 1,
         models: ['*']
       };
+
+    if (chosen.type === 'eluvix') {
+      const peerUrl = `${normalizeEluvixPeerEndpoint(chosen.endpoint).v1Base}/images/generations`;
+      const peerHeaders: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'x-eluvix-hops': String(Math.max(1, hops)),
+        'x-eluvix-peer-chain': peerLoopCheck.nextHeader,
+      };
+      if (chosen.apiKey) {
+        const resolvedKey =
+          (await resolveUpstreamSecret(chosen.apiKey, { fetchImpl: this.deps?.fetch })) ||
+          chosen.apiKey;
+        Object.assign(
+          peerHeaders,
+          buildEluvixPeerAuthHeaders(resolvedKey, chosen.eluvixPeer?.authMode)
+        );
+      }
+      const reqInit: RequestInit = {
+        method: 'POST',
+        headers: peerHeaders,
+        body: JSON.stringify(request),
+        signal: options?.signal || AbortSignal.timeout(options?.timeoutMs ?? 120000),
+      };
+      try {
+        const res = this.deps?.fetch
+          ? await this.deps.fetch(peerUrl, reqInit)
+          : await fetchWithPinnedDnsAndRedirects(peerUrl, {
+              ...reqInit,
+              allowLoopbackAndLan: true,
+              ...(chosen.eluvixPeer ? { tlsOptions: chosen.eluvixPeer } : {}),
+            });
+        const duration_ms = Date.now() - startTime;
+        const bodyText = await res.text();
+        if (res.ok) {
+          globalCircuitBreaker.recordSuccess(chosen.id);
+        } else {
+          globalCircuitBreaker.recordFailure(chosen.id);
+        }
+        try {
+          logRequest({
+            model: request.model || 'comfyui-remote-peer',
+            upstream_id: chosen.id,
+            status: res.status,
+            duration_ms,
+            prompt_tokens: Math.ceil(request.prompt.trim().length / 4),
+            completion_tokens: res.ok ? 256 : 0,
+            cost_usd: estimateUpstreamRequestCostUsd(
+              chosen,
+              Math.ceil(request.prompt.trim().length / 4),
+              res.ok ? 256 : 0
+            ),
+            user_id: options?.userId ?? 'default',
+          });
+        } catch {}
+        const remotePeerUpstream = res.headers.get('x-eluvix-upstream');
+        return new Response(bodyText, {
+          status: res.status,
+          headers: {
+            'Content-Type': res.headers.get('Content-Type') || 'application/json',
+            'x-eluvix-upstream': chosen.id,
+            ...(remotePeerUpstream ? { 'x-eluvix-remote-upstream': remotePeerUpstream } : {}),
+            'x-eluvix-model': res.headers.get('x-eluvix-model') || request.model || 'comfyui-remote-peer',
+          },
+        });
+      } catch (err: any) {
+        globalCircuitBreaker.recordFailure(chosen.id);
+        return new Response(
+          JSON.stringify({
+            error: {
+              message: err?.message || `Remote Eluvix peer image generation failed (${chosen.name})`,
+              type: 'upstream_error',
+            },
+          }),
+          { status: 502, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+    }
 
     const revisedPrompt = await this.expandPromptWithLocalLlm(
       request.prompt.trim(),
@@ -6674,13 +6842,14 @@ export class Eluvix {
       timeoutMs?: number;
       scope?: Partial<RequestScope>;
       hops?: number;
+      peerChain?: string | null;
     }
   ): Promise<Response> {
     return executeEmbeddingsForward(
       this.config,
       this.getUpstreams(),
       request,
-      options,
+      options ? { ...options, instanceId: this.instanceId } : { instanceId: this.instanceId },
       this.deps
     );
   }
@@ -6701,13 +6870,14 @@ export class Eluvix {
       timeoutMs?: number;
       scope?: Partial<RequestScope>;
       hops?: number;
+      peerChain?: string | null;
     }
   ): Promise<Response> {
     return executeAudioTranscriptionForward(
       this.config,
       this.getUpstreams(),
       request,
-      options,
+      options ? { ...options, instanceId: this.instanceId } : { instanceId: this.instanceId },
       this.deps
     );
   }
@@ -6725,13 +6895,14 @@ export class Eluvix {
       timeoutMs?: number;
       scope?: Partial<RequestScope>;
       hops?: number;
+      peerChain?: string | null;
     }
   ): Promise<Response> {
     return executeAudioSpeechForward(
       this.config,
       this.getUpstreams(),
       request,
-      options,
+      options ? { ...options, instanceId: this.instanceId } : { instanceId: this.instanceId },
       this.deps
     );
   }
@@ -6742,6 +6913,8 @@ export class Eluvix {
       signal?: AbortSignal;
       timeoutMs?: number;
       userId?: string;
+      hops?: number;
+      peerChain?: string | null;
     }
   ): Promise<Response> {
     return executeRerankRequest(this.config, this.getUpstreams(), request, {
@@ -6749,6 +6922,9 @@ export class Eluvix {
       userId: options?.userId,
       signal: options?.signal,
       timeoutMs: options?.timeoutMs,
+      hops: options?.hops,
+      peerChain: options?.peerChain,
+      instanceId: this.instanceId,
     });
   }
 }

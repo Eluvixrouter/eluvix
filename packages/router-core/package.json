@@ -148,6 +148,11 @@
       "types": "./dist/llamacpp.d.ts",
       "import": "./dist/llamacpp.js",
       "default": "./dist/llamacpp.js"
+    },
+    "./eluvix-peer": {
+      "types": "./dist/eluvix-peer.d.ts",
+      "import": "./dist/eluvix-peer.js",
+      "default": "./dist/eluvix-peer.js"
     }
   },
   "type": "module",
