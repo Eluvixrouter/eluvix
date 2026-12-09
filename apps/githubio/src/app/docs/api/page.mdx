@@ -129,6 +129,7 @@ Authorization: Bearer <ADMIN_PASSWORD_OR_NAMED_KEY>
 - `X-Eluvix-Rerank-Model`: Model identifier that scored a `/api/v1/rerank` request.
 - `X-Eluvix-Prompt`: Resolved versioned Prompt Registry template (`<id>@v<version>`) when `X-Eluvix-Prompt` or `metadata.promptRef` is supplied.
 - `X-Eluvix-Audit-Chain-Valid`: Cryptographic SHA-256 hash-chain verification status (`true` / `false`) on `GET /api/v1/audit?verify=1`.
+- `X-Eluvix-ZTAgent-Mode`, `X-Eluvix-ZTAgent-Decision`, `X-Eluvix-ZTAgent-Contained`: Zero-Trust pre-execution gate mode (`observe` / `inline` / `enforced`), verdict (`allow` / `warn` / `block` / `contain`), and containment flag.
 - `X-Eluvix-Hops`: Incremented hop count returned to the caller.
 
 #### Request Example (cURL)
@@ -462,6 +463,20 @@ There is no POST `"clear"` action — clearing is a `DELETE`:
 ---
 
 ## 14. Security Audit Chain, Batch API, Reranker, Prompt Registry & Alerting Webhooks (v1.2)
+
+#### Zero-Trust Identity Containment (`GET / POST /api/v1/ztagent` & `DELETE /api/v1/ztagent/identities/:subject`)
+
+Manages ZTAgent identity containment, 24h anomaly summaries, manual containment/unblocking, and ZTAgent Core sidecar probing (also mirrored on `DesktopRouterServer` at `/v1/ztagent` and `/v1/ztagent/identities/:subject`):
+
+```bash
+# List containment summary & contained identities
+curl -k https://127.0.0.1:3588/api/v1/ztagent \
+  -H "Authorization: Bearer <ADMIN_OR_OPERATOR_KEY>"
+
+# Admin unblock of a contained subject
+curl -k -X DELETE https://127.0.0.1:3588/api/v1/ztagent/identities/agent-malicious-1 \
+  -H "Authorization: Bearer <ADMIN_KEY>"
+```
 
 ### `GET /api/v1/audit`
 Returns tamper-evident security audit events (`api_key.create`, `api_key.revoke`, `config.update`, `prompt.register`, `prompt.promote`). Pass `?verify=1` to walk the entire SHA-256 hash chain (`prev_hash` &rarr; `entry_hash`) from genesis and emit `X-Eluvix-Audit-Chain-Valid: true|false`.

@@ -33,7 +33,9 @@ export interface GraphDiagnostic {
     | 'RECIPE_HARDWARE_ADJUSTED'
     | 'VLLM_OFFLOAD_CONFLICT'
     | 'LLAMACPP_CONTEXT_SQUEEZE'
-    | 'ELUVIX_PEER_SELF_LOOP';
+    | 'ELUVIX_PEER_SELF_LOOP'
+    | 'ZTAGENT_INVALID_URL'
+    | 'ZTAGENT_WEAK_ENFORCEMENT';
   message: string;
   nodeIds: string[];
   details?: Record<string, any>;
@@ -448,6 +450,43 @@ export function analyzeGraphDiagnostics(
         message: `llama.cpp node "${String(d.label || node.id)}" has parallelSlots=${parallelSlots} with ctxSize=${ctxSize} (< ${parallelSlots * 2048}); per-slot KV context window may truncate long prompts.`,
         nodeIds: [node.id],
         details: { parallelSlots, ctxSize, recommendedCtxSize: parallelSlots * 2048 },
+      });
+    }
+  }
+
+  for (const ztNode of nodes.filter((n) => n.type === 'ztAgentNode')) {
+    const d = (ztNode.data || {}) as Record<string, any>;
+    if (d.opa?.enabled) {
+      const opaUrl = String(d.opa.url || '').trim();
+      if (!opaUrl || !/^https?:\/\//i.test(opaUrl)) {
+        diagnostics.push({
+          id: `ztagent-invalid-opa-${ztNode.id}`,
+          severity: 'error',
+          code: 'ZTAGENT_INVALID_URL',
+          message: `ZTAgent node "${ztNode.id}" enables OPA Rego policy evaluation without a valid http(s):// URL.`,
+          nodeIds: [ztNode.id],
+        });
+      }
+    }
+    if (d.sidecar?.enabled) {
+      const sidecarEp = String(d.sidecar.endpoint || '').trim();
+      if (!sidecarEp || !/^https?:\/\//i.test(sidecarEp)) {
+        diagnostics.push({
+          id: `ztagent-invalid-sidecar-${ztNode.id}`,
+          severity: 'error',
+          code: 'ZTAGENT_INVALID_URL',
+          message: `ZTAgent node "${ztNode.id}" enables a ZTAgent Core sidecar without a valid http(s):// endpoint.`,
+          nodeIds: [ztNode.id],
+        });
+      }
+    }
+    if ((d.mode || 'enforced') === 'enforced' && d.containment?.enabled === false && !d.opa?.enabled) {
+      diagnostics.push({
+        id: `ztagent-enforced-unconfigured-${ztNode.id}`,
+        severity: 'warning',
+        code: 'ZTAGENT_WEAK_ENFORCEMENT',
+        message: `ZTAgent node "${ztNode.id}" is in enforced mode with both containment blocklist and OPA disabled.`,
+        nodeIds: [ztNode.id],
       });
     }
   }

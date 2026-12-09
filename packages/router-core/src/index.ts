@@ -263,6 +263,7 @@ export interface RouterConfig {
   promptGuard?: PromptGuardConfig & { action?: 'block' | 'strip' | 'divert' | 'warn' };
   privacyGuard?: PrivacyGuardConfig;
   outputGuard?: OutputGuardConfig;
+  ztAgent?: ZtAgentConfig;
   observability?: ObservabilityExporterConfig;
   memory?: MemoryConfig;
   knowledge?: KnowledgeBaseConfig;
@@ -328,6 +329,12 @@ export * from './batches.js';
 export * from './rerank.js';
 export * from './prompt-registry.js';
 export * from './webhooks.js';
+export * from './ztagent.js';
+import {
+  evaluateZtAgentGate,
+  type ZtAgentConfig,
+  type ZtAgentEvaluationResult,
+} from './ztagent.js';
 export * from './vllm-recipes.js';
 import type { VllmRecipeConfig } from './vllm-recipes.js';
 export * from './vllm-offload.js';
@@ -586,7 +593,8 @@ export interface RouteTraceStep {
     | 'kv-prefix-affinity'
     | 'speculative-cascade'
     | 'ettc-ranking'
-    | 'ranking';
+    | 'ranking'
+    | 'zero-trust-ztagent';
   detail: string;
   /** Upstream ids surviving this stage, when the stage filters. */
   kept?: string[];
@@ -1355,6 +1363,41 @@ export class Eluvix {
       const clamped = clampMaxTokens((effectiveRequest as any).max_completion_tokens);
       if (clamped === undefined) delete (effectiveRequest as any).max_completion_tokens;
       else (effectiveRequest as any).max_completion_tokens = clamped;
+    }
+
+    // 0. ZTAgent Zero-Trust Pre-Execution Gate (Containment Blocklist + Signatures + OPA)
+    let ztAgentResult: ZtAgentEvaluationResult | null = null;
+    if (this.config.ztAgent?.enabled) {
+      ztAgentResult = await evaluateZtAgentGate({
+        config: this.config.ztAgent,
+        subject: scope.userId,
+        role: scope.agentId ? 'agent' : 'operator',
+        model: effectiveRequest.model,
+        messages: effectiveRequest.messages,
+        tools: (effectiveRequest as any).tools,
+        hops,
+      });
+      if (!ztAgentResult.allowed) {
+        return new Response(
+          JSON.stringify({
+            error: {
+              message: `Request denied by ZTAgent Zero-Trust Gate (${ztAgentResult.decision}): ${ztAgentResult.reason || 'policy violation'}`,
+              type: 'ztagent_security_denied',
+              code: ztAgentResult.contained ? 'identity_contained' : 'ztagent_policy_denied',
+              ...(ztAgentResult.eventId ? { param: ztAgentResult.eventId } : {}),
+            },
+          }),
+          {
+            status: 403,
+            headers: {
+              'Content-Type': 'application/json',
+              'x-eluvix-ztagent-mode': ztAgentResult.mode,
+              'x-eluvix-ztagent-decision': ztAgentResult.decision,
+              'x-eluvix-ztagent-contained': String(ztAgentResult.contained),
+            },
+          }
+        );
+      }
     }
 
     // 0a. Privacy Guard Check (PII Detection & Anonymization)
@@ -3500,6 +3543,11 @@ export class Eluvix {
             if (neuralGuardHeader) {
               newResponse.headers.set('x-eluvix-neural-guard', neuralGuardHeader);
             }
+            if (ztAgentResult) {
+              newResponse.headers.set('x-eluvix-ztagent-mode', ztAgentResult.mode);
+              newResponse.headers.set('x-eluvix-ztagent-decision', ztAgentResult.decision);
+              newResponse.headers.set('x-eluvix-ztagent-contained', String(ztAgentResult.contained));
+            }
             if (selection.ettcEstimateMs != null && (this.config.switchyard?.ettcRouting || selection.ettcHasTelemetry)) {
               newResponse.headers.set('x-eluvix-ettc-ms', String(selection.ettcEstimateMs));
             }
@@ -3949,6 +3997,17 @@ export class Eluvix {
         memoryTokens: options?.memoryTokens,
         paperclip: options?.paperclip
       });
+      const explainedSteps: RouteTraceStep[] = this.config.ztAgent?.enabled
+        ? [
+            {
+              stage: 'zero-trust-ztagent',
+              detail: `mode=${this.config.ztAgent.mode || 'enforced'}, containment=${this.config.ztAgent.containment?.enabled !== false ? `<= ${this.config.ztAgent.containment?.maxBlocksPer24h ?? 3}/24h` : 'off'}, opa=${this.config.ztAgent.opa?.enabled ? 'on' : 'off'}, sidecar=${this.config.ztAgent.sidecar?.enabled ? 'on' : 'off'}`,
+              kept: selection.targetUpstreams.map(u => u.id),
+              removed: [],
+            },
+            ...selection.steps,
+          ]
+        : selection.steps;
       return {
         model: effectiveRequest.model,
         strategy: selection.strategy,
@@ -3961,7 +4020,7 @@ export class Eluvix {
           hasImages: !!selection.complexity.hasImages,
           hasTools: !!selection.complexity.hasTools
         },
-        steps: selection.steps,
+        steps: explainedSteps,
         rankedUpstreams: selection.targetUpstreams.map(u => ({ id: u.id, name: u.name, type: u.type })),
         chosenUpstreamId: selection.targetUpstreams[0]?.id ?? null,
         ...(selection.paperclipBias ? { paperclipBias: selection.paperclipBias } : {}),

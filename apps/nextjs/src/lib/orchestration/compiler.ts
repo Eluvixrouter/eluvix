@@ -43,6 +43,7 @@ import {
 } from '@eluvix/router-core/audio';
 import type { SpeculativeCascadeConfig } from '@eluvix/router-core/cascade';
 import { generateLlamaCppLaunchScript, type LlamaCppConfig } from '@eluvix/router-core/llamacpp';
+import { normalizeZtAgentConfig } from '@eluvix/router-core/ztagent-types';
 import type { EluvixPeerConfig } from '@eluvix/router-core/eluvix-peer';
 import {
   generateVllmRecipeComposeOverrideYaml,
@@ -153,9 +154,10 @@ export function compileGraph(nodes: Node[], edges: Edge[]): CompilationResult {
   const semanticGuards = nodes.filter(n => n.type === 'semanticGuardNode');
   const semanticRouterConfig = generateSemanticRouterSetup(semanticGuards);
 
-  // 5. Extract Privacy Guard Configurations
+  // 5. Extract Privacy Guard & ZTAgent Zero-Trust Configurations
   const privacyGuards = nodes.filter(n => n.type === 'privacyGuardNode');
   const privacyGuardConfig = generatePrivacyGuardSetup(privacyGuards);
+  const ztAgentNodes = nodes.filter(n => n.type === 'ztAgentNode');
 
   // 6. Extract Agent Gateway Configurations
   const agentGateways = nodes.filter(n => n.type === 'agentGatewayNode');
@@ -198,7 +200,8 @@ export function compileGraph(nodes: Node[], edges: Edge[]): CompilationResult {
     agentGateways,
     speculativeCascadeNodes,
     observabilityNodes,
-    paperclipBridgeNodes
+    paperclipBridgeNodes,
+    ztAgentNodes
   );
 
   const allUpstreamCapableNodes = [
@@ -290,7 +293,8 @@ function generateEluvixConfig(
   agentGateways: Node[] = [],
   speculativeCascadeNodes: Node[] = [],
   observabilityNodes: Node[] = [],
-  paperclipBridgeNodes: Node[] = []
+  paperclipBridgeNodes: Node[] = [],
+  ztAgentNodes: Node[] = []
 ): any {
   const upstreams: any[] = [];
   const switchyard = switchyardNodes[0];
@@ -1767,7 +1771,15 @@ function generateEluvixConfig(
         phone: true,
         ipAddress: true
       }
-    }
+    },
+    ...(ztAgentNodes.length > 0
+      ? {
+          ztAgent: normalizeZtAgentConfig({
+            ...(ztAgentNodes[0].data || {}),
+            enabled: (ztAgentNodes[0].data as any)?.enabled !== false,
+          }),
+        }
+      : {})
   };
 }
 

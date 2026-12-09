@@ -73,6 +73,12 @@ import {
   runEvalSuite,
   STARTER_GOLDEN_EVAL_SUITES,
   listAuditEvents,
+  containIdentity,
+  getZtAgentSummary,
+  listContainedIdentities,
+  unblockContainedIdentity,
+  probeZtAgentSidecar,
+  unblockSidecarIdentity,
   verifyAuditChain,
   createBatchFile,
   listBatchFiles,
@@ -1968,6 +1974,91 @@ export class DesktopRouterServer extends EventEmitter {
             object: 'list',
             data: events,
             ...(verification ? { verification } : {}),
+          })
+        );
+        return;
+      }
+
+      // ZTAgent Zero-Trust Governance (`/v1/ztagent` & `/api/v1/ztagent`)
+      if (pathname === '/v1/ztagent' || pathname === '/api/v1/ztagent') {
+        if (req.method === 'GET') {
+          const ztAgent = this.router.getConfig().ztAgent;
+          const summary = getZtAgentSummary();
+          const identities = listContainedIdentities();
+          const sidecarStatus = ztAgent?.sidecar?.enabled
+            ? await probeZtAgentSidecar(ztAgent.sidecar)
+            : null;
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(
+            JSON.stringify({
+              enabled: Boolean(ztAgent?.enabled),
+              config: ztAgent || null,
+              summary,
+              identities,
+              ...(sidecarStatus ? { sidecarStatus } : {}),
+            })
+          );
+          return;
+        }
+        if (req.method === 'POST') {
+          const body = this.parseJsonBody(await this.readBody(req));
+          const action = String(body?.action || '').trim();
+          const ztCfg = this.router.getConfig().ztAgent;
+          if (action === 'probe-sidecar') {
+            const probeRes = await probeZtAgentSidecar({
+              enabled: true,
+              endpoint: typeof body?.endpoint === 'string' ? body.endpoint.trim() : ztCfg?.sidecar?.endpoint,
+              apiKey: typeof body?.apiKey === 'string' ? body.apiKey.trim() : ztCfg?.sidecar?.apiKey,
+            });
+            res.writeHead(probeRes.reachable ? 200 : 502, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(probeRes));
+            return;
+          }
+          if (action === 'contain') {
+            const subject = typeof body?.subject === 'string' ? body.subject.trim() : '';
+            if (!subject) {
+              this.rejectJson(res, 400, '"subject" is required to contain an identity', 'invalid_request_error');
+              return;
+            }
+            const record = await containIdentity({
+              subject,
+              reason: typeof body?.reason === 'string' && body.reason.trim() ? body.reason.trim() : 'Manually contained on Desktop',
+              triggerType: 'manual',
+              actorId: 'desktop-admin',
+              config: ztCfg,
+            });
+            res.writeHead(201, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ success: true, contained: record }));
+            return;
+          }
+          this.rejectJson(res, 400, 'Unsupported ZTAgent action', 'invalid_request_error');
+          return;
+        }
+      }
+
+      if (
+        (pathname.startsWith('/v1/ztagent/identities/') ||
+          pathname.startsWith('/api/v1/ztagent/identities/')) &&
+        req.method === 'DELETE'
+      ) {
+        const subjectRaw = pathname.replace(/^\/(?:api\/)?v1\/ztagent\/identities\//, '');
+        const decodedSubject = decodeURIComponent(subjectRaw || '').trim();
+        if (!decodedSubject) {
+          this.rejectJson(res, 400, 'Missing identity subject', 'invalid_request_error');
+          return;
+        }
+        const unblockedLocal = unblockContainedIdentity(decodedSubject, 'desktop-admin');
+        const ztCfg = this.router.getConfig().ztAgent;
+        const sidecarResult = ztCfg?.sidecar?.enabled
+          ? await unblockSidecarIdentity(ztCfg.sidecar, decodedSubject)
+          : undefined;
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            success: unblockedLocal || Boolean(sidecarResult?.unblocked),
+            subject: decodedSubject,
+            unblockedLocal,
+            ...(sidecarResult ? { sidecar: sidecarResult } : {}),
           })
         );
         return;

@@ -84,6 +84,7 @@ export function isProtectedMutationPath(pathname: string): boolean {
     pathname.startsWith('/api/v1/batches') ||
     pathname.startsWith('/api/v1/prompts') ||
     pathname.startsWith('/api/v1/webhooks') ||
+    pathname.startsWith('/api/v1/ztagent') ||
     pathname.startsWith('/api/v1/vllm/inspect-checkpoint') ||
     pathname.startsWith('/api/v1/keys')
   );

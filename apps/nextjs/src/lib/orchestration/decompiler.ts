@@ -151,6 +151,35 @@ export function decompileConfigToGraph(config: RouterConfig): {
     prevPipelineNodeId = scId;
   }
 
+  if (config.ztAgent?.enabled) {
+    const ztId = 'ztagent-1';
+    nodes.push({
+      id: ztId,
+      type: 'ztAgentNode',
+      position: { x: 600, y: 520 },
+      data: {
+        enabled: true,
+        mode: config.ztAgent.mode || 'enforced',
+        signatureScan: config.ztAgent.signatureScan !== false,
+        scanToolOutputs: config.ztAgent.scanToolOutputs !== false,
+        containment: config.ztAgent.containment || {
+          enabled: true,
+          maxBlocksPer24h: 3,
+          autoContainOnCritical: true,
+        },
+        ...(config.ztAgent.opa ? { opa: config.ztAgent.opa } : {}),
+        ...(config.ztAgent.sidecar ? { sidecar: config.ztAgent.sidecar } : {}),
+      },
+    });
+    edges.push({
+      id: `e-${prevPipelineNodeId}-${ztId}`,
+      source: prevPipelineNodeId,
+      target: ztId,
+      animated: true,
+    });
+    prevPipelineNodeId = ztId;
+  }
+
   // 3. Column 2: Switchyard Balancer Node
   const swId = 'switchyard-1';
   const swCfg = config.switchyard || {};

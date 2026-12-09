@@ -22,6 +22,7 @@ import InputNode from './nodes/InputNode';
 import AgentNode from './nodes/AgentNode';
 import SwitchyardNode from './nodes/SwitchyardNode';
 import SemanticGuardNode from './nodes/SemanticGuardNode';
+import ZtAgentNode from './nodes/ZtAgentNode';
 import TaskRouterNode from './nodes/TaskRouterNode';
 import AgentGatewayNode from './nodes/AgentGatewayNode';
 import McpToolNode from "./nodes/McpToolNode";
@@ -324,6 +325,29 @@ const DEFAULT_NODE_DATA: Record<string, any> = {
       obfuscation: true
     },
     bannedPhrases: []
+  },
+  ztAgentNode: {
+    enabled: true,
+    mode: 'enforced',
+    signatureScan: true,
+    scanToolOutputs: true,
+    containment: {
+      enabled: true,
+      maxBlocksPer24h: 3,
+      autoContainOnCritical: true,
+    },
+    opa: {
+      enabled: false,
+      url: 'http://127.0.0.1:8181/v1/data/ztagent/allow',
+      timeoutMs: 1500,
+      failClosed: false,
+    },
+    sidecar: {
+      enabled: false,
+      endpoint: 'http://127.0.0.1:8090',
+      timeoutMs: 2000,
+      syncContainment: true,
+    },
   },
   privacyGuardNode: {
     action: 'anonymize',
@@ -714,6 +738,7 @@ const nodeTypes = {
   switchyardNode: SwitchyardNode,
   semanticGuardNode: SemanticGuardNode,
   privacyGuardNode: PrivacyGuardNode,
+  ztAgentNode: ZtAgentNode,
   taskRouterNode: TaskRouterNode,
   agentGatewayNode: AgentGatewayNode,
   mcpToolNode: McpToolNode,
@@ -1550,12 +1575,13 @@ export default function RoutingEditor() {
 
       // Define valid target types for each source type
       const allUpstreamTargets = ['lemonadeNode', 'vllmNode', 'sglangNode', 'ollamaNode', 'llamacppNode', 'eluvixPeerNode', 'ramalamaNode', 'comfyuiNode', 'audioVoiceNode', 'modelGatewayNode', 'billamaNode', 'openaiNode', 'claudeNode', 'antigravityNode', 'codexNode', 'claudeCodeNode', 'harnessNode', 'agentNode', 'consensusNode', 'fallbackChainNode'];
-      const preRouteTargets = ['privacyGuardNode', 'semanticGuardNode', 'memoryNode', 'knowledgeBaseNode', 'semanticCacheNode', 'confidentialEnclaveNode', 'crsNode', 'taskRouterNode', 'switchyardNode', ...allUpstreamTargets];
+      const preRouteTargets = ['privacyGuardNode', 'semanticGuardNode', 'ztAgentNode', 'memoryNode', 'knowledgeBaseNode', 'semanticCacheNode', 'confidentialEnclaveNode', 'crsNode', 'taskRouterNode', 'switchyardNode', ...allUpstreamTargets];
 
       const rules: Record<string, string[]> = {
         inputNode: preRouteTargets,
         privacyGuardNode: preRouteTargets,
         semanticGuardNode: preRouteTargets,
+        ztAgentNode: preRouteTargets,
         memoryNode: [...preRouteTargets, 'observabilityNode'],
         knowledgeBaseNode: [...preRouteTargets, 'observabilityNode'],
         semanticCacheNode: [...preRouteTargets, 'observabilityNode'],
@@ -1974,6 +2000,23 @@ export default function RoutingEditor() {
                 </div>
               </div>
               <span className="text-[10px] text-slate-400 group-hover:text-orange-400 font-mono">+ Add</span>
+            </div>
+
+            {/* ZTAgent Zero-Trust Gate */}
+            <div
+              className="p-2.5 mb-2 border border-rose-500/80 bg-rose-950/25 rounded-lg cursor-grab hover:bg-rose-900/35 transition flex items-center justify-between group"
+              onDragStart={(e) => onDragStart(e, 'ztAgentNode')}
+              onClick={() => addNode('ztAgentNode')}
+              draggable
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-lg">🔒</span>
+                <div>
+                  <div className="font-semibold text-xs text-rose-300 group-hover:text-rose-200">ZTAgent Zero-Trust</div>
+                  <div className="text-[10px] text-slate-400 font-mono">Containment • OPA • Signatures</div>
+                </div>
+              </div>
+              <span className="text-[10px] text-slate-400 group-hover:text-rose-400 font-mono">+ Add</span>
             </div>
 
             {/* Confidential Silicon Enclave (TEE) */}
@@ -3015,6 +3058,7 @@ export default function RoutingEditor() {
                  if (n.type === 'inputNode') return '#22c55e';
                  if (n.type === 'privacyGuardNode') return '#10b981';
                  if (n.type === 'semanticGuardNode') return '#f97316';
+                 if (n.type === 'ztAgentNode') return '#e11d48';
                  if (n.type === 'switchyardNode') return '#3b82f6';
                  if (n.type === 'lemonadeNode') return '#eab308';
                  if (n.type === 'vllmNode') return '#06b6d4';
@@ -3836,6 +3880,152 @@ export default function RoutingEditor() {
                           value={Array.isArray(node.data.bannedPhrases) ? (node.data.bannedPhrases as string[]).join(', ') : String(node.data.bannedPhrases || '')}
                           onChange={(e) => updateData('bannedPhrases', e.target.value.split(',').map(s => s.trim()).filter(Boolean))}
                         />
+                      </div>
+                    </div>
+                  )}
+
+                  {node.type === 'ztAgentNode' && (
+                    <div className="space-y-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-300 mb-1">Zero-Trust Enforcement Mode</label>
+                        <select
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs outline-hidden focus:border-rose-500"
+                          value={(node.data.mode as string) || 'enforced'}
+                          onChange={(e) => updateData('mode', e.target.value)}
+                        >
+                          <option value="enforced">🛑 Enforced (403 Block + Auto-Contain)</option>
+                          <option value="inline">⚠️ Inline (Block + Contain)</option>
+                          <option value="observe">👁️ Observe (Audit Only)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-300 mb-1">
+                          24h Anomaly Containment Threshold
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={1000}
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs outline-hidden focus:border-rose-500"
+                          value={Number((node.data.containment as any)?.maxBlocksPer24h ?? 3)}
+                          onChange={(e) =>
+                            updateData('containment', {
+                              ...((node.data.containment as Record<string, unknown>) || { enabled: true, autoContainOnCritical: true }),
+                              maxBlocksPer24h: Math.max(1, parseInt(e.target.value || '3', 10) || 3),
+                            })
+                          }
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-300 mb-1">
+                          Containment Revocation Webhook URL (Optional)
+                        </label>
+                        <input
+                          type="text"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs outline-hidden focus:border-rose-500"
+                          placeholder="https://idp-soar.local/hooks/revoke"
+                          value={String((node.data.containment as any)?.webhookUrl || '')}
+                          onChange={(e) =>
+                            updateData('containment', {
+                              ...((node.data.containment as Record<string, unknown>) || { enabled: true, maxBlocksPer24h: 3, autoContainOnCritical: true }),
+                              webhookUrl: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+
+                      <div className="pt-2 border-t border-slate-800 space-y-2">
+                        <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            className="accent-rose-500"
+                            checked={Boolean((node.data.opa as any)?.enabled)}
+                            onChange={(e) =>
+                              updateData('opa', {
+                                ...((node.data.opa as Record<string, unknown>) || { url: 'http://127.0.0.1:8181/v1/data/ztagent/allow', timeoutMs: 1500, failClosed: false }),
+                                enabled: e.target.checked,
+                              })
+                            }
+                          />
+                          <span>Enable OPA Rego Policy Decision</span>
+                        </label>
+                        {Boolean((node.data.opa as any)?.enabled) && (
+                          <div className="space-y-2 pl-4">
+                            <input
+                              type="text"
+                              className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs outline-hidden focus:border-amber-500"
+                              placeholder="http://127.0.0.1:8181/v1/data/ztagent/allow"
+                              value={String((node.data.opa as any)?.url || 'http://127.0.0.1:8181/v1/data/ztagent/allow')}
+                              onChange={(e) =>
+                                updateData('opa', {
+                                  ...((node.data.opa as Record<string, unknown>) || { enabled: true }),
+                                  url: e.target.value,
+                                })
+                              }
+                            />
+                            <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                className="accent-amber-500"
+                                checked={Boolean((node.data.opa as any)?.failClosed)}
+                                onChange={(e) =>
+                                  updateData('opa', {
+                                    ...((node.data.opa as Record<string, unknown>) || { enabled: true }),
+                                    failClosed: e.target.checked,
+                                  })
+                                }
+                              />
+                              <span>Fail Closed if OPA Unreachable</span>
+                            </label>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="pt-2 border-t border-slate-800 space-y-2">
+                        <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            className="accent-sky-500"
+                            checked={Boolean((node.data.sidecar as any)?.enabled)}
+                            onChange={(e) =>
+                              updateData('sidecar', {
+                                ...((node.data.sidecar as Record<string, unknown>) || { endpoint: 'http://127.0.0.1:8090', timeoutMs: 2000, syncContainment: true }),
+                                enabled: e.target.checked,
+                              })
+                            }
+                          />
+                          <span>Bridge ZTAgent Core Sidecar (:8090)</span>
+                        </label>
+                        {Boolean((node.data.sidecar as any)?.enabled) && (
+                          <div className="space-y-2 pl-4">
+                            <input
+                              type="text"
+                              className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs outline-hidden focus:border-sky-500"
+                              placeholder="http://127.0.0.1:8090"
+                              value={String((node.data.sidecar as any)?.endpoint || 'http://127.0.0.1:8090')}
+                              onChange={(e) =>
+                                updateData('sidecar', {
+                                  ...((node.data.sidecar as Record<string, unknown>) || { enabled: true }),
+                                  endpoint: e.target.value,
+                                })
+                              }
+                            />
+                            <input
+                              type="password"
+                              className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs outline-hidden focus:border-sky-500"
+                              placeholder="Sidecar Bearer API key (optional)"
+                              value={String((node.data.sidecar as any)?.apiKey || '')}
+                              onChange={(e) =>
+                                updateData('sidecar', {
+                                  ...((node.data.sidecar as Record<string, unknown>) || { enabled: true }),
+                                  apiKey: e.target.value,
+                                })
+                              }
+                            />
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}

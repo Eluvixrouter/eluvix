@@ -144,6 +144,21 @@ export function sanitizeLoadedConfig(raw: unknown): LoadedConfigSanitization {
     }
   }
 
+  if (config.ztAgent !== undefined) {
+    if (!config.ztAgent || typeof config.ztAgent !== 'object' || Array.isArray(config.ztAgent)) {
+      warnings.push('Dropping invalid "ztAgent" config (expected an object)');
+      delete config.ztAgent;
+    } else if (
+      config.ztAgent.mode !== undefined &&
+      !['observe', 'inline', 'enforced'].includes(String(config.ztAgent.mode))
+    ) {
+      warnings.push(
+        `Repairing invalid ztAgent.mode ${JSON.stringify(config.ztAgent.mode)} to "enforced"`
+      );
+      config.ztAgent = { ...config.ztAgent, mode: 'enforced' };
+    }
+  }
+
   const upstreams: any[] = [];
   source.upstreams.forEach((upstream: any, index: number) => {
     const problem = upstreamProblem(upstream);
@@ -307,6 +322,19 @@ export function validateConfig(config: any): void {
           'Invalid configuration: "promptGuard.neuralClassifier.upstreamId" must be a non-empty string when enabled'
         );
       }
+    }
+  }
+  if (config.ztAgent !== undefined) {
+    if (!config.ztAgent || typeof config.ztAgent !== 'object' || Array.isArray(config.ztAgent)) {
+      throw new ConfigValidationError('Invalid configuration: "ztAgent" must be an object');
+    }
+    if (
+      config.ztAgent.mode !== undefined &&
+      !['observe', 'inline', 'enforced'].includes(String(config.ztAgent.mode))
+    ) {
+      throw new ConfigValidationError(
+        'Invalid configuration: "ztAgent.mode" must be "observe", "inline", or "enforced"'
+      );
     }
   }
   for (const upstream of config.upstreams) {

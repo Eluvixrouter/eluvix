@@ -314,6 +314,26 @@ function initSchema(db: SqliteDb) {
       last_triggered_at TEXT,
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS ztagent_contained_identities (
+      subject TEXT PRIMARY KEY,
+      reason TEXT NOT NULL,
+      event_id TEXT NOT NULL,
+      trigger_type TEXT NOT NULL,
+      contained_at TEXT NOT NULL,
+      expires_at TEXT,
+      metadata_json TEXT NOT NULL DEFAULT '{}'
+    );
+
+    CREATE TABLE IF NOT EXISTS ztagent_anomaly_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      subject TEXT NOT NULL,
+      category TEXT NOT NULL,
+      timestamp_ms INTEGER NOT NULL,
+      details_json TEXT NOT NULL DEFAULT '{}'
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_ztagent_anomaly_subject_ts ON ztagent_anomaly_events(subject, timestamp_ms DESC);
   `);
 
   // Migration for databases created before chat_history carried a user

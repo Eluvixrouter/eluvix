@@ -153,6 +153,16 @@
       "types": "./dist/eluvix-peer.d.ts",
       "import": "./dist/eluvix-peer.js",
       "default": "./dist/eluvix-peer.js"
+    },
+    "./ztagent-types": {
+      "types": "./dist/ztagent-types.d.ts",
+      "import": "./dist/ztagent-types.js",
+      "default": "./dist/ztagent-types.js"
+    },
+    "./ztagent": {
+      "types": "./dist/ztagent.d.ts",
+      "import": "./dist/ztagent.js",
+      "default": "./dist/ztagent.js"
     }
   },
   "type": "module",
