@@ -4,6 +4,7 @@ import {
   getRollingSpendUsd,
   getVramArbiterStats,
   globalCircuitBreaker,
+  sampleHostGpuAndShmemTelemetry,
 } from '@eluvix/router-core';
 import { getConfig, getRouter } from '@/lib/router';
 import { resolveCallerIdentity } from '@/lib/caller-identity';
@@ -197,6 +198,7 @@ export async function GET(req: Request) {
     }
 
     const vramStats = getVramArbiterStats();
+    const hostTel = await sampleHostGpuAndShmemTelemetry().catch(() => vramStats.hostTelemetry);
     lines.push(
       '# HELP eluvix_vram_evictions_total Total cooperative GPU VRAM idle weight evictions partitioned by target engine.',
       '# TYPE eluvix_vram_evictions_total counter',
@@ -208,6 +210,23 @@ export async function GET(req: Request) {
       `eluvix_vram_active_workloads{workload="media"} ${vramStats.activeInFlight.media}`,
       `eluvix_vram_active_workloads{workload="audio"} ${vramStats.activeInFlight.audio}`
     );
+    if (hostTel) {
+      lines.push(
+        '# HELP eluvix_host_shmem_mib Linux /proc/meminfo Shmem usage in MiB (captures GUP-pinned /dev/shm KV pools).',
+        '# TYPE eluvix_host_shmem_mib gauge',
+        `eluvix_host_shmem_mib ${hostTel.shmemMib}`,
+        '# HELP eluvix_host_mem_available_mib Linux /proc/meminfo MemAvailable in MiB.',
+        '# TYPE eluvix_host_mem_available_mib gauge',
+        `eluvix_host_mem_available_mib ${hostTel.memAvailableMib}`
+      );
+      if (hostTel.gpuPowerWatts !== null) {
+        lines.push(
+          '# HELP eluvix_gpu_power_watts Current GPU board power draw in Watts reported by nvidia-smi.',
+          '# TYPE eluvix_gpu_power_watts gauge',
+          `eluvix_gpu_power_watts ${hostTel.gpuPowerWatts}`
+        );
+      }
+    }
 
     lines.push('');
 

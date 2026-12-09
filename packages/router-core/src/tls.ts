@@ -1,8 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { X509Certificate, createPrivateKey, createPublicKey } from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { getAppPaths } from './paths.js';
+import { isPrivateLanOrTailscaleHost } from './eluvix-peer.js';
 
 export interface TlsCertificates {
   certPath: string;
@@ -127,6 +129,43 @@ function assertTlsFileModes(certPath: string, keyPath: string): void {
   } catch {
     // Best effort.
   }
+}
+
+/**
+ * Collects SAN domains/IPs suitable for cross-machine Remote Eluvix peering
+ * (`localhost`, `127.0.0.1`, `::1`, `eluvix.local`, explicit `bindHost`, OS hostname,
+ * and active private RFC1918 LAN / Tailscale `100.64.0.0/10` interface addresses).
+ */
+export function collectLocalPeerSanDomains(bindHost?: string): string[] {
+  const seen = new Set<string>(['localhost', '127.0.0.1', '::1', 'eluvix.local']);
+  const cleanBind = (bindHost || '').trim().replace(/^\[|\]$/g, '');
+  if (cleanBind && cleanBind !== '0.0.0.0' && cleanBind !== '::') {
+    seen.add(cleanBind);
+  }
+  try {
+    const host = os.hostname()?.trim();
+    if (host && /^[A-Za-z0-9.-]+$/.test(host)) {
+      seen.add(host.toLowerCase());
+    }
+  } catch {
+    // Ignore hostname lookup errors in restricted containers
+  }
+  try {
+    const ifaces = os.networkInterfaces();
+    for (const entries of Object.values(ifaces)) {
+      if (!Array.isArray(entries)) continue;
+      for (const entry of entries) {
+        if (!entry || entry.internal || !entry.address) continue;
+        const addr = entry.address.split('%')[0].trim();
+        if (addr && isPrivateLanOrTailscaleHost(addr)) {
+          seen.add(addr);
+        }
+      }
+    }
+  } catch {
+    // Best effort
+  }
+  return Array.from(seen);
 }
 
 /**

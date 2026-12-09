@@ -16,6 +16,7 @@ import {
   generateLmCacheConfigYaml,
   isLmCacheActive,
   type VllmKvOffloadConnector,
+  type VllmKvOffloadSpecName,
   type VllmKvRole,
   type VllmOffloadConfig,
   type VllmOffloadPresetId,
@@ -1322,6 +1323,56 @@ export default function VllmNode({ id, data }: { id: string; data: any }) {
                                   </button>
                                 );
                               })}
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1">
+                            <div>
+                              <label className="block text-[9px] text-gray-400 mb-0.5">spec_name</label>
+                              <select
+                                className="nodrag w-full bg-gray-950 border border-gray-700 rounded-sm p-1 text-white text-[9px] font-mono outline-hidden"
+                                value={vllmOffload.kvOffload.specName || 'TieringOffloadingSpec'}
+                                onChange={(e) => {
+                                  const specName = e.target.value as VllmKvOffloadSpecName;
+                                  const next: VllmOffloadConfig = {
+                                    ...vllmOffload,
+                                    enabled: true,
+                                    kvOffload: {
+                                      ...(vllmOffload.kvOffload || {}),
+                                      specName,
+                                    },
+                                  };
+                                  setVllmOffload(next);
+                                  syncData({ vllmOffload: next });
+                                }}
+                              >
+                                <option value="TieringOffloadingSpec">TieringOffloadingSpec</option>
+                                <option value="CPUOffloadingSpec">CPUOffloadingSpec</option>
+                                <option value="FSOffloadingSpec">FSOffloadingSpec (cuFile GDS)</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-[9px] text-gray-400 mb-0.5">block_size</label>
+                              <select
+                                className="nodrag w-full bg-gray-950 border border-gray-700 rounded-sm p-1 text-white text-[9px] font-mono outline-hidden"
+                                value={vllmOffload.kvOffload.blockSize ?? ''}
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  const kvNext = { ...(vllmOffload.kvOffload || {}) };
+                                  if (!raw) delete kvNext.blockSize;
+                                  else kvNext.blockSize = parseInt(raw, 10);
+                                  const next: VllmOffloadConfig = {
+                                    ...vllmOffload,
+                                    enabled: true,
+                                    kvOffload: kvNext,
+                                  };
+                                  setVllmOffload(next);
+                                  syncData({ vllmOffload: next });
+                                }}
+                              >
+                                <option value="">Default</option>
+                                <option value="16">16 (x86_64 4K)</option>
+                                <option value="64">64 (ARM64 64K)</option>
+                              </select>
                             </div>
                           </div>
                           <div>

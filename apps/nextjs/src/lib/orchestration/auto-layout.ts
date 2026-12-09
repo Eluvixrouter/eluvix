@@ -15,6 +15,7 @@ const NODE_CARD_HEIGHT_ESTIMATE: Record<string, number> = {
   inputNode: 190,
   privacyGuardNode: 290,
   semanticGuardNode: 290,
+  ztAgentNode: 300,
   memoryNode: 310,
   knowledgeBaseNode: 320,
   paperclipBridgeNode: 340,
@@ -31,6 +32,8 @@ const NODE_CARD_HEIGHT_ESTIMATE: Record<string, number> = {
   fallbackChainNode: 300,
   lemonadeNode: 350,
   ollamaNode: 350,
+  llamacppNode: 390,
+  eluvixPeerNode: 410,
   ramalamaNode: 430,
   vllmNode: 360,
   sglangNode: 390,
@@ -53,6 +56,8 @@ const NODE_CARD_HEIGHT_ESTIMATE: Record<string, number> = {
 const UPSTREAM_RANK_4_TYPES = new Set([
   'lemonadeNode',
   'ollamaNode',
+  'llamacppNode',
+  'eluvixPeerNode',
   'ramalamaNode',
   'audioVoiceNode',
   'vllmNode',
@@ -77,6 +82,7 @@ export function getSemanticBaseRank(node: Node, incomingSources: Node[]): number
   if (
     t === 'privacyGuardNode' ||
     t === 'semanticGuardNode' ||
+    t === 'ztAgentNode' ||
     t === 'memoryNode' ||
     t === 'knowledgeBaseNode' ||
     t === 'paperclipBridgeNode' ||

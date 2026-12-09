@@ -22,6 +22,7 @@ import InputNode from './nodes/InputNode';
 import AgentNode from './nodes/AgentNode';
 import SwitchyardNode from './nodes/SwitchyardNode';
 import SemanticGuardNode from './nodes/SemanticGuardNode';
+import ZtAgentNode from './nodes/ZtAgentNode';
 import TaskRouterNode from './nodes/TaskRouterNode';
 import AgentGatewayNode from './nodes/AgentGatewayNode';
 import McpToolNode from "./nodes/McpToolNode";
@@ -33,6 +34,8 @@ import LemonadeNode from './nodes/LemonadeNode';
 import VllmNode from './nodes/VllmNode';
 import SglangNode from './nodes/SglangNode';
 import OllamaNode from './nodes/OllamaNode';
+import LlamaCppNode from './nodes/LlamaCppNode';
+import EluvixPeerNode from './nodes/EluvixPeerNode';
 import RamalamaNode from './nodes/RamalamaNode';
 import ComfyUINode from './nodes/ComfyUINode';
 import AudioVoiceNode from './nodes/AudioVoiceNode';
@@ -63,6 +66,7 @@ import {
 import { autoLayoutGraph } from '@/lib/orchestration/auto-layout';
 import { decompileConfigToGraph } from '@/lib/orchestration/decompiler';
 import { useCanvasTelemetry } from './useCanvasTelemetry';
+import { applyHeatOverlayToEdges, matchTelemetryForNode } from './edge-heat';
 import { useGraphHistory } from './useGraphHistory';
 import { diffRouterConfigs, type ConfigDiff } from '@/lib/config-diff';
 import SaveAsModal from './SaveAsModal';
@@ -222,6 +226,45 @@ const DEFAULT_NODE_DATA: Record<string, any> = {
     maxContextTokens: 16384,
     maxParallelRequests: 2
   },
+  llamacppNode: {
+    label: 'llama.cpp Server',
+    endpoint: 'http://localhost:8081',
+    priority: 24,
+    selectedModel: '*',
+    maxContextTokens: 8192,
+    maxParallelRequests: 4,
+    llamacpp: {
+      ctxSize: 8192,
+      nGpuLayers: -1,
+      parallelSlots: 4,
+      flashAttn: true,
+      cacheTypeK: 'q8_0',
+      cacheTypeV: 'q8_0',
+      continuousBatching: true
+    }
+  },
+  eluvixPeerNode: {
+    label: 'Remote Eluvix GPU Peer',
+    endpoint: 'https://10.0.0.50:3588',
+    priority: 23,
+    selectedModel: '*',
+    visionCapable: true,
+    maxContextTokens: 32768,
+    maxParallelRequests: 16,
+    eluvixPeer: {
+      authMode: 'api-key',
+      allowSelfSignedLan: true,
+      sovereignLocal: true,
+      excludeVirtualAliases: true,
+      forwardModalities: {
+        chat: true,
+        embeddings: true,
+        images: true,
+        audio: true,
+        rerank: true,
+      },
+    },
+  },
   ramalamaNode: {
     label: 'RamaLama Engine',
     endpoint: 'http://localhost:8080',
@@ -282,6 +325,29 @@ const DEFAULT_NODE_DATA: Record<string, any> = {
       obfuscation: true
     },
     bannedPhrases: []
+  },
+  ztAgentNode: {
+    enabled: true,
+    mode: 'enforced',
+    signatureScan: true,
+    scanToolOutputs: true,
+    containment: {
+      enabled: true,
+      maxBlocksPer24h: 3,
+      autoContainOnCritical: true,
+    },
+    opa: {
+      enabled: false,
+      url: 'http://127.0.0.1:8181/v1/data/ztagent/allow',
+      timeoutMs: 1500,
+      failClosed: false,
+    },
+    sidecar: {
+      enabled: false,
+      endpoint: 'http://127.0.0.1:8090',
+      timeoutMs: 2000,
+      syncContainment: true,
+    },
   },
   privacyGuardNode: {
     action: 'anonymize',
@@ -672,6 +738,7 @@ const nodeTypes = {
   switchyardNode: SwitchyardNode,
   semanticGuardNode: SemanticGuardNode,
   privacyGuardNode: PrivacyGuardNode,
+  ztAgentNode: ZtAgentNode,
   taskRouterNode: TaskRouterNode,
   agentGatewayNode: AgentGatewayNode,
   mcpToolNode: McpToolNode,
@@ -681,6 +748,8 @@ const nodeTypes = {
   vllmNode: VllmNode,
   sglangNode: SglangNode,
   ollamaNode: OllamaNode,
+  llamacppNode: LlamaCppNode,
+  eluvixPeerNode: EluvixPeerNode,
   ramalamaNode: RamalamaNode,
   comfyuiNode: ComfyUINode,
   audioVoiceNode: AudioVoiceNode,
@@ -803,9 +872,23 @@ export default function RoutingEditor() {
     () => analyzeGraphDiagnostics(nodes, edges),
     [nodes, edges]
   );
+  // Live edge heat is composed UNDER the simulation overlay: heat first,
+  // then simulation, so an open route simulation always wins over heat.
+  // Neither overlay mutates stored `edges` state (which gets saved/compiled).
   const displayedEdges = useMemo(
-    () => applySimulationOverlayToEdges(edges, nodes, simulatedExplanation),
-    [edges, nodes, simulatedExplanation]
+    () =>
+      applySimulationOverlayToEdges(
+        applyHeatOverlayToEdges(
+          edges,
+          nodes,
+          telemetrySnapshot.byUpstreamId,
+          Date.now(),
+          liveTelemetryEnabled
+        ),
+        nodes,
+        simulatedExplanation
+      ),
+    [edges, nodes, simulatedExplanation, telemetrySnapshot, liveTelemetryEnabled]
   );
 
   // Sync live telemetry onto nodes and edges when enabled
@@ -827,13 +910,7 @@ export default function RoutingEditor() {
     const byUp = telemetrySnapshot.byUpstreamId;
     setNodes((nds) =>
       nds.map((n) => {
-        const exact = byUp[n.id];
-        const prefixKey = Object.keys(byUp).find(
-          (k) =>
-            k.toLowerCase() === n.id.toLowerCase() ||
-            (n.type && k.toLowerCase().includes(n.type.replace(/Node$/i, '').toLowerCase()))
-        );
-        const matched = exact || (prefixKey ? byUp[prefixKey] : undefined);
+        const matched = matchTelemetryForNode(n, byUp);
         return {
           ...n,
           data: {
@@ -850,6 +927,7 @@ export default function RoutingEditor() {
       case 'switchyardNode': setSelectedLogContainer('switchyard'); break;
       case 'semanticGuardNode': setSelectedLogContainer('vllm-sr'); break;
       case 'ollamaNode': setSelectedLogContainer('ollama'); break;
+      case 'llamacppNode': setSelectedLogContainer('llamacpp'); break;
       case 'ramalamaNode': setSelectedLogContainer('ramalama'); break;
       case 'vllmNode': setSelectedLogContainer('vllm'); break;
       case 'sglangNode': setSelectedLogContainer('sglang'); break;
@@ -1496,13 +1574,14 @@ export default function RoutingEditor() {
       if (!sourceNode || !targetNode) return false;
 
       // Define valid target types for each source type
-      const allUpstreamTargets = ['lemonadeNode', 'vllmNode', 'sglangNode', 'ollamaNode', 'ramalamaNode', 'comfyuiNode', 'audioVoiceNode', 'modelGatewayNode', 'billamaNode', 'openaiNode', 'claudeNode', 'antigravityNode', 'codexNode', 'claudeCodeNode', 'harnessNode', 'agentNode', 'consensusNode', 'fallbackChainNode'];
-      const preRouteTargets = ['privacyGuardNode', 'semanticGuardNode', 'memoryNode', 'knowledgeBaseNode', 'semanticCacheNode', 'confidentialEnclaveNode', 'crsNode', 'taskRouterNode', 'switchyardNode', ...allUpstreamTargets];
+      const allUpstreamTargets = ['lemonadeNode', 'vllmNode', 'sglangNode', 'ollamaNode', 'llamacppNode', 'eluvixPeerNode', 'ramalamaNode', 'comfyuiNode', 'audioVoiceNode', 'modelGatewayNode', 'billamaNode', 'openaiNode', 'claudeNode', 'antigravityNode', 'codexNode', 'claudeCodeNode', 'harnessNode', 'agentNode', 'consensusNode', 'fallbackChainNode'];
+      const preRouteTargets = ['privacyGuardNode', 'semanticGuardNode', 'ztAgentNode', 'memoryNode', 'knowledgeBaseNode', 'semanticCacheNode', 'confidentialEnclaveNode', 'crsNode', 'taskRouterNode', 'switchyardNode', ...allUpstreamTargets];
 
       const rules: Record<string, string[]> = {
         inputNode: preRouteTargets,
         privacyGuardNode: preRouteTargets,
         semanticGuardNode: preRouteTargets,
+        ztAgentNode: preRouteTargets,
         memoryNode: [...preRouteTargets, 'observabilityNode'],
         knowledgeBaseNode: [...preRouteTargets, 'observabilityNode'],
         semanticCacheNode: [...preRouteTargets, 'observabilityNode'],
@@ -1527,6 +1606,8 @@ export default function RoutingEditor() {
         vllmNode: ['switchyardNode', 'comfyuiNode', 'observabilityNode'],
         sglangNode: ['switchyardNode', 'comfyuiNode', 'observabilityNode'],
         ollamaNode: ['switchyardNode', 'comfyuiNode', 'observabilityNode'],
+        llamacppNode: ['switchyardNode', 'comfyuiNode', 'observabilityNode'],
+        eluvixPeerNode: ['switchyardNode', 'comfyuiNode', 'observabilityNode'],
         ramalamaNode: ['switchyardNode', 'comfyuiNode', 'observabilityNode'],
         comfyuiNode: ['switchyardNode', 'vectorcraftNode', 'artcraftNode', 'harnessNode', 'observabilityNode'],
         audioVoiceNode: ['switchyardNode', 'harnessNode', 'observabilityNode'],
@@ -1921,6 +2002,23 @@ export default function RoutingEditor() {
               <span className="text-[10px] text-slate-400 group-hover:text-orange-400 font-mono">+ Add</span>
             </div>
 
+            {/* ZTAgent Zero-Trust Gate */}
+            <div
+              className="p-2.5 mb-2 border border-rose-500/80 bg-rose-950/25 rounded-lg cursor-grab hover:bg-rose-900/35 transition flex items-center justify-between group"
+              onDragStart={(e) => onDragStart(e, 'ztAgentNode')}
+              onClick={() => addNode('ztAgentNode')}
+              draggable
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-lg">🔒</span>
+                <div>
+                  <div className="font-semibold text-xs text-rose-300 group-hover:text-rose-200">ZTAgent Zero-Trust</div>
+                  <div className="text-[10px] text-slate-400 font-mono">Containment • OPA • Signatures</div>
+                </div>
+              </div>
+              <span className="text-[10px] text-slate-400 group-hover:text-rose-400 font-mono">+ Add</span>
+            </div>
+
             {/* Confidential Silicon Enclave (TEE) */}
             <div
               className="p-2.5 mb-2 border border-emerald-500/80 bg-emerald-950/25 rounded-lg cursor-grab hover:bg-emerald-900/35 transition flex items-center justify-between group"
@@ -2097,6 +2195,40 @@ export default function RoutingEditor() {
                 </div>
               </div>
               <span className="text-[10px] text-gray-400 group-hover:text-purple-400">+ Add</span>
+            </div>
+
+            {/* llama.cpp Server */}
+            <div
+              className="p-2.5 mb-2 border border-lime-500/80 bg-lime-950/20 rounded-sm cursor-grab hover:bg-lime-900/30 transition flex items-center justify-between group"
+              onDragStart={(e) => onDragStart(e, 'llamacppNode')}
+              onClick={() => addNode('llamacppNode')}
+              draggable
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-lg">⚙️</span>
+                <div>
+                  <div className="font-semibold text-xs text-lime-300 group-hover:text-lime-200">llama.cpp Server</div>
+                  <div className="text-[10px] text-gray-400 font-mono">:8081 • GGUF llama-server</div>
+                </div>
+              </div>
+              <span className="text-[10px] text-gray-400 group-hover:text-lime-400">+ Add</span>
+            </div>
+
+            {/* Remote Eluvix GPU Peer */}
+            <div
+              className="p-2.5 mb-2 border border-indigo-400/80 bg-indigo-950/25 rounded-sm cursor-grab hover:bg-indigo-900/35 transition flex items-center justify-between group"
+              onDragStart={(e) => onDragStart(e, 'eluvixPeerNode')}
+              onClick={() => addNode('eluvixPeerNode')}
+              draggable
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-lg">🛰️</span>
+                <div>
+                  <div className="font-semibold text-xs text-indigo-300 group-hover:text-indigo-200">Remote Eluvix GPU Peer</div>
+                  <div className="text-[10px] text-gray-400 font-mono">:3588 • Federated vLLM + Ollama</div>
+                </div>
+              </div>
+              <span className="text-[10px] text-gray-400 group-hover:text-indigo-300">+ Add</span>
             </div>
 
             {/* RamaLama */}
@@ -2926,11 +3058,14 @@ export default function RoutingEditor() {
                  if (n.type === 'inputNode') return '#22c55e';
                  if (n.type === 'privacyGuardNode') return '#10b981';
                  if (n.type === 'semanticGuardNode') return '#f97316';
+                 if (n.type === 'ztAgentNode') return '#e11d48';
                  if (n.type === 'switchyardNode') return '#3b82f6';
                  if (n.type === 'lemonadeNode') return '#eab308';
                  if (n.type === 'vllmNode') return '#06b6d4';
                  if (n.type === 'sglangNode') return '#10b981';
                  if (n.type === 'ollamaNode') return '#c084fc';
+                 if (n.type === 'llamacppNode') return '#a3e635';
+                 if (n.type === 'eluvixPeerNode') return '#818cf8';
                  if (n.type === 'ramalamaNode') return '#fb923c';
                  if (n.type === 'comfyuiNode') return '#e879f9';
                  if (n.type === 'audioVoiceNode') return '#22d3ee';
@@ -3749,6 +3884,152 @@ export default function RoutingEditor() {
                     </div>
                   )}
 
+                  {node.type === 'ztAgentNode' && (
+                    <div className="space-y-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-300 mb-1">Zero-Trust Enforcement Mode</label>
+                        <select
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white text-xs outline-hidden focus:border-rose-500"
+                          value={(node.data.mode as string) || 'enforced'}
+                          onChange={(e) => updateData('mode', e.target.value)}
+                        >
+                          <option value="enforced">🛑 Enforced (403 Block + Auto-Contain)</option>
+                          <option value="inline">⚠️ Inline (Block + Contain)</option>
+                          <option value="observe">👁️ Observe (Audit Only)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-300 mb-1">
+                          24h Anomaly Containment Threshold
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={1000}
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs outline-hidden focus:border-rose-500"
+                          value={Number((node.data.containment as any)?.maxBlocksPer24h ?? 3)}
+                          onChange={(e) =>
+                            updateData('containment', {
+                              ...((node.data.containment as Record<string, unknown>) || { enabled: true, autoContainOnCritical: true }),
+                              maxBlocksPer24h: Math.max(1, parseInt(e.target.value || '3', 10) || 3),
+                            })
+                          }
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-300 mb-1">
+                          Containment Revocation Webhook URL (Optional)
+                        </label>
+                        <input
+                          type="text"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-sm p-2 text-white font-mono text-xs outline-hidden focus:border-rose-500"
+                          placeholder="https://idp-soar.local/hooks/revoke"
+                          value={String((node.data.containment as any)?.webhookUrl || '')}
+                          onChange={(e) =>
+                            updateData('containment', {
+                              ...((node.data.containment as Record<string, unknown>) || { enabled: true, maxBlocksPer24h: 3, autoContainOnCritical: true }),
+                              webhookUrl: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+
+                      <div className="pt-2 border-t border-slate-800 space-y-2">
+                        <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            className="accent-rose-500"
+                            checked={Boolean((node.data.opa as any)?.enabled)}
+                            onChange={(e) =>
+                              updateData('opa', {
+                                ...((node.data.opa as Record<string, unknown>) || { url: 'http://127.0.0.1:8181/v1/data/ztagent/allow', timeoutMs: 1500, failClosed: false }),
+                                enabled: e.target.checked,
+                              })
+                            }
+                          />
+                          <span>Enable OPA Rego Policy Decision</span>
+                        </label>
+                        {Boolean((node.data.opa as any)?.enabled) && (
+                          <div className="space-y-2 pl-4">
+                            <input
+                              type="text"
+                              className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs outline-hidden focus:border-amber-500"
+                              placeholder="http://127.0.0.1:8181/v1/data/ztagent/allow"
+                              value={String((node.data.opa as any)?.url || 'http://127.0.0.1:8181/v1/data/ztagent/allow')}
+                              onChange={(e) =>
+                                updateData('opa', {
+                                  ...((node.data.opa as Record<string, unknown>) || { enabled: true }),
+                                  url: e.target.value,
+                                })
+                              }
+                            />
+                            <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                className="accent-amber-500"
+                                checked={Boolean((node.data.opa as any)?.failClosed)}
+                                onChange={(e) =>
+                                  updateData('opa', {
+                                    ...((node.data.opa as Record<string, unknown>) || { enabled: true }),
+                                    failClosed: e.target.checked,
+                                  })
+                                }
+                              />
+                              <span>Fail Closed if OPA Unreachable</span>
+                            </label>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="pt-2 border-t border-slate-800 space-y-2">
+                        <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            className="accent-sky-500"
+                            checked={Boolean((node.data.sidecar as any)?.enabled)}
+                            onChange={(e) =>
+                              updateData('sidecar', {
+                                ...((node.data.sidecar as Record<string, unknown>) || { endpoint: 'http://127.0.0.1:8090', timeoutMs: 2000, syncContainment: true }),
+                                enabled: e.target.checked,
+                              })
+                            }
+                          />
+                          <span>Bridge ZTAgent Core Sidecar (:8090)</span>
+                        </label>
+                        {Boolean((node.data.sidecar as any)?.enabled) && (
+                          <div className="space-y-2 pl-4">
+                            <input
+                              type="text"
+                              className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs outline-hidden focus:border-sky-500"
+                              placeholder="http://127.0.0.1:8090"
+                              value={String((node.data.sidecar as any)?.endpoint || 'http://127.0.0.1:8090')}
+                              onChange={(e) =>
+                                updateData('sidecar', {
+                                  ...((node.data.sidecar as Record<string, unknown>) || { enabled: true }),
+                                  endpoint: e.target.value,
+                                })
+                              }
+                            />
+                            <input
+                              type="password"
+                              className="w-full bg-slate-950 border border-slate-700 rounded-sm p-1.5 text-white font-mono text-xs outline-hidden focus:border-sky-500"
+                              placeholder="Sidecar Bearer API key (optional)"
+                              value={String((node.data.sidecar as any)?.apiKey || '')}
+                              onChange={(e) =>
+                                updateData('sidecar', {
+                                  ...((node.data.sidecar as Record<string, unknown>) || { enabled: true }),
+                                  apiKey: e.target.value,
+                                })
+                              }
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
                   {node.type === 'taskRouterNode' && (
                     <div className="space-y-4">
                       <div>
@@ -4251,7 +4532,7 @@ export default function RoutingEditor() {
                     </div>
                   )}
 
-                  {(node.type === 'lemonadeNode' || node.type === 'vllmNode' || node.type === 'sglangNode' || node.type === 'ollamaNode' || node.type === 'ramalamaNode') && (
+                  {(node.type === 'lemonadeNode' || node.type === 'vllmNode' || node.type === 'sglangNode' || node.type === 'ollamaNode' || node.type === 'llamacppNode' || node.type === 'eluvixPeerNode' || node.type === 'ramalamaNode') && (
                     <div className="space-y-4">
                       <div>
                         <label className="block text-xs font-semibold text-slate-300 mb-1">Local Server Endpoint</label>

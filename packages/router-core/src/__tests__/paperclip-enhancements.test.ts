@@ -58,7 +58,8 @@ function makeHybridConfig(overrides: Partial<RouterConfig> = {}): RouterConfig {
         id: 'cloud-openai',
         name: 'Cloud OpenAI',
         type: 'openai-compatible',
-        endpoint: 'https://api.openai.com/v1',
+        // H2 (#59): public IP literal, not a hostname — the DNS-aware SSRF guard resolves hostnames, and the sandbox resolver answers CGNAT (198.18/15) for every name. 93.184.216.34 is example.com's address; fetch is mocked, nothing is ever connected to.
+        endpoint: 'https://93.184.216.34/v1',
         apiKey: 'sk-test-cloud',
         models: ['gpt-4o', 'o3-mini'],
         costPer1kTokens: 0.015,

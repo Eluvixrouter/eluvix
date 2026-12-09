@@ -105,6 +105,12 @@ export async function POST(req: Request) {
       steps: typeof body.steps === 'number' ? body.steps : undefined,
       cfg: typeof body.cfg === 'number' ? body.cfg : undefined,
     },
-    { signal: req.signal, hops, proxyBaseUrl, userId: callerUserId }
+    {
+      signal: req.signal,
+      hops,
+      peerChain: req.headers.get('x-eluvix-peer-chain'),
+      proxyBaseUrl,
+      userId: callerUserId,
+    }
   );
 }

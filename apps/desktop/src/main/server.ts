@@ -73,6 +73,12 @@ import {
   runEvalSuite,
   STARTER_GOLDEN_EVAL_SUITES,
   listAuditEvents,
+  containIdentity,
+  getZtAgentSummary,
+  listContainedIdentities,
+  unblockContainedIdentity,
+  probeZtAgentSidecar,
+  unblockSidecarIdentity,
   verifyAuditChain,
   createBatchFile,
   listBatchFiles,
@@ -90,6 +96,7 @@ import {
   registerAlertWebhook,
   deleteAlertWebhook,
   dispatchAlertWebhooks,
+  inspectSafetensorsCheckpoint,
 } from '@eluvix/router-core';
 import EventEmitter from 'node:events';
 
@@ -215,7 +222,7 @@ const DESKTOP_UPSTREAM_KNOWN_FIELDS = new Set([
   'antigravity', 'codex', 'claudeCode', 'organization', 'harness',
   'disaggregation', 'confidential', 'quantization', 'fabric', 'crs',
   'vectorcraft', 'artcraft', 'attentionKernel', 'ramalama', 'comfyui',
-  'audio', 'vllmRecipe', 'vllmOffload', 'supportsStructuredOutputs',
+  'audio', 'vllmRecipe', 'vllmOffload', 'llamacpp', 'eluvixPeer', 'supportsStructuredOutputs',
 ]);
 
 /**
@@ -664,7 +671,12 @@ export class DesktopRouterServer extends EventEmitter {
 
     try {
       // Health / Status check
-      if (pathname === '/' || pathname === '/health' || pathname === '/v1/health') {
+      if (
+        pathname === '/' ||
+        pathname === '/health' ||
+        pathname === '/v1/health' ||
+        pathname === '/api/health'
+      ) {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
           status: 'ok',
@@ -678,7 +690,7 @@ export class DesktopRouterServer extends EventEmitter {
       }
 
       // Models list (OpenAI-compatible)
-      if (pathname === '/v1/models' && req.method === 'GET') {
+      if ((pathname === '/v1/models' || pathname === '/api/v1/models') && req.method === 'GET') {
         const upstreams = this.router.getUpstreams();
         const modelSet = new Set<string>();
         // 'auto' is a routable model id (the router resolves it to a
@@ -1920,6 +1932,28 @@ export class DesktopRouterServer extends EventEmitter {
         return;
       }
 
+      // Zero-VRAM `.safetensors` Checkpoint Header Inspector (`/v1/vllm/inspect-checkpoint` & `/api/v1/vllm/inspect-checkpoint`)
+      if (
+        (pathname === '/v1/vllm/inspect-checkpoint' ||
+          pathname === '/api/v1/vllm/inspect-checkpoint') &&
+        req.method === 'POST'
+      ) {
+        try {
+          const body = this.parseJsonBody(await this.readBody(req));
+          const checkpointDir = typeof body?.checkpointDir === 'string' ? body.checkpointDir.trim() : '';
+          if (!checkpointDir) {
+            this.rejectJson(res, 400, 'Missing non-empty checkpointDir string.', 'invalid_request_error');
+            return;
+          }
+          const report = inspectSafetensorsCheckpoint(checkpointDir);
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify(report));
+        } catch (err: any) {
+          this.rejectJson(res, 400, err?.message || 'Checkpoint inspection failed', 'invalid_request_error');
+        }
+        return;
+      }
+
       // Tamper-Evident Audit Log (`/v1/audit` & `/api/v1/audit`)
       if ((pathname === '/v1/audit' || pathname === '/api/v1/audit') && req.method === 'GET') {
         const verify =
@@ -1940,6 +1974,91 @@ export class DesktopRouterServer extends EventEmitter {
             object: 'list',
             data: events,
             ...(verification ? { verification } : {}),
+          })
+        );
+        return;
+      }
+
+      // ZTAgent Zero-Trust Governance (`/v1/ztagent` & `/api/v1/ztagent`)
+      if (pathname === '/v1/ztagent' || pathname === '/api/v1/ztagent') {
+        if (req.method === 'GET') {
+          const ztAgent = this.router.getConfig().ztAgent;
+          const summary = getZtAgentSummary();
+          const identities = listContainedIdentities();
+          const sidecarStatus = ztAgent?.sidecar?.enabled
+            ? await probeZtAgentSidecar(ztAgent.sidecar)
+            : null;
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(
+            JSON.stringify({
+              enabled: Boolean(ztAgent?.enabled),
+              config: ztAgent || null,
+              summary,
+              identities,
+              ...(sidecarStatus ? { sidecarStatus } : {}),
+            })
+          );
+          return;
+        }
+        if (req.method === 'POST') {
+          const body = this.parseJsonBody(await this.readBody(req));
+          const action = String(body?.action || '').trim();
+          const ztCfg = this.router.getConfig().ztAgent;
+          if (action === 'probe-sidecar') {
+            const probeRes = await probeZtAgentSidecar({
+              enabled: true,
+              endpoint: typeof body?.endpoint === 'string' ? body.endpoint.trim() : ztCfg?.sidecar?.endpoint,
+              apiKey: typeof body?.apiKey === 'string' ? body.apiKey.trim() : ztCfg?.sidecar?.apiKey,
+            });
+            res.writeHead(probeRes.reachable ? 200 : 502, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(probeRes));
+            return;
+          }
+          if (action === 'contain') {
+            const subject = typeof body?.subject === 'string' ? body.subject.trim() : '';
+            if (!subject) {
+              this.rejectJson(res, 400, '"subject" is required to contain an identity', 'invalid_request_error');
+              return;
+            }
+            const record = await containIdentity({
+              subject,
+              reason: typeof body?.reason === 'string' && body.reason.trim() ? body.reason.trim() : 'Manually contained on Desktop',
+              triggerType: 'manual',
+              actorId: 'desktop-admin',
+              config: ztCfg,
+            });
+            res.writeHead(201, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ success: true, contained: record }));
+            return;
+          }
+          this.rejectJson(res, 400, 'Unsupported ZTAgent action', 'invalid_request_error');
+          return;
+        }
+      }
+
+      if (
+        (pathname.startsWith('/v1/ztagent/identities/') ||
+          pathname.startsWith('/api/v1/ztagent/identities/')) &&
+        req.method === 'DELETE'
+      ) {
+        const subjectRaw = pathname.replace(/^\/(?:api\/)?v1\/ztagent\/identities\//, '');
+        const decodedSubject = decodeURIComponent(subjectRaw || '').trim();
+        if (!decodedSubject) {
+          this.rejectJson(res, 400, 'Missing identity subject', 'invalid_request_error');
+          return;
+        }
+        const unblockedLocal = unblockContainedIdentity(decodedSubject, 'desktop-admin');
+        const ztCfg = this.router.getConfig().ztAgent;
+        const sidecarResult = ztCfg?.sidecar?.enabled
+          ? await unblockSidecarIdentity(ztCfg.sidecar, decodedSubject)
+          : undefined;
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            success: unblockedLocal || Boolean(sidecarResult?.unblocked),
+            subject: decodedSubject,
+            unblockedLocal,
+            ...(sidecarResult ? { sidecar: sidecarResult } : {}),
           })
         );
         return;

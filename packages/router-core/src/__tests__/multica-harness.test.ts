@@ -343,6 +343,9 @@ describe('multica harness', () => {
     }
   });
 
+  // #59 made resolveMulticaConfig async (DNS-aware SSRF guard); both
+  // URLs below are lexically blocked, but the rejection now arrives as a
+  // rejected promise, not a synchronous throw.
   it('SSRF guard: a metadata server URL is rejected before the CLI ever runs', async () => {
     const upstream = multicaUpstream('x', 'y', { endpoint: 'http://169.254.169.254/' });
     await expect(resolveMulticaConfig(upstream, SCOPE)).rejects.toThrow(/SSRF guard/);

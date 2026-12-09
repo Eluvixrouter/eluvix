@@ -21,10 +21,10 @@ export function getAppPaths(appName = 'eluvix') {
   } else {
     // Linux / Standard XDG
     const xdgConfig = process.env.XDG_CONFIG_HOME || path.join(home, '.config');
-    configDir = path.join(xdgConfig, appName);
+    configDir = path.join(/*turbopackIgnore: true*/ xdgConfig, appName);
 
     const xdgData = process.env.XDG_DATA_HOME || path.join(home, '.local', 'share');
-    dataDir = path.join(xdgData, appName);
+    dataDir = path.join(/*turbopackIgnore: true*/ xdgData, appName);
   }
 
   const layoutsDir = path.join(configDir, 'layouts');

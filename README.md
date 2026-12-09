@@ -32,12 +32,14 @@
 - **Hardware-Tuned vLLM Serving (`recipes.vllm.ai`) & HBM + NVRAM Offloading**: Browse 567+ official model recipes inside the `vllmNode` editor card, auto-map detected NVIDIA/AMD/Intel/Apple GPUs to `recipes.vllm.ai` hardware profiles via `/api/v1/vllm/recipes`, configure Tiered KV Cache offloading (`OffloadingConnector` + `TieringOffloadingSpec` or `LMCacheConnectorV1` + `lmcache_config.yaml`) and Model Weight offloading (Zero-Copy UVA `--cpu-offload-gb` or `--offload-backend prefetch`), compile shell-safe `vllm-recipe.sh` / `vllm-offload.sh` manifests, and override Docker Compose with real tuned `vllm/vllm-openai` containers (`build: !reset null`, `vllm_hf_cache`).
 - **Disaggregated LLM Serving (RDMA / RoCEv2)**: Separates compute-bound prompt Prefill ($>2,048\text{ FLOPs/Byte}$) from memory-bound auto-regressive Decode ($16\text{–}32\text{ FLOPs/Byte}$) across 100G/200G/400G/800G fabrics using **vLLM NIXL** and **SGLang Mooncake** layer-pipelined connectors.
 - **DeepSeek MLA & GQA KV-Cache Modeling**: Built-in KV-footprint math modeling Grouped-Query Attention ($160\text{ KiB/tok}$ in FP8) vs. DeepSeek Multi-Head Latent Attention ($34.3\text{ KiB/tok}$ in FP8, a **$4.66\times$ compression**).
-- **Switchyard Prefill-Isolation & Prefix Affinity**: Steers heavy prompts ($\ge 1,024$ tokens) to dedicated prefill workers to eliminate the time-to-first-token bubble, and hashes static system prompt prefixes to pin repeated requests to warm PagedAttention/RadixAttention GPU cache.
+- **Switchyard Prefill-Isolation, ETTC & Radix Prefix Affinity**: Steers heavy prompts ($\ge 1,024$ tokens) to dedicated prefill workers, models Expected Time-to-Completion across TTFT, decode speed, and `<think>` amplification (`ettcRouting`), and combines exact prefix hashes with a chunk-boundary `PrefixRadixTree` to pin multi-turn extensions to warm KV-cache GPUs.
+- **Remote Eluvix GPU Peer Federation (`EluvixPeerNode` & `@eluvix/router-core/eluvix-peer`)**: Pair a CPU-only Eluvix gateway (such as `axonwall`) with a second Eluvix instance running on a LAN or Tailscale (`100.64.0.0/10`) GPU machine (`:3588` or Desktop `:3001`) to discover and route across remote `vLLM`, `Ollama`, `llama.cpp`, `RamaLama`, and `ComfyUI` backends (chat, embeddings, audio STT/TTS, rerank, and `/v1/images/generations`) at `$0.00` sovereign cost under `egressPolicy: "local-only"`, with pre-handshake SHA-256 TLS certificate pinning (`probeTls`), `x-eluvix-peer-chain` cycle protection, `x-eluvix-remote-upstream` attribution, and synchronized Billama (`blm_live_...` / `EluvixProviderAgent`) failover.
+- **First-Class `llama.cpp`, vLLM Offload & Zero-VRAM Checkpoint Inspector**: Orchestrates `llama-server` (`:8081` `/slots` + `/props`) alongside vLLM `64K` page-aligned offloading (`block_size: 64`, `FSOffloadingSpec` `cuFile` GDS) and admin-only header-only `.safetensors` inspection (`POST /api/v1/vllm/inspect-checkpoint`).
 - **Split TTFT vs. ITL Telemetry**: Measures Time to First Token (TTFT) and Inter-Token Latency (ITL) per request, tracking real-time **SLA Goodput %** ($\text{TTFT} \le 1,500\text{ms}, \text{ITL} \le 30\text{ms/tok}$).
 - **Autonomous Agent & SWE Harness Mesh**: First-class gateways for coding agents including **OpenHands**, **Devin**, **SWE-bench**, **TrueForge**, and **Antigravity**, coupled with isolated **Sandboxes** (Docker, gVisor, Firecracker).
 - **Multica Harness Dispatch (`harness/multica`)**: Dispatches real coding work into a separately deployed [Multica](https://github.com/multica-ai/multica) workspace — create issue, assign agent, poll runs, steer the live run — via the operator-installed `multica` CLI, review-gated (`--pr-auto-complete off`) with per-user PAT auth. Opt-in transcript ingestion (`ingestTranscripts`) pulls terminal run transcripts into memory through the T5 scan gate (injection blocked, PII redacted), deduped per run. Network integration only — Eluvix never bundles Multica.
 - **Stateful Memory & RAG**: Temporal knowledge graphs (**Graphiti**), semantic preference memory (**Mem0**, **Letta**), dual-level RAG (**LightRAG**), and sub-millisecond **Semantic Caching**.
-- **Privacy & Prompt Injection Defense**: In-flight PII masking/blocking (API keys, SSNs, credit cards, emails) and heuristic semantic prompt injection defense.
+- **Privacy, Neural Classifier Guard, ZTAgent Zero-Trust Gate & Socket-Pinned SSRF Defense**: In-flight PII masking/blocking (API keys, SSNs, credit cards, emails), heuristic + optional `Qwen3Guard` / `Llama-Guard` neural classifier sidecar, **Hybrid ZTAgent Zero-Trust Containment** (`ZtAgentNode` & `@eluvix/router-core/ztagent`: SQLite identity containment blocklist, 24h anomaly thresholds, destructive-command signatures, OPA Rego evaluation, HMAC revocation webhooks, and optional ZTAgent Core sidecar), and single-lookup socket-pinned DNS fetch (`pinned-fetch.ts`).
 - **Dual-Protocol Same-Port TLS Auto-Upgrade**: Userspace first-byte demuxing on port `3588` (`apps/nextjs/server.mjs`: a Node `net` server reads the first byte — `0x16` TLS ClientHello goes to the HTTPS server, anything else to the HTTP server). Plaintext HTTP **browser navigation** receives an `HTTP 308` redirect to HTTPS on the exact same port; `/api/` requests on port 3588 are served directly over plain HTTP by design, so API clients must use `https://127.0.0.1:3588`.
 - **Interactive Roofline & RDMA Lab**: Client-side simulator on `/provider` modeling arithmetic intensity, network wire time, layer overlap %, and exposed TTFT overhead across hardware architectures.
 - **Monetize Idle Compute**: Decentralized Billama Provider daemon allowing developers to sell idle GPU compute time with instant consumer preemption.
@@ -163,7 +165,7 @@ docker compose --profile core --profile inference --profile harnesses --profile 
 Eluvix maintains a comprehensive test suite across the monorepo:
 
 ```bash
-# Test router core (63 active test files, 680 passing tests; 1 opt-in live-ollama smoke skip)
+# Test router core (65 active test files, 692 passing tests; 1 opt-in live-ollama smoke skip)
 npm --prefix packages/router-core test
 
 # Test Paperclip plugin & adapter packages (3 test files, 20 tests)
@@ -172,7 +174,7 @@ npm --prefix packages/paperclip-plugin test && npm --prefix packages/paperclip-a
 # Run offline Paperclip x Eluvix full-stack E2E harness (loopback HTTP + SQLite + adapter + plugin; also run in CI)
 node scripts/paperclip-e2e.mjs
 
-# Test Next.js application & Eluvix Visual Node Routing Editor (31 test files, 269 tests)
+# Test Next.js application & Eluvix Visual Node Routing Editor (34 test files, 298 tests)
 npm --prefix apps/nextjs test
 
 # Test Desktop application (2 test files, 22 tests)
@@ -181,7 +183,7 @@ npm --prefix apps/desktop test
 # Run Golden Routing & Security Regression Eval Suite from CLI
 npx eluvix-eval run suite.json
 
-# Run full monorepo production build (builds only — run the test commands above to verify the suites; 99 passing Vitest files / 991 tests + offline E2E)
+# Run full monorepo production build (builds only — run the test commands above to verify the suites; 104 passing Vitest files / 1032 tests + offline E2E)
 pnpm build
 ```
 

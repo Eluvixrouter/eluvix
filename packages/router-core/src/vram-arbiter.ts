@@ -2,8 +2,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import type { RouterConfig, UpstreamConfig } from './index.js';
 import { validateUpstreamHttpEndpoint } from './ssrf-guard.js';
+
+const execFileAsync = promisify(execFile);
 
 export type VramWorkloadKind = 'llm' | 'media' | 'audio';
 
@@ -39,6 +43,18 @@ export interface VramEvictionEvent {
   detail: string;
 }
 
+export interface HostGpuAndShmemTelemetry {
+  memTotalMib: number;
+  memAvailableMib: number;
+  shmemMib: number;
+  unevictableMib: number;
+  shmFreeMib: number | null;
+  gpuPowerWatts: number | null;
+  gpuVramUsedMib: number | null;
+  gpuVramTotalMib: number | null;
+  sampledAtMs: number;
+}
+
 export interface VramArbiterStats {
   activeInFlight: {
     llm: number;
@@ -52,6 +68,7 @@ export interface VramArbiterStats {
   totalEvictions: number;
   skippedActiveInFlight: number;
   recentEvents: VramEvictionEvent[];
+  hostTelemetry?: HostGpuAndShmemTelemetry;
 }
 
 function normalizeLocalBaseUrl(endpoint: string): string {
@@ -189,7 +206,7 @@ export class CooperativeVramArbiter {
   private hasLiveCrossProcessLease(kind: VramWorkloadKind): boolean {
     let entries: string[];
     try {
-      entries = fs.readdirSync(getVramLeaseDir());
+      entries = fs.readdirSync(/*turbopackIgnore: true*/ getVramLeaseDir());
     } catch {
       return false;
     }
@@ -427,6 +444,7 @@ export class CooperativeVramArbiter {
       totalEvictions: this.ollamaEvictions + this.comfyUiEvictions,
       skippedActiveInFlight: this.skippedActiveInFlight,
       recentEvents: [...this.recentEvents],
+      ...(cachedHostTelemetry ? { hostTelemetry: cachedHostTelemetry } : {}),
     };
   }
 
@@ -446,6 +464,120 @@ export class CooperativeVramArbiter {
 }
 
 export const globalVramArbiter = new CooperativeVramArbiter();
+
+let cachedHostTelemetry: HostGpuAndShmemTelemetry | undefined;
+let cachedHostTelemetryAt = 0;
+const HOST_TELEMETRY_TTL_MS = 3000;
+
+/**
+ * Parses `/proc/meminfo` text into MiB gauges so operators see Linux GUP-pinned
+ * `/dev/shm` usage (`Shmem`) even when `Unevictable` reads ~0 MiB.
+ */
+export function parseProcMeminfoMib(rawMeminfo: string): {
+  memTotalMib: number;
+  memAvailableMib: number;
+  shmemMib: number;
+  unevictableMib: number;
+} {
+  const getKb = (key: string): number => {
+    const match = new RegExp(`^${key}:\\s+(\\d+)\\s+kB`, 'm').exec(rawMeminfo);
+    return match ? Number(match[1]) : 0;
+  };
+  return {
+    memTotalMib: Math.round(getKb('MemTotal') / 1024),
+    memAvailableMib: Math.round(getKb('MemAvailable') / 1024),
+    shmemMib: Math.round(getKb('Shmem') / 1024),
+    unevictableMib: Math.round(getKb('Unevictable') / 1024),
+  };
+}
+
+/**
+ * Detects whether a target mount path resides on Docker `overlayfs` instead of a
+ * real block-backed host filesystem (XFS/ext4), which cuts `O_DIRECT` write speed.
+ */
+export function isOverlayFsMount(targetPath: string, mountsText?: string): boolean {
+  let content = mountsText;
+  if (content === undefined) {
+    try {
+      content = fs.readFileSync(/*turbopackIgnore: true*/ '/proc/mounts', 'utf8');
+    } catch {
+      return false;
+    }
+  }
+  const normalizedTarget = targetPath.replace(/\/+$/, '') || '/';
+  let bestMount = '';
+  let bestType = '';
+  for (const line of content.split('\n')) {
+    const parts = line.trim().split(/\s+/);
+    if (parts.length < 3) continue;
+    const mountPoint = parts[1];
+    const fsType = parts[2];
+    const matches =
+      mountPoint === '/' ||
+      normalizedTarget === mountPoint ||
+      normalizedTarget.startsWith(mountPoint + '/');
+    if (matches && mountPoint.length >= bestMount.length) {
+      bestMount = mountPoint;
+      bestType = fsType;
+    }
+  }
+  return bestType === 'overlay' || bestType === 'overlayfs';
+}
+
+export async function sampleHostGpuAndShmemTelemetry(
+  force = false
+): Promise<HostGpuAndShmemTelemetry> {
+  const now = Date.now();
+  if (!force && cachedHostTelemetry && now - cachedHostTelemetryAt < HOST_TELEMETRY_TTL_MS) {
+    return cachedHostTelemetry;
+  }
+
+  let mem = { memTotalMib: 0, memAvailableMib: 0, shmemMib: 0, unevictableMib: 0 };
+  try {
+    const raw = fs.readFileSync(/*turbopackIgnore: true*/ '/proc/meminfo', 'utf8');
+    mem = parseProcMeminfoMib(raw);
+  } catch {}
+
+  let shmFreeMib: number | null = null;
+  try {
+    const stat = fs.statfsSync(/*turbopackIgnore: true*/ '/dev/shm');
+    shmFreeMib = Math.round((Number(stat.bavail) * Number(stat.bsize)) / (1024 * 1024));
+  } catch {}
+
+  let gpuPowerWatts: number | null = null;
+  let gpuVramUsedMib: number | null = null;
+  let gpuVramTotalMib: number | null = null;
+  if (!process.env.VITEST) {
+    try {
+      const { stdout } = await execFileAsync(
+        'nvidia-smi',
+        ['--query-gpu=power.draw,memory.used,memory.total', '--format=csv,noheader,nounits'],
+        { timeout: 1000 }
+      );
+      const firstLine = stdout.trim().split('\n')[0];
+      if (firstLine) {
+        const [pStr, uStr, tStr] = firstLine.split(',').map((s) => s.trim());
+        const p = Number(pStr);
+        const u = Number(uStr);
+        const t = Number(tStr);
+        if (Number.isFinite(p)) gpuPowerWatts = p;
+        if (Number.isFinite(u)) gpuVramUsedMib = u;
+        if (Number.isFinite(t)) gpuVramTotalMib = t;
+      }
+    } catch {}
+  }
+
+  cachedHostTelemetry = {
+    ...mem,
+    shmFreeMib,
+    gpuPowerWatts,
+    gpuVramUsedMib,
+    gpuVramTotalMib,
+    sampledAtMs: now,
+  };
+  cachedHostTelemetryAt = now;
+  return cachedHostTelemetry;
+}
 
 export function getVramArbiterStats(): VramArbiterStats {
   return globalVramArbiter.getStats();

@@ -11,10 +11,11 @@
  */
 
 import { validateUpstreamHttpEndpoint } from './ssrf-guard.js';
+import { normalizeEluvixPeerEndpoint } from './eluvix-peer.js';
 
 export interface EngineLoadSignal {
   upstreamId: string;
-  engineType: 'vllm' | 'sglang' | 'ollama' | 'comfyui' | 'generic';
+  engineType: 'vllm' | 'sglang' | 'ollama' | 'llamacpp' | 'comfyui' | 'eluvix' | 'generic';
   reachable: boolean;
   scrapedAtMs: number;
   queueWaiting: number;
@@ -138,6 +139,35 @@ export function parseOllamaPsResponse(payload: unknown): {
   }
 
   return { warmModels, vramUsedBytes };
+}
+
+/**
+ * Parses llama.cpp `/slots` JSON array response into busy/idle slot occupancy.
+ */
+export function parseLlamaCppSlotsResponse(payload: unknown): {
+  totalSlots: number;
+  busySlots: number;
+  queueWaiting: number;
+  kvCacheUsageRatio?: number;
+} {
+  if (!Array.isArray(payload)) {
+    return { totalSlots: 0, busySlots: 0, queueWaiting: 0 };
+  }
+  const totalSlots = payload.length;
+  let busySlots = 0;
+  for (const slot of payload) {
+    if (slot && (slot.is_processing === true || Number(slot.state) > 0)) {
+      busySlots++;
+    }
+  }
+  const kvCacheUsageRatio =
+    totalSlots > 0 ? Number((busySlots / totalSlots).toFixed(4)) : undefined;
+  return {
+    totalSlots,
+    busySlots,
+    queueWaiting: busySlots >= totalSlots && totalSlots > 0 ? 1 : 0,
+    ...(kvCacheUsageRatio !== undefined ? { kvCacheUsageRatio } : {}),
+  };
 }
 
 /**
@@ -316,6 +346,27 @@ export async function probeEngineLoadSignal(
       return signal;
     }
 
+    if (upstream.type === 'llamacpp') {
+      const res = await fetchFn(`${trimmed}/slots`, {
+        method: 'GET',
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!res.ok) return undefined;
+      const json = await res.json();
+      const parsed = parseLlamaCppSlotsResponse(json);
+      const signal: EngineLoadSignal = {
+        upstreamId: upstream.id,
+        engineType: 'llamacpp',
+        reachable: true,
+        scrapedAtMs: nowMs,
+        queueWaiting: parsed.queueWaiting,
+        queueRunning: parsed.busySlots,
+        kvCacheUsageRatio: parsed.kvCacheUsageRatio,
+      };
+      engineSignalCache.set(upstream.id, { signal, expiresAtMs: nowMs + ttlMs });
+      return signal;
+    }
+
     if (
       upstream.type === 'vllm' ||
       upstream.type === 'vllm-sr' ||
@@ -337,6 +388,25 @@ export async function probeEngineLoadSignal(
         queueWaiting: parsed.queueWaiting,
         queueRunning: parsed.queueRunning,
         kvCacheUsageRatio: parsed.kvCacheUsageRatio,
+      };
+      engineSignalCache.set(upstream.id, { signal, expiresAtMs: nowMs + ttlMs });
+      return signal;
+    }
+
+    if (upstream.type === 'eluvix') {
+      const peerBase = normalizeEluvixPeerEndpoint(upstream.endpoint);
+      const res = await fetchFn(`${peerBase.rootBase}/api/health`, {
+        method: 'GET',
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!res.ok) return undefined;
+      const signal: EngineLoadSignal = {
+        upstreamId: upstream.id,
+        engineType: 'eluvix',
+        reachable: true,
+        scrapedAtMs: nowMs,
+        queueWaiting: 0,
+        queueRunning: 0,
       };
       engineSignalCache.set(upstream.id, { signal, expiresAtMs: nowMs + ttlMs });
       return signal;

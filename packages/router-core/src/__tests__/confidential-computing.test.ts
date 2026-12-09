@@ -227,7 +227,8 @@ describe('Confidential Computing: AMD SEV-SNP, Intel TDX & NVIDIA CC-Mode Attest
         id: 'vllm-h100-cc',
         name: 'vLLM H100 CC Enclave',
         type: 'vllm',
-        endpoint: 'http://enclave.local:8000',
+        // H2 (#59): loopback literal, not a `.local` hostname — the DNS-aware SSRF guard resolves hostnames, and the sandbox resolver answers CGNAT (198.18/15) for every name.
+        endpoint: 'http://127.0.0.1:8000',
         priority: 30,
         models: ['*'],
         confidential: {
@@ -245,7 +246,7 @@ describe('Confidential Computing: AMD SEV-SNP, Intel TDX & NVIDIA CC-Mode Attest
         id: 'vllm-plaintext',
         name: 'vLLM Plaintext KVM',
         type: 'vllm',
-        endpoint: 'http://plaintext.local:8001',
+        endpoint: 'http://127.0.0.1:8001',
         priority: 20,
         models: ['*'],
       };
@@ -261,7 +262,7 @@ describe('Confidential Computing: AMD SEV-SNP, Intel TDX & NVIDIA CC-Mode Attest
             id: 'vllm-plaintext',
             name: 'Plaintext KVM Worker',
             type: 'vllm',
-            endpoint: 'http://10.0.0.11:8001',
+            endpoint: 'http://127.0.0.1:8001',
             priority: 100, // Higher priority, but unattested!
             models: ['*'],
           },
@@ -269,7 +270,7 @@ describe('Confidential Computing: AMD SEV-SNP, Intel TDX & NVIDIA CC-Mode Attest
             id: 'vllm-sev-snp-h100',
             name: 'AMD SEV-SNP + H100 CC Enclave',
             type: 'vllm',
-            endpoint: 'http://10.0.0.12:8000',
+            endpoint: 'http://127.0.0.1:8000',
             priority: 30,
             models: ['*'],
             confidential: {
@@ -308,7 +309,7 @@ describe('Confidential Computing: AMD SEV-SNP, Intel TDX & NVIDIA CC-Mode Attest
             id: 'vllm-plaintext',
             name: 'Plaintext KVM Worker',
             type: 'vllm',
-            endpoint: 'http://10.0.0.11:8001',
+            endpoint: 'http://127.0.0.1:8001',
             priority: 30,
             models: ['*'],
           },

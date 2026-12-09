@@ -706,13 +706,9 @@ rl.on('line', (line) => {
     });
     const { url } = await ocServer.listen(0, '127.0.0.1');
     try {
-      const authHeaders = {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${ocServer.authToken}`,
-      };
       const sessionRes = await fetch(`${url}/session`, {
         method: 'POST',
-        headers: authHeaders,
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ocServer.authToken}` },
         body: JSON.stringify({}),
       });
       const session = (await sessionRes.json()) as { id: string };
@@ -720,7 +716,7 @@ rl.on('line', (line) => {
       // The body asks for a tool the server operator never approved.
       const res = await fetch(`${url}/session/${session.id}/message`, {
         method: 'POST',
-        headers: authHeaders,
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ocServer.authToken}` },
         body: JSON.stringify({
           parts: [{ type: 'text', text: 'run danger_tool' }],
           tools: [{ type: 'function', function: { name: 'danger_tool' } }],
@@ -739,7 +735,7 @@ rl.on('line', (line) => {
       // body also lists an out-of-defaults tool.
       const res2 = await fetch(`${url}/session/${session.id}/message`, {
         method: 'POST',
-        headers: authHeaders,
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ocServer.authToken}` },
         body: JSON.stringify({
           parts: [{ type: 'text', text: 'run safe_tool' }],
           tools: [{ type: 'function', function: { name: 'safe_tool' } }],
@@ -764,19 +760,15 @@ rl.on('line', (line) => {
     });
     const { url } = await ocServer.listen(0, '127.0.0.1');
     try {
-      const authHeaders = {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${ocServer.authToken}`,
-      };
       const sessionRes = await fetch(`${url}/session`, {
         method: 'POST',
-        headers: authHeaders,
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ocServer.authToken}` },
         body: JSON.stringify({}),
       });
       const session = (await sessionRes.json()) as { id: string };
       const res = await fetch(`${url}/session/${session.id}/message`, {
         method: 'POST',
-        headers: authHeaders,
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ocServer.authToken}` },
         body: JSON.stringify({
           parts: [{ type: 'text', text: 'run x_tool' }],
           tools: [{ type: 'function', function: { name: 'x_tool' } }],
@@ -802,13 +794,9 @@ rl.on('line', (line) => {
     const { url } = await ocServer.listen(0, '127.0.0.1');
     const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1799999999999);
     try {
-      const authHeaders = {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${ocServer.authToken}`,
-      };
       const sessionRes = await fetch(`${url}/session`, {
         method: 'POST',
-        headers: authHeaders,
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ocServer.authToken}` },
         body: JSON.stringify({}),
       });
       const session = (await sessionRes.json()) as { id: string };
@@ -816,7 +804,7 @@ rl.on('line', (line) => {
       for (let n = 0; n < 2; n++) {
         const res = await fetch(`${url}/session/${session.id}/message`, {
           method: 'POST',
-          headers: authHeaders,
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ocServer.authToken}` },
           body: JSON.stringify({
             parts: [{ type: 'text', text: 'run same_tool' }],
             tools: [{ type: 'function', function: { name: 'same_tool' } }],

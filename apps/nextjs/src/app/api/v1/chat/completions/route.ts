@@ -230,11 +230,13 @@ export async function POST(req: Request) {
       hasCacheControlNoStore(req.headers.get('cache-control'));
     const skipMemory = isTruthyHeader(req.headers.get('x-eluvix-skip-memory'));
 
+    const peerChain = req.headers.get('x-eluvix-peer-chain');
     // Use the core routing logic
     const response = await router.routeChatCompletion(body, {
       signal: req.signal,
       scope,
       hops: effectiveHops,
+      peerChain,
       paperclip,
       bypassCache,
       skipMemory,

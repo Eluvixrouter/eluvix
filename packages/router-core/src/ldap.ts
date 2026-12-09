@@ -91,9 +91,9 @@ export function resolveLdapConfig(override?: Partial<LdapAuthConfig>, appName = 
   const bindingFile =
     process.env.ELUVIX_LDAP_BINDING_FILE ||
     '/etc/axonwall/ldap-plugins/eluvix.json';
-  if (fs.existsSync(bindingFile)) {
+  if (fs.existsSync(/*turbopackIgnore: true*/ bindingFile)) {
     try {
-      const bindingRaw = fs.readFileSync(bindingFile, 'utf8');
+      const bindingRaw = fs.readFileSync(/*turbopackIgnore: true*/ bindingFile, 'utf8');
       const binding = JSON.parse(bindingRaw);
       if (binding && typeof binding === 'object') {
         resolved.enabled = binding.enabled !== false;
@@ -118,9 +118,9 @@ export function resolveLdapConfig(override?: Partial<LdapAuthConfig>, appName = 
 
   // 2. Check ELUVIX_CONFIG or /etc/axonwall/eluvix/eluvix.json
   const eluvixConfigFile = process.env.ELUVIX_CONFIG || '/etc/axonwall/eluvix/eluvix.json';
-  if (fs.existsSync(eluvixConfigFile)) {
+  if (fs.existsSync(/*turbopackIgnore: true*/ eluvixConfigFile)) {
     try {
-      const eluvixConfigRaw = fs.readFileSync(eluvixConfigFile, 'utf8');
+      const eluvixConfigRaw = fs.readFileSync(/*turbopackIgnore: true*/ eluvixConfigFile, 'utf8');
       const eluvixConfig = JSON.parse(eluvixConfigRaw);
       const ldapBlock = eluvixConfig?.auth?.ldap;
       if (ldapBlock && typeof ldapBlock === 'object') {

@@ -58,11 +58,11 @@ External AI IDEs and agents can connect to Eluvix over two transports (negotiati
 | `switchyard_explain_route` | Dry-runs Switchyard routing with Paperclip priority and sensitivity signals. |
 | `switchyard_recommend_assignee` | Ranks candidate agents by capability fit, cost, latency, load, and sensitivity. |
 
-Eluvix also serves 3 read-only MCP resources: `eluvix://topology/upstreams` (`apiKey` fields redacted), `eluvix://telemetry/vram-arbiter`, and `eluvix://telemetry/bandit-arms`.
+Eluvix also serves 6 read-only MCP resources (`eluvix://topology/upstreams` with `apiKey` fields redacted, `eluvix://telemetry/vram-arbiter`, `eluvix://telemetry/bandit-arms`, `eluvix://telemetry/cluster`, `eluvix://observability/spend`, and `eluvix://config/topology`) plus the `eluvix://route-explain/{prompt}` template via `resources/templates/list`.
 
 #### Google Antigravity Plugin (`plugins/eluvix`)
 
-Eluvix ships an installable plugin bundle in `plugins/eluvix/` (`plugin.json`, `mcp_config.json`, portable `scripts/eluvix-mcp-launcher.mjs`, and `skills/eluvix/SKILL.md`):
+Eluvix ships an installable plugin bundle in `plugins/eluvix/` (`plugin.json`, `mcp_config.json`, portable `scripts/eluvix-mcp-launcher.mjs`, and the progressive-disclosure `skills/eluvix/SKILL.md` + `references/` playbooks):
 
 ```bash
 pnpm --filter @eluvix/router-core build

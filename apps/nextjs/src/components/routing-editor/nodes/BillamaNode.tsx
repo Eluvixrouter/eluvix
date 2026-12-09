@@ -4,6 +4,9 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Handle, Position, useReactFlow } from '@xyflow/react';
 
 const BILLAMA_DEFAULT_MODELS = [
+  'mom-v1-blend',
+  'mom-v1-vault',
+  'agent-auto',
   'llama-3.3-70b',
   'deepseek-r1',
   'qwen-2.5-72b',
@@ -260,7 +263,7 @@ export default function BillamaNode({ id, data }: { id: string; data: any }) {
           type="password"
           value={apiKey}
           onChange={handleApiKeyChange}
-          placeholder="sk-bl-... (or system env)"
+          placeholder="blm_live_... (or system env)"
           className="nodrag w-full bg-gray-950 border border-gray-700 text-white rounded-sm px-2 py-1 text-xs focus:outline-hidden focus:border-blue-400 font-mono"
         />
       </div>

@@ -1,5 +1,9 @@
 import type { UpstreamConfig } from './index.js';
 import { isDedicatedAudioUpstreamType } from './audio.js';
+import {
+  isPrivateLanOrTailscaleHost,
+  normalizeSha256Fingerprint,
+} from './eluvix-peer.js';
 
 /**
  * Whether an endpoint points at a cloud instance metadata service (IMDS).
@@ -47,12 +51,7 @@ export function isCloudMetadataEndpoint(endpoint: string): boolean {
  * below, so the two cannot drift apart again.
  */
 function isLoopbackOrLanHostname(host: string): boolean {
-  if (host === 'localhost' || host === '127.0.0.1' || host === '::1') return true;
-  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
-  if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
-  if (/^172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
-  if (host.endsWith('.local') || host.endsWith('.lan') || host.endsWith('.home')) return true;
-  return false;
+  return isPrivateLanOrTailscaleHost(host);
 }
 
 /**
@@ -79,6 +78,24 @@ export function isLocalUpstream(upstream: UpstreamConfig): boolean {
   if (!upstream) return false;
   if (isCloudMetadataEndpoint(upstream.endpoint || '')) return false;
   if (upstream.type === 'antigravity') return false;
+  if (upstream.type === 'eluvix') {
+    if (upstream.eluvixPeer?.sovereignLocal === false) {
+      return false;
+    }
+    if (isLoopbackOrLanEndpoint(upstream.endpoint || '')) {
+      return true;
+    }
+    // An external hostname/IP is treated as sovereign operator-owned hardware only when
+    // explicitly pinned via SHA-256 certificate fingerprint or custom CA PEM.
+    if (
+      upstream.eluvixPeer?.sovereignLocal === true &&
+      (Boolean(normalizeSha256Fingerprint(upstream.eluvixPeer.tlsFingerprintSha256)) ||
+        Boolean(upstream.eluvixPeer.caCertPem?.trim()))
+    ) {
+      return true;
+    }
+    return false;
+  }
   if (upstream.type === 'harness' && upstream.harness?.providerIsLocal !== undefined) {
     // L6: `providerIsLocal` is advisory, not decisive, for HTTP(S)
     // harness endpoints — a config boolean must not be able to declare
@@ -154,7 +171,10 @@ export function getEffectiveCostPer1kTokens(upstream: UpstreamConfig): number {
   }
   if (
     !isLocalUpstream(upstream) &&
-    (upstream.type === 'openai-compatible' || upstream.type === 'billama' || upstream.type === 'anthropic')
+    (upstream.type === 'openai-compatible' ||
+      upstream.type === 'billama' ||
+      upstream.type === 'anthropic' ||
+      upstream.type === 'eluvix')
   ) {
     return 0.005;
   }
@@ -217,6 +237,9 @@ export function isVisionCapableUpstream(upstream: UpstreamConfig): boolean {
     upstream.type === 'antigravity' ||
     upstream.type === 'billama'
   ) {
+    return true;
+  }
+  if (upstream.type === 'eluvix' && upstream.models?.includes('*')) {
     return true;
   }
   return (

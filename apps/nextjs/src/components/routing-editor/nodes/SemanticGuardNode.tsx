@@ -9,6 +9,11 @@ export default function SemanticGuardNode({ id, data }: { id: string; data: any 
   const [encoder, setEncoder] = useState(data?.encoder || 'deberta-v3-injection');
   const [similarityThreshold, setSimilarityThreshold] = useState(data?.threshold ?? 0.82);
   const [action, setAction] = useState(data?.enforcementAction || data?.action || 'block');
+  const [neuralEnabled, setNeuralEnabled] = useState<boolean>(Boolean(data?.neuralClassifier?.enabled));
+  const [neuralUpstreamId, setNeuralUpstreamId] = useState<string>(data?.neuralClassifier?.upstreamId || '');
+  const [neuralModel, setNeuralModel] = useState<string>(data?.neuralClassifier?.model || 'Qwen/Qwen3Guard-Gen-4B');
+  const [neuralFailClosed, setNeuralFailClosed] = useState<boolean>(Boolean(data?.neuralClassifier?.failClosed));
+  const [neuralCheckOutput, setNeuralCheckOutput] = useState<boolean>(Boolean(data?.neuralClassifier?.checkOutput));
 
   // Keep local editable state in sync when the node data reference changes
   // (layout load, undo/redo, decompile). Adjusting state during render is the
@@ -22,6 +27,13 @@ export default function SemanticGuardNode({ id, data }: { id: string; data: any 
       if (data?.encoder !== undefined) setEncoder(data.encoder);
       if (data?.threshold !== undefined) setSimilarityThreshold(data.threshold);
       if (data?.enforcementAction !== undefined || data?.action !== undefined) setAction(data.enforcementAction || data.action);
+      if (data?.neuralClassifier !== undefined) {
+        setNeuralEnabled(Boolean(data.neuralClassifier?.enabled));
+        setNeuralUpstreamId(data.neuralClassifier?.upstreamId || '');
+        setNeuralModel(data.neuralClassifier?.model || 'Qwen/Qwen3Guard-Gen-4B');
+        setNeuralFailClosed(Boolean(data.neuralClassifier?.failClosed));
+        setNeuralCheckOutput(Boolean(data.neuralClassifier?.checkOutput));
+      }
     }
   }
 
@@ -188,6 +200,123 @@ export default function SemanticGuardNode({ id, data }: { id: string; data: any 
             <span>🎯</span>
             <span>Act: {action}</span>
           </div>
+        </div>
+
+        {/* Neural Classifier Sidecar (Qwen3Guard / Llama-Guard) */}
+        <div className="pt-2 border-t border-gray-800 space-y-1.5">
+          <label className="flex items-center justify-between text-[11px] text-gray-300 cursor-pointer">
+            <span className="font-semibold text-orange-300">Neural Classifier Sidecar</span>
+            <input
+              type="checkbox"
+              className="nodrag accent-orange-500 w-3.5 h-3.5 cursor-pointer"
+              checked={neuralEnabled}
+              onChange={(e) => {
+                const enabled = e.target.checked;
+                setNeuralEnabled(enabled);
+                syncData({
+                  neuralClassifier: {
+                    enabled,
+                    upstreamId: neuralUpstreamId,
+                    model: neuralModel,
+                    failClosed: neuralFailClosed,
+                    checkOutput: neuralCheckOutput,
+                  },
+                });
+              }}
+            />
+          </label>
+          {neuralEnabled && (
+            <div className="space-y-1.5 bg-gray-950 p-2 rounded-sm border border-gray-800">
+              <div>
+                <label className="block text-[9px] text-gray-400">Sidecar Upstream ID</label>
+                <input
+                  type="text"
+                  className="nodrag w-full bg-gray-900 border border-gray-700 rounded-sm px-1.5 py-0.5 text-[10px] font-mono text-gray-100"
+                  placeholder="vllm-guard-4b"
+                  value={neuralUpstreamId}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setNeuralUpstreamId(val);
+                    syncData({
+                      neuralClassifier: {
+                        enabled: true,
+                        upstreamId: val,
+                        model: neuralModel,
+                        failClosed: neuralFailClosed,
+                        checkOutput: neuralCheckOutput,
+                      },
+                    });
+                  }}
+                />
+              </div>
+              <div>
+                <label className="block text-[9px] text-gray-400">Classifier Model</label>
+                <input
+                  type="text"
+                  className="nodrag w-full bg-gray-900 border border-gray-700 rounded-sm px-1.5 py-0.5 text-[10px] font-mono text-gray-100"
+                  placeholder="Qwen/Qwen3Guard-Gen-4B"
+                  value={neuralModel}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setNeuralModel(val);
+                    syncData({
+                      neuralClassifier: {
+                        enabled: true,
+                        upstreamId: neuralUpstreamId,
+                        model: val,
+                        failClosed: neuralFailClosed,
+                        checkOutput: neuralCheckOutput,
+                      },
+                    });
+                  }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[9px] text-gray-300 pt-0.5">
+                <label className="flex items-center gap-1 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="nodrag accent-red-500 w-3 h-3"
+                    checked={neuralFailClosed}
+                    onChange={(e) => {
+                      const failClosed = e.target.checked;
+                      setNeuralFailClosed(failClosed);
+                      syncData({
+                        neuralClassifier: {
+                          enabled: true,
+                          upstreamId: neuralUpstreamId,
+                          model: neuralModel,
+                          failClosed,
+                          checkOutput: neuralCheckOutput,
+                        },
+                      });
+                    }}
+                  />
+                  <span>Fail-Closed</span>
+                </label>
+                <label className="flex items-center gap-1 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="nodrag accent-orange-500 w-3 h-3"
+                    checked={neuralCheckOutput}
+                    onChange={(e) => {
+                      const checkOutput = e.target.checked;
+                      setNeuralCheckOutput(checkOutput);
+                      syncData({
+                        neuralClassifier: {
+                          enabled: true,
+                          upstreamId: neuralUpstreamId,
+                          model: neuralModel,
+                          failClosed: neuralFailClosed,
+                          checkOutput,
+                        },
+                      });
+                    }}
+                  />
+                  <span>Check Output</span>
+                </label>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

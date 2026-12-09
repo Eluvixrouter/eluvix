@@ -8,6 +8,10 @@ function upstreamToNodeType(u: UpstreamConfig): string {
       return 'lemonadeNode';
     case 'ollama':
       return 'ollamaNode';
+    case 'llamacpp':
+      return 'llamacppNode';
+    case 'eluvix':
+      return 'eluvixPeerNode';
     case 'ramalama':
       return 'ramalamaNode';
     case 'comfyui':
@@ -110,6 +114,9 @@ export function decompileConfigToGraph(config: RouterConfig): {
           obfuscation: true,
         },
         bannedPhrases: config.promptGuard.bannedPhrases || [],
+        ...(config.promptGuard.neuralClassifier?.enabled
+          ? { neuralClassifier: config.promptGuard.neuralClassifier }
+          : {}),
       },
     });
     edges.push({
@@ -144,6 +151,35 @@ export function decompileConfigToGraph(config: RouterConfig): {
     prevPipelineNodeId = scId;
   }
 
+  if (config.ztAgent?.enabled) {
+    const ztId = 'ztagent-1';
+    nodes.push({
+      id: ztId,
+      type: 'ztAgentNode',
+      position: { x: 600, y: 520 },
+      data: {
+        enabled: true,
+        mode: config.ztAgent.mode || 'enforced',
+        signatureScan: config.ztAgent.signatureScan !== false,
+        scanToolOutputs: config.ztAgent.scanToolOutputs !== false,
+        containment: config.ztAgent.containment || {
+          enabled: true,
+          maxBlocksPer24h: 3,
+          autoContainOnCritical: true,
+        },
+        ...(config.ztAgent.opa ? { opa: config.ztAgent.opa } : {}),
+        ...(config.ztAgent.sidecar ? { sidecar: config.ztAgent.sidecar } : {}),
+      },
+    });
+    edges.push({
+      id: `e-${prevPipelineNodeId}-${ztId}`,
+      source: prevPipelineNodeId,
+      target: ztId,
+      animated: true,
+    });
+    prevPipelineNodeId = ztId;
+  }
+
   // 3. Column 2: Switchyard Balancer Node
   const swId = 'switchyard-1';
   const swCfg = config.switchyard || {};
@@ -176,6 +212,7 @@ export function decompileConfigToGraph(config: RouterConfig): {
       codeEscalation: swCfg.codeEscalation !== false,
       maxCostPerRequest: swCfg.maxCostPerRequest ?? 0.05,
       ...(swCfg.mediaIntentRouting !== undefined ? { mediaIntentRouting: swCfg.mediaIntentRouting } : {}),
+      ...(swCfg.ettcRouting === true ? { ettcRouting: true } : {}),
       ...(typeof swCfg.maxDailySpendUsd === 'number' && swCfg.maxDailySpendUsd > 0
         ? {
             maxDailySpendUsd: swCfg.maxDailySpendUsd,
@@ -235,6 +272,9 @@ export function decompileConfigToGraph(config: RouterConfig): {
       ...(u.audio ? { audio: { ...u.audio } } : {}),
       ...(u.vllmRecipe ? { vllmRecipe: { ...u.vllmRecipe } } : {}),
       ...(u.vllmOffload ? { vllmOffload: JSON.parse(JSON.stringify(u.vllmOffload)) } : {}),
+      ...(u.llamacpp ? { llamacpp: { ...u.llamacpp } } : {}),
+      ...(u.eluvixPeer ? { eluvixPeer: JSON.parse(JSON.stringify(u.eluvixPeer)) } : {}),
+      ...(u.apiKey ? { apiKey: u.apiKey } : {}),
     };
 
     if (nodeType === 'antigravityNode' && u.antigravity) {

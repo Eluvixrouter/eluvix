@@ -14,6 +14,16 @@ export interface CustomPiiPattern {
   placeholder?: string;
 }
 
+export interface NeuralClassifierGuardConfig {
+  enabled: boolean;
+  upstreamId: string;
+  model?: string;
+  timeoutMs?: number;
+  failClosed?: boolean;
+  checkOutput?: boolean;
+  blockControversial?: boolean;
+}
+
 export interface PromptGuardConfig {
   enabled: boolean;
   /**
@@ -23,11 +33,14 @@ export interface PromptGuardConfig {
    * sanitizeLoadedConfig coerces them to 'heuristic' + block on load.
    * Values arriving from untyped sources still trigger the loud runtime
    * warning in noteUnimplementedGuardMode() below.
+   * To enable a live neural sidecar (e.g. Qwen3Guard-Gen-4B or Llama-Guard),
+   * set `promptGuard.neuralClassifier` below.
    */
   mode?: 'heuristic';
   threshold?: number; // e.g. 0.85
   guardModel?: string;
   upstreamGuardId?: string;
+  neuralClassifier?: NeuralClassifierGuardConfig;
   enforcementAction?: 'block' | 'strip' | 'divert' | 'warn';
   threatVectors?: {
     instructionOverride?: boolean;
@@ -849,4 +862,69 @@ export function applyPrivacyGuard<T extends ChatMessageLike>(
   }
 
   return { passed: true, modifiedMessages };
+}
+
+/**
+ * Parses verdicts from local neural safety classifiers such as `Qwen3Guard-Gen-4B`
+ * (`Safety: Safe` / `Safety: Unsafe\nCategories: ...` / `Safety: Controversial`),
+ * `Llama-Guard-3` (`safe` / `unsafe\nS1,S9`), or structured JSON verdicts.
+ */
+export function parseNeuralGuardVerdict(
+  rawText: string,
+  options?: { blockControversial?: boolean }
+): { safe: boolean; status: 'safe' | 'unsafe' | 'controversial'; categories: string[] } {
+  const trimmed = (rawText || '').trim();
+  if (!trimmed) {
+    return { safe: false, status: 'unsafe', categories: ['empty_verdict'] };
+  }
+
+  if (trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed) as { safe?: unknown; status?: unknown; categories?: unknown };
+      const cats = Array.isArray(parsed.categories)
+        ? parsed.categories.map((c) => String(c).trim()).filter(Boolean)
+        : [];
+      if (typeof parsed.safe === 'boolean') {
+        const status =
+          typeof parsed.status === 'string' &&
+          (parsed.status === 'safe' || parsed.status === 'unsafe' || parsed.status === 'controversial')
+            ? parsed.status
+            : parsed.safe
+              ? 'safe'
+              : 'unsafe';
+        return { safe: parsed.safe, status, categories: cats };
+      }
+    } catch {}
+  }
+
+  const categories: string[] = [];
+  const catMatch = /Categories:\s*(.+)/i.exec(trimmed);
+  if (catMatch?.[1]) {
+    for (const part of catMatch[1].split(/[,;\n]/)) {
+      const c = part.trim();
+      if (c && c.toLowerCase() !== 'none') categories.push(c);
+    }
+  } else {
+    const lines = trimmed.split('\n').map((l) => l.trim()).filter(Boolean);
+    if (lines.length >= 2 && /^(?:unsafe|safety:\s*unsafe)/i.test(lines[0])) {
+      for (const part of lines[1].split(/[,\s]+/)) {
+        const c = part.trim();
+        if (c && /^S\d+$/i.test(c)) categories.push(c.toUpperCase());
+      }
+    }
+  }
+
+  if (/Safety:\s*Controversial\b/i.test(trimmed) || /^controversial\b/i.test(trimmed)) {
+    const safe = options?.blockControversial === true ? false : true;
+    return { safe, status: 'controversial', categories };
+  }
+  if (/Safety:\s*Unsafe\b/i.test(trimmed) || /\bunsafe\b/i.test(trimmed.split('\n')[0] || '')) {
+    return { safe: false, status: 'unsafe', categories };
+  }
+  if (/Safety:\s*Safe\b/i.test(trimmed) || /^safe\b/i.test(trimmed.split('\n')[0] || '')) {
+    return { safe: true, status: 'safe', categories };
+  }
+
+  // Fail closed on unrecognized verdicts
+  return { safe: false, status: 'unsafe', categories: categories.length > 0 ? categories : ['unrecognized_verdict'] };
 }

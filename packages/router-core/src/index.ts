@@ -152,6 +152,11 @@ export interface SwitchyardConfig {
    */
   kvPrefixAffinity?: boolean;
   /**
+   * ETTC (Estimated Time-to-Completion) aware routing factoring TTFT, decode tok/s,
+   * and per-upstream `<think>` reasoning-token amplification.
+   */
+  ettcRouting?: boolean;
+  /**
    * Zero-Trust Confidential Computing policy (AMD SEV-SNP / Intel TDX + NVIDIA H100 CC / B200 TEE-I/O).
    */
   confidentialPolicy?: ConfidentialPolicy;
@@ -258,6 +263,7 @@ export interface RouterConfig {
   promptGuard?: PromptGuardConfig & { action?: 'block' | 'strip' | 'divert' | 'warn' };
   privacyGuard?: PrivacyGuardConfig;
   outputGuard?: OutputGuardConfig;
+  ztAgent?: ZtAgentConfig;
   observability?: ObservabilityExporterConfig;
   memory?: MemoryConfig;
   knowledge?: KnowledgeBaseConfig;
@@ -272,6 +278,8 @@ export interface RouterConfig {
   integrations?: {
     paperclip?: PaperclipIntegrationConfig;
   };
+  /** Optional explicit federation instance identifier used in `x-eluvix-peer-chain` cycle checks. */
+  instanceId?: string;
 }
 
 export * from './paths.js';
@@ -321,6 +329,12 @@ export * from './batches.js';
 export * from './rerank.js';
 export * from './prompt-registry.js';
 export * from './webhooks.js';
+export * from './ztagent.js';
+import {
+  evaluateZtAgentGate,
+  type ZtAgentConfig,
+  type ZtAgentEvaluationResult,
+} from './ztagent.js';
 export * from './vllm-recipes.js';
 import type { VllmRecipeConfig } from './vllm-recipes.js';
 export * from './vllm-offload.js';
@@ -349,7 +363,10 @@ import {
   type OtelChildSpanInput,
   OtlpTraceExporter,
 } from './otel-exporter.js';
-import { validateUpstreamHttpEndpoint } from './ssrf-guard.js';
+import {
+  validateUpstreamHttpEndpoint,
+  validateUpstreamHttpEndpointLexical,
+} from './ssrf-guard.js';
 import { globalVramArbiter, type VramArbiterConfig } from './vram-arbiter.js';
 import {
   evaluateDraftQuality,
@@ -407,7 +424,35 @@ import {
   tryResolveCliExecutable,
   ANTIGRAVITY_CLI_BINARIES
 } from './cli-exec.js';
+export {
+  fetchWithPinnedDnsAndRedirects,
+  probeEndpointTlsFingerprint,
+  SsrfBlockedError,
+  TlsPinMismatchError,
+  type PeerTlsOptions,
+  type ProbedTlsCertificateInfo,
+  type PinnedFetchOptions,
+} from './pinned-fetch.js';
+export * from './safetensors-inspector.js';
+export * from './ettc.js';
+export * from './prefix-radix.js';
+export * from './llamacpp.js';
+export * from './eluvix-peer.js';
+import type { LlamaCppConfig } from './llamacpp.js';
+import {
+  type EluvixPeerConfig,
+  buildEluvixPeerAuthHeaders,
+  checkEluvixPeerChainLoop,
+  normalizeEluvixPeerEndpoint,
+} from './eluvix-peer.js';
+import { fetchWithPinnedDnsAndRedirects } from './pinned-fetch.js';
 import { fetchWithSafeRedirects, readCappedText } from './fetch-policy.js';
+import {
+  recordUpstreamEttcSample,
+  estimateUpstreamEttcMs,
+  normalizeReasoningControlsForUpstream,
+} from './ettc.js';
+import { PrefixRadixTree, chunkMessagesToBlockHashes } from './prefix-radix.js';
 import * as dbModule from './db.js';
 
 function logRequest(...args: Parameters<typeof dbModule.logRequest>) {
@@ -488,7 +533,14 @@ function recordBanditArmOutcome(params: Parameters<typeof dbModule.recordBanditA
     // Tolerate partial ../db.js mocks in unit tests
   }
 }
-import { validateChatPrompt, applyPrivacyGuard, stripPromptThreats, scanResponseContent } from './guard.js';
+import {
+  validateChatPrompt,
+  applyPrivacyGuard,
+  stripPromptThreats,
+  scanResponseContent,
+  parseNeuralGuardVerdict,
+  type NeuralClassifierGuardConfig,
+} from './guard.js';
 import { clampTemperature, clampMaxTokens } from './sampling.js';
 import {
   type ContextProvider,
@@ -540,7 +592,9 @@ export interface RouteTraceStep {
     | 'prefill-isolation'
     | 'kv-prefix-affinity'
     | 'speculative-cascade'
-    | 'ranking';
+    | 'ettc-ranking'
+    | 'ranking'
+    | 'zero-trust-ztagent';
   detail: string;
   /** Upstream ids surviving this stage, when the stage filters. */
   kept?: string[];
@@ -579,12 +633,14 @@ export interface RouteExplanation {
 export type UpstreamType = 
   | 'openai-compatible'
   | 'billama'
+  | 'eluvix'
   | 'anthropic'
   | 'vllm-sr'
   | 'vllm'
   | 'sglang'
   | 'switchyard'
   | 'ollama'
+  | 'llamacpp'
   | 'lemonade'
   | 'ramalama'
   | 'comfyui'
@@ -684,6 +740,8 @@ export interface UpstreamConfig {
   audio?: AudioVoiceConfig;
   vllmRecipe?: VllmRecipeConfig;
   vllmOffload?: VllmOffloadConfig;
+  llamacpp?: LlamaCppConfig;
+  eluvixPeer?: EluvixPeerConfig;
   supportsStructuredOutputs?: boolean;
 }
 
@@ -844,6 +902,8 @@ export interface ChatRequest {
   frequency_penalty?: number;
   max_tokens?: number;
   max_completion_tokens?: number;
+  reasoning_effort?: string;
+  thinking?: { type?: string; budget_tokens?: number };
   confidentialPolicy?: ConfidentialPolicy;
   quantizationPolicy?: QuantizationPolicy;
   fabricPolicy?: FabricRoutingPolicy;
@@ -889,11 +949,13 @@ function stableStringify(value: any): string {
 export class Eluvix {
   private config: RouterConfig;
   private deps?: RouterDeps;
+  private instanceId: string;
   private roundRobinIndex: number = 0;
   private responseCache: Map<string, { response: any; timestamp: number; lastUserQuery?: string }> = new Map();
   private requestCounts: Map<string, { count: number; resetTime: number }> = new Map();
   private contextProvider: ContextProvider | null = null;
   private kvPrefixAffinityMap: Map<string, { upstreamId: string; timestamp: number }> = new Map();
+  private prefixRadix = new PrefixRadixTree();
   private otelExporter: OtlpTraceExporter;
 
   /** Bounded prefix affinity lookup for KV cache reuse (30-min TTL). */
@@ -914,6 +976,86 @@ export class Eluvix {
       if (oldest !== undefined) this.kvPrefixAffinityMap.delete(oldest);
     }
     this.kvPrefixAffinityMap.set(prefixHash, { upstreamId, timestamp: Date.now() });
+  }
+
+  /**
+   * Classify messages against an external neural safety sidecar upstream (e.g.
+   * Qwen3Guard-Gen-4B or Llama-Guard) over internal OpenAI chat completions.
+   */
+  private async runNeuralGuardSidecar(
+    messages: Array<{ role: string; content: unknown }>,
+    ncConfig: NeuralClassifierGuardConfig,
+    hops: number
+  ): Promise<{ safe: boolean; status: string; categories: string[]; headerValue: string }> {
+    const sidecarUpstream = (this.config.upstreams || []).find((u) => u.id === ncConfig.upstreamId);
+    if (!sidecarUpstream?.endpoint) {
+      return ncConfig.failClosed
+        ? { safe: false, status: 'unsafe', categories: ['sidecar_missing'], headerValue: 'error-closed' }
+        : { safe: true, status: 'safe', categories: [], headerValue: 'error-open' };
+    }
+    const base = sidecarUpstream.endpoint.trim().replace(/\/+$/, '');
+    const url = base.endsWith('/v1') ? `${base}/chat/completions` : `${base}/v1/chat/completions`;
+    const endpointCheck = await validateUpstreamHttpEndpoint(url, { allowLoopbackAndLan: true });
+    if (!endpointCheck.ok) {
+      return ncConfig.failClosed
+        ? { safe: false, status: 'unsafe', categories: ['sidecar_ssrf_blocked'], headerValue: 'error-closed' }
+        : { safe: true, status: 'safe', categories: [], headerValue: 'error-open' };
+    }
+
+    const reqHeaders: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'x-eluvix-hops': String(hops + 1),
+    };
+    if (sidecarUpstream.apiKey) {
+      reqHeaders['Authorization'] = `Bearer ${sidecarUpstream.apiKey}`;
+    }
+
+    const timeoutMs = Math.max(100, Math.min(30_000, Number(ncConfig.timeoutMs) || 1200));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const init = {
+        method: 'POST',
+        headers: reqHeaders,
+        body: JSON.stringify({
+          model: ncConfig.model || sidecarUpstream.models?.[0] || 'Qwen/Qwen3Guard-Gen-4B',
+          messages,
+          temperature: 0,
+          max_tokens: 128,
+        }),
+        signal: controller.signal,
+      };
+      const res = this.deps?.fetch
+        ? await this.deps.fetch(url, init)
+        : await fetchWithPinnedDnsAndRedirects(
+            url,
+            { ...init, allowLoopbackAndLan: true },
+            timeoutMs
+          );
+      clearTimeout(timer);
+      if (!res.ok) {
+        return ncConfig.failClosed
+          ? { safe: false, status: 'unsafe', categories: [`http_${res.status}`], headerValue: 'error-closed' }
+          : { safe: true, status: 'safe', categories: [], headerValue: 'error-open' };
+      }
+      const data = (await res.json()) as any;
+      const content = String(data?.choices?.[0]?.message?.content ?? '');
+      const verdict = parseNeuralGuardVerdict(content, {
+        blockControversial: ncConfig.blockControversial,
+      });
+      return {
+        safe: verdict.safe,
+        status: verdict.status,
+        categories: verdict.categories,
+        headerValue: verdict.safe ? verdict.status : 'blocked',
+      };
+    } catch {
+      clearTimeout(timer);
+      return ncConfig.failClosed
+        ? { safe: false, status: 'unsafe', categories: ['sidecar_timeout'], headerValue: 'error-closed' }
+        : { safe: true, status: 'safe', categories: [], headerValue: 'error-open' };
+    }
   }
 
   /** Insert into the response cache, evicting oldest entries past the cap. */
@@ -948,6 +1090,11 @@ export class Eluvix {
   constructor(config: RouterConfig, deps?: RouterDeps) {
     liveRouterInstances.add(new WeakRef(this));
     this.deps = deps;
+    const rawInstanceId = (config.instanceId || process.env.ELUVIX_INSTANCE_ID || '').trim();
+    this.instanceId =
+      rawInstanceId && /^[A-Za-z0-9._:-]{1,96}$/.test(rawInstanceId)
+        ? rawInstanceId
+        : `elx-${crypto.randomUUID().slice(0, 12)}`;
     this.config = {
       ...config,
       upstreams: [...(config.upstreams || [])].sort((a, b) => b.priority - a.priority)
@@ -1009,6 +1156,10 @@ export class Eluvix {
 
   public getOtelExporter(): OtlpTraceExporter {
     return this.otelExporter;
+  }
+
+  public getInstanceId(): string {
+    return this.instanceId;
   }
 
   public async flushTraces(): Promise<{ sent: number; ok: boolean; error?: string }> {
@@ -1121,6 +1272,7 @@ export class Eluvix {
       signal?: AbortSignal;
       scope?: Partial<RequestScope>;
       hops?: number;
+      peerChain?: string | null;
       paperclip?: PaperclipRequestContext;
       silent?: boolean;
       /**
@@ -1150,6 +1302,16 @@ export class Eluvix {
       loopErr.statusCode = 429;
       loopErr.code = 'agent_recursion_limit_exceeded';
       throw loopErr;
+    }
+    const peerLoopCheck = checkEluvixPeerChainLoop(options?.peerChain, this.instanceId);
+    if (!peerLoopCheck.ok) {
+      const peerErr = new Error(peerLoopCheck.reason) as Error & {
+        statusCode?: number;
+        code?: string;
+      };
+      peerErr.statusCode = 429;
+      peerErr.code = 'peer_routing_cycle_detected';
+      throw peerErr;
     }
 
     const scope: RequestScope = {
@@ -1203,6 +1365,41 @@ export class Eluvix {
       else (effectiveRequest as any).max_completion_tokens = clamped;
     }
 
+    // 0. ZTAgent Zero-Trust Pre-Execution Gate (Containment Blocklist + Signatures + OPA)
+    let ztAgentResult: ZtAgentEvaluationResult | null = null;
+    if (this.config.ztAgent?.enabled) {
+      ztAgentResult = await evaluateZtAgentGate({
+        config: this.config.ztAgent,
+        subject: scope.userId,
+        role: scope.agentId ? 'agent' : 'operator',
+        model: effectiveRequest.model,
+        messages: effectiveRequest.messages,
+        tools: (effectiveRequest as any).tools,
+        hops,
+      });
+      if (!ztAgentResult.allowed) {
+        return new Response(
+          JSON.stringify({
+            error: {
+              message: `Request denied by ZTAgent Zero-Trust Gate (${ztAgentResult.decision}): ${ztAgentResult.reason || 'policy violation'}`,
+              type: 'ztagent_security_denied',
+              code: ztAgentResult.contained ? 'identity_contained' : 'ztagent_policy_denied',
+              ...(ztAgentResult.eventId ? { param: ztAgentResult.eventId } : {}),
+            },
+          }),
+          {
+            status: 403,
+            headers: {
+              'Content-Type': 'application/json',
+              'x-eluvix-ztagent-mode': ztAgentResult.mode,
+              'x-eluvix-ztagent-decision': ztAgentResult.decision,
+              'x-eluvix-ztagent-contained': String(ztAgentResult.contained),
+            },
+          }
+        );
+      }
+    }
+
     // 0a. Privacy Guard Check (PII Detection & Anonymization)
     if (this.config.privacyGuard?.enabled && request.messages) {
       const privacyResult = applyPrivacyGuard(request.messages, {
@@ -1240,6 +1437,7 @@ export class Eluvix {
     }
 
     // 0b. Pre-Flight Prompt Injection Guard Check
+    let neuralGuardHeader: string | null = null;
     if (this.config.promptGuard?.enabled && effectiveRequest.messages) {
       const guardResult = validateChatPrompt(effectiveRequest.messages, this.config.promptGuard);
       if (!guardResult.passed) {
@@ -1311,6 +1509,45 @@ export class Eluvix {
               headers: { 'Content-Type': 'application/json' }
             }
           );
+        }
+      }
+
+      if (
+        this.config.promptGuard.neuralClassifier?.enabled &&
+        hops === 0 &&
+        effectiveRequest.messages
+      ) {
+        const ncCfg = this.config.promptGuard.neuralClassifier;
+        const ncVerdict = await this.runNeuralGuardSidecar(
+          effectiveRequest.messages as Array<{ role: string; content: unknown }>,
+          ncCfg,
+          hops
+        );
+        neuralGuardHeader = ncVerdict.headerValue;
+        if (!ncVerdict.safe) {
+          const action =
+            this.config.promptGuard.enforcementAction || (this.config.promptGuard as any).action || 'block';
+          if (action === 'warn') {
+            neuralGuardHeader = 'warn';
+          } else {
+            return new Response(
+              JSON.stringify({
+                error: {
+                  message: `Request blocked by Eluvix Neural Guard (${ncVerdict.status}): ${ncVerdict.categories.join(', ') || 'policy violation'}`,
+                  type: 'prompt_injection_violation',
+                  code: 'content_policy_violation',
+                  param: ncVerdict.categories[0] || ncVerdict.status,
+                },
+              }),
+              {
+                status: 400,
+                headers: {
+                  'Content-Type': 'application/json',
+                  'x-eluvix-neural-guard': ncVerdict.headerValue,
+                },
+              }
+            );
+          }
         }
       }
     }
@@ -2808,12 +3045,14 @@ export class Eluvix {
             scope,
             hops,
             Boolean(effectiveRequest.stream && (options?.paperclip?.runId || effectiveRequest.stream_options?.include_usage)),
-            options?.paperclip
+            options?.paperclip,
+            peerLoopCheck.nextHeader
           );
           const duration_ms = Date.now() - startTime;
           
           if (response.ok) {
             let completionTokens = parseInt(response.headers.get('x-eluvix-completion-tokens') || '0', 10);
+            let reasoningTokens = 0;
             let promptTokens = parseInt(response.headers.get('x-eluvix-prompt-tokens') || '0', 10) || complexity.tokenEstimate;
             let cacheReadTokens = parseInt(response.headers.get('x-eluvix-cache-read-tokens') || '0', 10) || 0;
             let cacheWriteTokens = parseInt(response.headers.get('x-eluvix-cache-write-tokens') || '0', 10) || 0;
@@ -2838,6 +3077,12 @@ export class Eluvix {
                 let parsed = JSON.parse(rawData);
                 if (parsed.usage?.completion_tokens != null) {
                   completionTokens = parsed.usage.completion_tokens;
+                }
+                const usageReasoningTokens =
+                  parsed.usage?.completion_tokens_details?.reasoning_tokens ??
+                  parsed.usage?.reasoning_tokens;
+                if (typeof usageReasoningTokens === 'number' && usageReasoningTokens > 0) {
+                  reasoningTokens = usageReasoningTokens;
                 }
                 if (parsed.usage?.prompt_tokens != null) {
                   promptTokens = parsed.usage.prompt_tokens;
@@ -2954,6 +3199,52 @@ export class Eluvix {
                   }
                 }
 
+                if (
+                  !schemaValidationFailed &&
+                  assistantOutputText &&
+                  hops === 0 &&
+                  this.config.promptGuard?.enabled &&
+                  this.config.promptGuard.neuralClassifier?.enabled &&
+                  this.config.promptGuard.neuralClassifier.checkOutput
+                ) {
+                  const ncOut = await this.runNeuralGuardSidecar(
+                    [
+                      ...(lastUserQuery ? [{ role: 'user', content: lastUserQuery }] : []),
+                      { role: 'assistant', content: assistantOutputText },
+                    ],
+                    this.config.promptGuard.neuralClassifier,
+                    hops
+                  );
+                  if (!ncOut.safe) {
+                    const action =
+                      this.config.promptGuard.enforcementAction || (this.config.promptGuard as any).action || 'block';
+                    if (action === 'warn') {
+                      neuralGuardHeader = 'output-warn';
+                    } else {
+                      return new Response(
+                        JSON.stringify({
+                          error: {
+                            message: `Response blocked by Eluvix Neural Guard (${ncOut.status}): ${ncOut.categories.join(', ') || 'policy violation'}`,
+                            type: 'output_policy_violation',
+                            code: 'content_policy_violation',
+                            param: ncOut.categories[0] || ncOut.status,
+                          },
+                        }),
+                        {
+                          status: 400,
+                          headers: {
+                            'Content-Type': 'application/json',
+                            'x-eluvix-upstream': upstream.id,
+                            'x-eluvix-neural-guard': 'output-blocked',
+                          },
+                        }
+                      );
+                    }
+                  } else if (!neuralGuardHeader) {
+                    neuralGuardHeader = ncOut.headerValue;
+                  }
+                }
+
                 rawData = JSON.stringify(parsed);
                 if (!schemaValidationFailed && cacheConfig?.enabled && cacheKey) {
                   this.setCachedResponse(cacheKey, parsed, lastUserQuery);
@@ -3052,6 +3343,13 @@ export class Eluvix {
                 ttftMs,
                 itlMs,
               });
+              recordUpstreamEttcSample({
+                upstreamId: upstream.id,
+                ttftMs,
+                totalDurationMs: duration_ms,
+                completionTokens: Math.max(1, completionTokens),
+                reasoningTokens,
+              });
               maybeTriggerAsyncDistillation(upstream, servedModel, assistantOutputText);
               logRequest({
                 model: servedModel,
@@ -3104,6 +3402,13 @@ export class Eluvix {
                   weight: finalDuration <= slaThresholdMs ? 1.0 : 0.4,
                   ttftMs,
                   itlMs: finalItl,
+                });
+                recordUpstreamEttcSample({
+                  upstreamId: upstream.id,
+                  ttftMs,
+                  totalDurationMs: finalDuration,
+                  completionTokens: Math.max(1, ct),
+                  reasoningTokens,
                 });
                 maybeTriggerAsyncDistillation(upstream, servedModel, fullAssistantText);
                 logRequest({
@@ -3186,12 +3491,17 @@ export class Eluvix {
               );
             }
             
+            const remotePeerUpstream =
+              upstream.type === 'eluvix' ? response.headers.get('x-eluvix-upstream') : null;
             const newResponse = new Response(responseBody, {
               status: response.status,
               statusText: response.statusText,
               headers: new Headers(response.headers)
             });
             streamGuard.attach(newResponse.headers);
+            if (remotePeerUpstream) {
+              newResponse.headers.set('x-eluvix-remote-upstream', remotePeerUpstream);
+            }
             newResponse.headers.set('x-eluvix-upstream', upstream.id);
             if (explicitCacheBypass) {
               newResponse.headers.set('x-eluvix-cache', 'BYPASS');
@@ -3230,6 +3540,20 @@ export class Eluvix {
             newResponse.headers.set('x-eluvix-tokens', promptTokens.toString());
             newResponse.headers.set('x-eluvix-ttft-ms', String(ttftMs));
             newResponse.headers.set('x-eluvix-cost-usd', syncCostUsd.toFixed(6));
+            if (neuralGuardHeader) {
+              newResponse.headers.set('x-eluvix-neural-guard', neuralGuardHeader);
+            }
+            if (ztAgentResult) {
+              newResponse.headers.set('x-eluvix-ztagent-mode', ztAgentResult.mode);
+              newResponse.headers.set('x-eluvix-ztagent-decision', ztAgentResult.decision);
+              newResponse.headers.set('x-eluvix-ztagent-contained', String(ztAgentResult.contained));
+            }
+            if (selection.ettcEstimateMs != null && (this.config.switchyard?.ettcRouting || selection.ettcHasTelemetry)) {
+              newResponse.headers.set('x-eluvix-ettc-ms', String(selection.ettcEstimateMs));
+            }
+            if (selection.kvRadixHitRatio > 0) {
+              newResponse.headers.set('x-eluvix-kv-radix-hit-ratio', String(selection.kvRadixHitRatio));
+            }
             applyPaperclipResponseHeaders(
               newResponse.headers,
               options?.paperclip,
@@ -3435,6 +3759,12 @@ export class Eluvix {
                 this.setAffinityUpstream(reqPrefixHash, upstream.id);
               }
             }
+            if (this.config.switchyard?.kvPrefixAffinity && effectiveRequest.messages?.length) {
+              const radixBlocks = chunkMessagesToBlockHashes(effectiveRequest.messages as Array<{ role: string; content: unknown }>);
+              if (radixBlocks.length > 0) {
+                this.prefixRadix.recordPrefix(radixBlocks, upstream.id);
+              }
+            }
             if (effortHeader) {
               newResponse.headers.set('x-eluvix-effort', effortHeader);
             }
@@ -3594,6 +3924,9 @@ export class Eluvix {
             if (response.status === 429 && activeChain?.retryOn429 !== false) {
               break; // Immediately advance to next upstream in fallback chain on 429
             }
+            if (response.status === 402 || response.status === 401 || response.status === 403) {
+              break; // Immediately advance to next upstream on depleted balance (Billama 402) or auth failure
+            }
           }
         } catch (err) {
           globalCircuitBreaker.recordFailure(upstream.id, activeChain?.failureThreshold ?? 3);
@@ -3664,6 +3997,17 @@ export class Eluvix {
         memoryTokens: options?.memoryTokens,
         paperclip: options?.paperclip
       });
+      const explainedSteps: RouteTraceStep[] = this.config.ztAgent?.enabled
+        ? [
+            {
+              stage: 'zero-trust-ztagent',
+              detail: `mode=${this.config.ztAgent.mode || 'enforced'}, containment=${this.config.ztAgent.containment?.enabled !== false ? `<= ${this.config.ztAgent.containment?.maxBlocksPer24h ?? 3}/24h` : 'off'}, opa=${this.config.ztAgent.opa?.enabled ? 'on' : 'off'}, sidecar=${this.config.ztAgent.sidecar?.enabled ? 'on' : 'off'}`,
+              kept: selection.targetUpstreams.map(u => u.id),
+              removed: [],
+            },
+            ...selection.steps,
+          ]
+        : selection.steps;
       return {
         model: effectiveRequest.model,
         strategy: selection.strategy,
@@ -3676,7 +4020,7 @@ export class Eluvix {
           hasImages: !!selection.complexity.hasImages,
           hasTools: !!selection.complexity.hasTools
         },
-        steps: selection.steps,
+        steps: explainedSteps,
         rankedUpstreams: selection.targetUpstreams.map(u => ({ id: u.id, name: u.name, type: u.type })),
         chosenUpstreamId: selection.targetUpstreams[0]?.id ?? null,
         ...(selection.paperclipBias ? { paperclipBias: selection.paperclipBias } : {}),
@@ -3726,6 +4070,9 @@ export class Eluvix {
     vendorAlias?: VendorModelAliasResult;
     paperclipBias?: ResolvedPaperclipBias;
     agentStepTier?: PaperclipStepTier;
+    kvRadixHitRatio: number;
+    ettcEstimateMs: number | null;
+    ettcHasTelemetry: boolean;
   } {
     const steps: RouteTraceStep[] = [];
     const fail = (message: string): never => {
@@ -4474,14 +4821,17 @@ export class Eluvix {
         return b.priority - a.priority;
       });
     } else if (strategy === 'lowest-latency') {
+      const expectedTokens = Math.max(64, Math.min(4096, Number(effectiveRequest.max_tokens) || 256));
       targetUpstreams.sort((a, b) => {
         if (effectiveRequest.model !== 'auto') {
           const exactA = hasExactModelMatch(a, effectiveRequest.model);
           const exactB = hasExactModelMatch(b, effectiveRequest.model);
           if (exactA !== exactB) return exactB - exactA;
         }
-        const latA = a.latencyMs ?? (a.type === 'openai-compatible' || a.type === 'billama' || a.type === 'anthropic' ? 500 : 25);
-        const latB = b.latencyMs ?? (b.type === 'openai-compatible' || b.type === 'billama' || b.type === 'anthropic' ? 500 : 25);
+        const fallbackA = a.latencyMs ?? (a.type === 'openai-compatible' || a.type === 'billama' || a.type === 'anthropic' ? 500 : 25);
+        const fallbackB = b.latencyMs ?? (b.type === 'openai-compatible' || b.type === 'billama' || b.type === 'anthropic' ? 500 : 25);
+        const latA = estimateUpstreamEttcMs(a.id, expectedTokens, fallbackA).estimatedMs;
+        const latB = estimateUpstreamEttcMs(b.id, expectedTokens, fallbackB).estimatedMs;
         if (latA !== latB) return latA - latB;
         return b.priority - a.priority;
       });
@@ -4518,6 +4868,26 @@ export class Eluvix {
       detail: `strategy "${strategy}" ranked the surviving upstreams; the first is tried first, the rest are failover order`,
       kept: targetUpstreams.map(u => u.id)
     });
+
+    if (switchyardConfig.ettcRouting && targetUpstreams.length > 1) {
+      const expectedTokens = Math.max(64, Math.min(4096, Number(effectiveRequest.max_tokens) || 256));
+      targetUpstreams.sort((a, b) => {
+        if (effectiveRequest.model !== 'auto') {
+          const exactA = hasExactModelMatch(a, effectiveRequest.model);
+          const exactB = hasExactModelMatch(b, effectiveRequest.model);
+          if (exactA !== exactB) return exactB - exactA;
+        }
+        const ettcA = estimateUpstreamEttcMs(a.id, expectedTokens, a.latencyMs ?? 250).estimatedMs;
+        const ettcB = estimateUpstreamEttcMs(b.id, expectedTokens, b.latencyMs ?? 250).estimatedMs;
+        if (ettcA !== ettcB) return ettcA - ettcB;
+        return b.priority - a.priority;
+      });
+      steps.push({
+        stage: 'ettc-ranking',
+        detail: `switchyard.ettcRouting enabled: ranked surviving upstreams by Estimated Time-to-Completion (expectedTokens=${expectedTokens})`,
+        kept: targetUpstreams.map(u => u.id),
+      });
+    }
 
     if (
       this.config.cascade?.enabled &&
@@ -4869,8 +5239,26 @@ export class Eluvix {
     const prefixHash = cachePrefixText
       ? crypto.createHash('sha256').update(cachePrefixText).digest('hex').slice(0, 12)
       : computeKvPrefixHash(effectiveRequest.messages || []);
-    if (switchyardConfig.kvPrefixAffinity && prefixHash !== 'empty') {
-      const cachedUpstreamId = this.getAffinityUpstream(prefixHash);
+    let kvRadixHitRatio = 0;
+    if (switchyardConfig.kvPrefixAffinity) {
+      let cachedUpstreamId = prefixHash !== 'empty' ? this.getAffinityUpstream(prefixHash) : null;
+      let matchSource = 'exact-hash';
+      if (!cachedUpstreamId && effectiveRequest.messages?.length) {
+        const radixBlocks = chunkMessagesToBlockHashes(
+          effectiveRequest.messages as Array<{ role: string; content: unknown }>
+        );
+        if (radixBlocks.length > 0) {
+          const radixMatch = this.prefixRadix.matchPrefix(
+            radixBlocks,
+            targetUpstreams.map((u) => u.id)
+          );
+          kvRadixHitRatio = radixMatch.hitRatio;
+          if (radixMatch.upstreamId && radixMatch.hitRatio >= 0.25) {
+            cachedUpstreamId = radixMatch.upstreamId;
+            matchSource = `radix-${Math.round(radixMatch.hitRatio * 100)}pct`;
+          }
+        }
+      }
       if (cachedUpstreamId) {
         const cachedIdx = targetUpstreams.findIndex(u => u.id === cachedUpstreamId);
         if (cachedIdx > 0) {
@@ -4912,7 +5300,7 @@ export class Eluvix {
             targetUpstreams = [preferred, ...targetUpstreams.filter(u => u.id !== cachedUpstreamId)];
             steps.push({
               stage: 'kv-prefix-affinity',
-              detail: `prefixHash=${prefixHash} hit warm KV-cache affinity; prioritised upstream ${preferred.name} (${preferred.id})`,
+              detail: `prefixHash=${prefixHash} (${matchSource}) hit warm KV-cache affinity; prioritised upstream ${preferred.name} (${preferred.id})`,
               kept: [preferred.id]
             });
           }
@@ -4970,6 +5358,14 @@ export class Eluvix {
       }
     }
 
+    const topEttc = targetUpstreams[0]
+      ? estimateUpstreamEttcMs(
+          targetUpstreams[0].id,
+          Math.max(64, Math.min(4096, Number(effectiveRequest.max_tokens) || 256)),
+          targetUpstreams[0].latencyMs ?? 250
+        )
+      : null;
+
     return {
       effectiveRequest,
       complexity,
@@ -4982,6 +5378,9 @@ export class Eluvix {
       vendorAlias,
       paperclipBias,
       agentStepTier: resolvedStepTier,
+      kvRadixHitRatio,
+      ettcEstimateMs: topEttc?.estimatedMs ?? null,
+      ettcHasTelemetry: Boolean(topEttc?.hasTelemetry),
     };
   }
 
@@ -5007,7 +5406,7 @@ export class Eluvix {
         return false;
       }
       // Local inference engines shouldn't greedily capture explicit cloud/agent/harness models
-      if (['lemonade', 'ollama', 'ramalama', 'comfyui', 'vllm', 'vllm-sr', 'sglang', 'switchyard'].includes(upstream.type)) {
+      if (['lemonade', 'ollama', 'llamacpp', 'ramalama', 'comfyui', 'vllm', 'vllm-sr', 'sglang', 'switchyard'].includes(upstream.type)) {
         if (/^(gemini-|claude-|gpt-oss-120b|harness\/)/i.test(requestedModel)) return false;
       }
       if (
@@ -5032,18 +5431,20 @@ export class Eluvix {
     scope?: RequestScope,
     hops = 0,
     includeStreamUsage = false,
-    paperclip?: PaperclipRequestContext
+    paperclip?: PaperclipRequestContext,
+    nextPeerChain?: string
   ): Promise<Response> {
     // Translate 'auto' to a concrete model that this upstream supports
     let effectiveModel = request.model;
     if (request.model === 'auto') {
+      const defaultFallbackModel = upstream.type === 'eluvix' ? 'auto' : 'default';
       const hasTools = Array.isArray(request.tools) && request.tools.length > 0;
       if (hasTools) {
         effectiveModel = upstream.models.find(m =>
           m !== '*' && m !== 'auto' && /qwen|coder|tool|gemini|claude|gpt-4|gpt-oss/i.test(m)
-        ) || upstream.models.find(m => m !== '*' && m !== 'auto') || upstream.antigravity?.model || 'default';
+        ) || upstream.models.find(m => m !== '*' && m !== 'auto') || upstream.antigravity?.model || defaultFallbackModel;
       } else {
-        effectiveModel = upstream.models.find(m => m !== '*' && m !== 'auto') || upstream.antigravity?.model || 'default';
+        effectiveModel = upstream.models.find(m => m !== '*' && m !== 'auto') || upstream.antigravity?.model || defaultFallbackModel;
       }
     } else if (upstream.type === 'antigravity' || upstream.endpoint.startsWith('cli://')) {
       if (!isAntigravitySupportedModel(request.model, upstream.models)) {
@@ -5090,20 +5491,16 @@ export class Eluvix {
       return this.forwardComfyUI(upstream, effectiveRequest, timeoutMs, clientSignal);
     }
 
-    // H2: validate the upstream endpoint before any credential-bearing
-    // fetch. The DNS-aware guard refuses cloud-metadata / link-local /
-    // 0.0.0.0 targets (including DNS names resolving to one) and fails
-    // closed on DNS errors. Loopback/LAN stay permitted: local engines
-    // (Ollama, vLLM, ComfyUI-adjacent servers) are the product's core
-    // use case, so the carve-out matches the other guard call sites
-    // (ComfyUI, Multica, webhooks, OTLP) rather than strict public-only
-    // egress. Harness/antigravity/comfyui upstreams returned above.
-    const endpointCheck = await validateUpstreamHttpEndpoint(upstream.endpoint, {
+    // H2: validate endpoint + resolve DNS once + pin socket to the validated IP
+    // in a single pass via fetchWithPinnedDnsAndRedirects (closing DNS-rebinding
+    // TOCTOU and avoiding double DNS resolution while keeping loopback/LAN permitted).
+    // Harness/antigravity/comfyui upstreams returned above.
+    const endpointLexicalCheck = validateUpstreamHttpEndpointLexical(upstream.endpoint, {
       allowLoopbackAndLan: true,
     });
-    if (!endpointCheck.ok) {
+    if (!endpointLexicalCheck.ok) {
       throw new Error(
-        `Refusing to forward chat to upstream "${upstream.name}": ${endpointCheck.reason || 'blocked SSRF or cloud metadata target'}`
+        `Refusing to forward chat to upstream "${upstream.name}": ${endpointLexicalCheck.reason || 'blocked SSRF or cloud metadata target'}`
       );
     }
 
@@ -5141,11 +5538,22 @@ export class Eluvix {
       const resolvedApiKey =
         (await resolveUpstreamSecret(upstream.apiKey, { fetchImpl: this.deps?.fetch })) ||
         upstream.apiKey;
-      headers['Authorization'] = `Bearer ${resolvedApiKey}`;
-      if (upstream.type === 'anthropic' || upstream.endpoint.includes('anthropic.com')) {
-        headers['x-api-key'] = resolvedApiKey;
-        headers['anthropic-version'] = '2023-06-01';
+      if (upstream.type === 'eluvix') {
+        Object.assign(
+          headers,
+          buildEluvixPeerAuthHeaders(resolvedApiKey, upstream.eluvixPeer?.authMode)
+        );
+      } else {
+        headers['Authorization'] = `Bearer ${resolvedApiKey}`;
+        if (upstream.type === 'anthropic' || upstream.endpoint.includes('anthropic.com')) {
+          headers['x-api-key'] = resolvedApiKey;
+          headers['anthropic-version'] = '2023-06-01';
+        }
       }
+    }
+    if (upstream.type === 'eluvix') {
+      headers['x-eluvix-hops'] = String(Math.max(1, hops));
+      headers['x-eluvix-peer-chain'] = nextPeerChain || this.instanceId;
     }
     if (
       (upstream.type === 'anthropic' || upstream.endpoint.includes('anthropic.com')) &&
@@ -5174,17 +5582,24 @@ export class Eluvix {
       outboundRequest as unknown as Record<string, any>,
       upstream
     );
+    const normalizedPayload = normalizeReasoningControlsForUpstream(
+      structuredTranslation.payload,
+      upstream.type
+    );
 
     // Clean trailing slashes and ensure OpenAI-compatible completion path
     const trimmed = upstream.endpoint.trim().replace(/\/+$/, '');
-    const url = trimmed.endsWith('/v1')
-      ? `${trimmed}/chat/completions`
-      : `${trimmed}/v1/chat/completions`;
+    const url =
+      upstream.type === 'eluvix'
+        ? `${normalizeEluvixPeerEndpoint(upstream.endpoint).v1Base}/chat/completions`
+        : trimmed.endsWith('/v1')
+        ? `${trimmed}/chat/completions`
+        : `${trimmed}/v1/chat/completions`;
 
     const fetchOptions: RequestInit = {
       method: 'POST',
       headers,
-      body: JSON.stringify(structuredTranslation.payload)
+      body: JSON.stringify(normalizedPayload)
     };
 
     const controller = new AbortController();
@@ -5215,11 +5630,29 @@ export class Eluvix {
     const fetchStartTime = Date.now();
 
     try {
-      const fetchFn = this.deps?.fetch || fetchWithSafeRedirects;
-      const res = await fetchFn(url, {
-        ...fetchOptions,
-        signal: controller.signal
-      });
+      const res = this.deps?.fetch
+        ? await (async () => {
+            const check = await validateUpstreamHttpEndpoint(upstream.endpoint, {
+              allowLoopbackAndLan: true,
+            });
+            if (!check.ok) {
+              throw new Error(
+                `Refusing to forward chat to upstream "${upstream.name}": ${check.reason || 'blocked SSRF or cloud metadata target'}`
+              );
+            }
+            return this.deps!.fetch!(url, {
+              ...fetchOptions,
+              signal: controller.signal,
+            });
+          })()
+        : await fetchWithPinnedDnsAndRedirects(url, {
+            ...fetchOptions,
+            allowLoopbackAndLan: true,
+            ...(upstream.type === 'eluvix' && upstream.eluvixPeer
+              ? { tlsOptions: upstream.eluvixPeer }
+              : {}),
+            signal: controller.signal,
+          });
       const headersReceivedMs = Date.now() - fetchStartTime;
 
       if (!res.ok) {
@@ -5357,7 +5790,7 @@ export class Eluvix {
     const defaultWorkspace = path.join(homeDir, '.eluvix', 'workspace');
     const workingDir = upstream.antigravity?.cwd || defaultWorkspace;
     try {
-      if (!fs.existsSync(workingDir)) {
+      if (!fs.existsSync(/*turbopackIgnore: true*/ workingDir)) {
         fs.mkdirSync(workingDir, { recursive: true });
       }
     } catch {}
@@ -6108,7 +6541,14 @@ export class Eluvix {
       steps?: number;
       cfg?: number;
     },
-    options?: { signal?: AbortSignal; timeoutMs?: number; proxyBaseUrl?: string; hops?: number; userId?: string }
+    options?: {
+      signal?: AbortSignal;
+      timeoutMs?: number;
+      proxyBaseUrl?: string;
+      hops?: number;
+      peerChain?: string | null;
+      userId?: string;
+    }
   ): Promise<Response> {
     const hops = options?.hops ?? 0;
     if (hops >= 2) {
@@ -6118,6 +6558,19 @@ export class Eluvix {
             message: `Routing loop detected (x-eluvix-hops=${hops} >= 2).`,
             type: 'loop_detected',
             code: 'max_hops_exceeded'
+          }
+        }),
+        { status: 429, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    const peerLoopCheck = checkEluvixPeerChainLoop(options?.peerChain, this.instanceId);
+    if (!peerLoopCheck.ok) {
+      return new Response(
+        JSON.stringify({
+          error: {
+            message: peerLoopCheck.reason,
+            type: 'loop_detected',
+            code: 'peer_routing_cycle_detected'
           }
         }),
         { status: 429, headers: { 'Content-Type': 'application/json' } }
@@ -6154,15 +6607,22 @@ export class Eluvix {
 
     const startTime = Date.now();
 
-    // Find matching ComfyUI upstream or highest-priority healthy ComfyUI upstream
-    const allComfyUpstreams = this.getUpstreams()
-      .filter((u: UpstreamConfig) => u.type === 'comfyui')
+    // Find matching ComfyUI or Remote Eluvix GPU Peer upstream
+    const allImageUpstreams = this.getUpstreams()
+      .filter(
+        (u: UpstreamConfig) =>
+          u.type === 'comfyui' ||
+          (u.type === 'eluvix' && u.eluvixPeer?.forwardModalities?.images !== false)
+      )
+      .filter((u: UpstreamConfig) =>
+        this.config.egressPolicy === 'local-only' ? isLocalUpstream(u) : true
+      )
       .sort((a: UpstreamConfig, b: UpstreamConfig) => b.priority - a.priority);
 
-    const healthyComfyUpstreams = allComfyUpstreams.filter((u: UpstreamConfig) =>
+    const healthyImageUpstreams = allImageUpstreams.filter((u: UpstreamConfig) =>
       globalCircuitBreaker.isAllowed(u.id)
     );
-    const comfyPool = healthyComfyUpstreams.length > 0 ? healthyComfyUpstreams : allComfyUpstreams;
+    const comfyPool = healthyImageUpstreams.length > 0 ? healthyImageUpstreams : allImageUpstreams;
 
     const chosen: UpstreamConfig =
       (request.model
@@ -6176,6 +6636,83 @@ export class Eluvix {
         priority: 1,
         models: ['*']
       };
+
+    if (chosen.type === 'eluvix') {
+      const peerUrl = `${normalizeEluvixPeerEndpoint(chosen.endpoint).v1Base}/images/generations`;
+      const peerHeaders: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'x-eluvix-hops': String(Math.max(1, hops)),
+        'x-eluvix-peer-chain': peerLoopCheck.nextHeader,
+      };
+      if (chosen.apiKey) {
+        const resolvedKey =
+          (await resolveUpstreamSecret(chosen.apiKey, { fetchImpl: this.deps?.fetch })) ||
+          chosen.apiKey;
+        Object.assign(
+          peerHeaders,
+          buildEluvixPeerAuthHeaders(resolvedKey, chosen.eluvixPeer?.authMode)
+        );
+      }
+      const reqInit: RequestInit = {
+        method: 'POST',
+        headers: peerHeaders,
+        body: JSON.stringify(request),
+        signal: options?.signal || AbortSignal.timeout(options?.timeoutMs ?? 120000),
+      };
+      try {
+        const res = this.deps?.fetch
+          ? await this.deps.fetch(peerUrl, reqInit)
+          : await fetchWithPinnedDnsAndRedirects(peerUrl, {
+              ...reqInit,
+              allowLoopbackAndLan: true,
+              ...(chosen.eluvixPeer ? { tlsOptions: chosen.eluvixPeer } : {}),
+            });
+        const duration_ms = Date.now() - startTime;
+        const bodyText = await res.text();
+        if (res.ok) {
+          globalCircuitBreaker.recordSuccess(chosen.id);
+        } else {
+          globalCircuitBreaker.recordFailure(chosen.id);
+        }
+        try {
+          logRequest({
+            model: request.model || 'comfyui-remote-peer',
+            upstream_id: chosen.id,
+            status: res.status,
+            duration_ms,
+            prompt_tokens: Math.ceil(request.prompt.trim().length / 4),
+            completion_tokens: res.ok ? 256 : 0,
+            cost_usd: estimateUpstreamRequestCostUsd(
+              chosen,
+              Math.ceil(request.prompt.trim().length / 4),
+              res.ok ? 256 : 0
+            ),
+            user_id: options?.userId ?? 'default',
+          });
+        } catch {}
+        const remotePeerUpstream = res.headers.get('x-eluvix-upstream');
+        return new Response(bodyText, {
+          status: res.status,
+          headers: {
+            'Content-Type': res.headers.get('Content-Type') || 'application/json',
+            'x-eluvix-upstream': chosen.id,
+            ...(remotePeerUpstream ? { 'x-eluvix-remote-upstream': remotePeerUpstream } : {}),
+            'x-eluvix-model': res.headers.get('x-eluvix-model') || request.model || 'comfyui-remote-peer',
+          },
+        });
+      } catch (err: any) {
+        globalCircuitBreaker.recordFailure(chosen.id);
+        return new Response(
+          JSON.stringify({
+            error: {
+              message: err?.message || `Remote Eluvix peer image generation failed (${chosen.name})`,
+              type: 'upstream_error',
+            },
+          }),
+          { status: 502, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+    }
 
     const revisedPrompt = await this.expandPromptWithLocalLlm(
       request.prompt.trim(),
@@ -6364,13 +6901,14 @@ export class Eluvix {
       timeoutMs?: number;
       scope?: Partial<RequestScope>;
       hops?: number;
+      peerChain?: string | null;
     }
   ): Promise<Response> {
     return executeEmbeddingsForward(
       this.config,
       this.getUpstreams(),
       request,
-      options,
+      options ? { ...options, instanceId: this.instanceId } : { instanceId: this.instanceId },
       this.deps
     );
   }
@@ -6391,13 +6929,14 @@ export class Eluvix {
       timeoutMs?: number;
       scope?: Partial<RequestScope>;
       hops?: number;
+      peerChain?: string | null;
     }
   ): Promise<Response> {
     return executeAudioTranscriptionForward(
       this.config,
       this.getUpstreams(),
       request,
-      options,
+      options ? { ...options, instanceId: this.instanceId } : { instanceId: this.instanceId },
       this.deps
     );
   }
@@ -6415,13 +6954,14 @@ export class Eluvix {
       timeoutMs?: number;
       scope?: Partial<RequestScope>;
       hops?: number;
+      peerChain?: string | null;
     }
   ): Promise<Response> {
     return executeAudioSpeechForward(
       this.config,
       this.getUpstreams(),
       request,
-      options,
+      options ? { ...options, instanceId: this.instanceId } : { instanceId: this.instanceId },
       this.deps
     );
   }
@@ -6432,6 +6972,8 @@ export class Eluvix {
       signal?: AbortSignal;
       timeoutMs?: number;
       userId?: string;
+      hops?: number;
+      peerChain?: string | null;
     }
   ): Promise<Response> {
     return executeRerankRequest(this.config, this.getUpstreams(), request, {
@@ -6439,6 +6981,9 @@ export class Eluvix {
       userId: options?.userId,
       signal: options?.signal,
       timeoutMs: options?.timeoutMs,
+      hops: options?.hops,
+      peerChain: options?.peerChain,
+      instanceId: this.instanceId,
     });
   }
 }

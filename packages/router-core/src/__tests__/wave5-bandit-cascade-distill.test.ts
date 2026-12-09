@@ -128,7 +128,8 @@ describe('Wave 2 (Tracks 4 & 5): Buffer-Verify Cascade, Thompson Bandit & Distil
           id: 'cloud-verifier',
           name: 'Frontier Verifier',
           type: 'openai-compatible',
-          endpoint: 'https://api.openai.com/v1',
+          // H2 (#59): public IP literal, not a hostname — the DNS-aware SSRF guard resolves hostnames, and the sandbox resolver answers CGNAT (198.18/15) for every name. 93.184.216.34 is example.com's address; fetch is mocked, nothing is ever connected to.
+          endpoint: 'https://93.184.216.34/v1',
           apiKey: 'sk-test-verifier',
           priority: 10,
           models: ['*'],
@@ -220,7 +221,7 @@ describe('Wave 2 (Tracks 4 & 5): Buffer-Verify Cascade, Thompson Bandit & Distil
           id: 'frontier-verifier',
           name: 'Frontier Verifier',
           type: 'openai-compatible',
-          endpoint: 'https://api.openai.com/v1',
+          endpoint: 'https://93.184.216.34/v1',
           apiKey: 'sk-test',
           priority: 10,
           models: ['*'],
@@ -332,7 +333,7 @@ describe('Wave 2 (Tracks 4 & 5): Buffer-Verify Cascade, Thompson Bandit & Distil
   it('runs async #shadow-student mirroring without blocking and formats SFT + DPO JSONL', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
-      if (url.includes('api.openai.com')) {
+      if (url.includes('93.184.216.34')) {
         return new Response(
           JSON.stringify({
             id: 'chatcmpl-teacher',
@@ -383,7 +384,7 @@ describe('Wave 2 (Tracks 4 & 5): Buffer-Verify Cascade, Thompson Bandit & Distil
           id: 'teacher-cloud',
           name: 'Frontier Teacher',
           type: 'openai-compatible',
-          endpoint: 'https://api.openai.com/v1',
+          endpoint: 'https://93.184.216.34/v1',
           apiKey: 'sk-teacher',
           priority: 30,
           models: ['*'],

@@ -54,6 +54,8 @@ export interface VllmKvOffloadConfig {
   evictionPolicy?: VllmKvEvictionPolicy;
   kvRole?: VllmKvRole;
   cpuBytesToUseGb?: number;
+  blockSize?: number;
+  gdsBackend?: 'gds' | 'posix';
   secondaryTiers?: VllmSecondaryTier[];
   fsReadThreads?: number;
   fsWriteThreads?: number;
@@ -249,6 +251,38 @@ export function isVllmOffloadActive(
   cfg?: VllmOffloadConfig | null
 ): cfg is VllmOffloadConfig {
   return Boolean(cfg && cfg.enabled === true);
+}
+
+/**
+ * Computes SharedOffloadRegion page-alignment padding efficiency. On 64 KiB ARM64
+ * kernels (`CONFIG_ARM64_64K_PAGES`), `CPUOffloadingSpec` (`perRankRegion = true`)
+ * wastes `/dev/shm` capacity if a worker's KV block bytes drop below `65,536 B`.
+ */
+export function computeSharedOffloadPaddingEfficiency(params: {
+  workerKvBytesPerToken: number;
+  blockSize: number;
+  worldSize?: number;
+  pageSizeBytes?: number;
+  perRankRegion?: boolean;
+}): {
+  rawChunkBytes: number;
+  alignedChunkBytes: number;
+  paddingEfficiency: number;
+} {
+  const worldSize = Math.max(1, Math.floor(params.worldSize ?? 1));
+  const pageSize = Math.max(4096, Math.floor(params.pageSizeBytes ?? 65536));
+  const roundUp = (x: number) => Math.ceil(x / pageSize) * pageSize;
+  const rawWorker = Math.max(1, Math.floor(params.workerKvBytesPerToken * params.blockSize));
+  const rawTotal = rawWorker * worldSize;
+  const alignedChunkBytes = params.perRankRegion
+    ? worldSize * roundUp(rawWorker)
+    : roundUp(rawTotal);
+  const paddingEfficiency = alignedChunkBytes > 0 ? Number((rawTotal / alignedChunkBytes).toFixed(4)) : 0;
+  return {
+    rawChunkBytes: rawTotal,
+    alignedChunkBytes,
+    paddingEfficiency,
+  };
 }
 
 export function sanitizeGpuMemoryUtilization(
@@ -462,6 +496,13 @@ export function normalizeVllmOffloadConfig(
   const fsWriteThreads = kvRaw.fsWriteThreads !== undefined
     ? sanitizePositiveInt(kvRaw.fsWriteThreads, 16, 1, 256)
     : undefined;
+  const blockSize = kvRaw.blockSize !== undefined
+    ? sanitizePositiveInt(kvRaw.blockSize, 64, 16, 1024)
+    : undefined;
+  const gdsBackend =
+    kvRaw.gdsBackend === 'gds' || kvRaw.gdsBackend === 'posix'
+      ? kvRaw.gdsBackend
+      : undefined;
 
   const normalizedKv: VllmKvOffloadConfig = kvEnabled
     ? {
@@ -473,6 +514,8 @@ export function normalizeVllmOffloadConfig(
           ? {
               ...(specName ? { specName } : {}),
               ...(kvRaw.evictionPolicy ? { evictionPolicy } : {}),
+              ...(blockSize !== undefined ? { blockSize } : {}),
+              ...(gdsBackend !== undefined ? { gdsBackend } : {}),
               secondaryTiers,
               ...(fsReadThreads !== undefined ? { fsReadThreads } : {}),
               ...(fsWriteThreads !== undefined ? { fsWriteThreads } : {}),
@@ -547,6 +590,10 @@ export function buildVllmKvTransferConfig(
     const rootDir = options?.containerMode
       ? resolveOffloadContainerNvramPath(cfg)
       : resolveOffloadHostNvramPath(cfg);
+    const blockSize =
+      cfg.kvOffload.blockSize !== undefined
+        ? sanitizePositiveInt(cfg.kvOffload.blockSize, 64, 16, 1024)
+        : undefined;
 
     if (effectiveSpec === 'FSOffloadingSpec') {
       return {
@@ -554,9 +601,10 @@ export function buildVllmKvTransferConfig(
         kv_role: kvRole,
         kv_connector_extra_config: {
           spec_name: 'FSOffloadingSpec',
-          fs_backend: 'gds',
+          fs_backend: cfg.kvOffload.gdsBackend === 'posix' ? 'posix' : 'gds',
           root_dir: rootDir,
           gds_max_io_threads: sanitizePositiveInt(cfg.kvOffload.fsReadThreads, 32, 1, 256),
+          ...(blockSize !== undefined ? { block_size: blockSize } : {}),
         },
       };
     }
@@ -568,6 +616,7 @@ export function buildVllmKvTransferConfig(
         kv_connector_extra_config: {
           spec_name: 'CPUOffloadingSpec',
           cpu_bytes_to_use: cpuGb * GIB_BYTES,
+          ...(blockSize !== undefined ? { block_size: blockSize } : {}),
           eviction_policy: evictionPolicy,
         },
       };
@@ -581,6 +630,7 @@ export function buildVllmKvTransferConfig(
       kv_connector_extra_config: {
         spec_name: 'TieringOffloadingSpec',
         cpu_bytes_to_use: cpuGb * GIB_BYTES,
+        ...(blockSize !== undefined ? { block_size: blockSize } : {}),
         eviction_policy: evictionPolicy,
         secondary_tiers: hasFsTier
           ? [

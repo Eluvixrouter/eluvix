@@ -24,6 +24,7 @@ export default function SwitchyardNode({ id, data }: { id: string; data: any }) 
   const [routes, setRoutes] = useState<SwitchyardRoute[]>(data?.routes || DEFAULT_ROUTES);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [kvPrefixAffinity, setKvPrefixAffinity] = useState<boolean>(data?.kvPrefixAffinity ?? true);
+  const [ettcRouting, setEttcRouting] = useState<boolean>(Boolean(data?.ettcRouting));
   const [mediaIntentRouting, setMediaIntentRouting] = useState<boolean>(data?.mediaIntentRouting ?? true);
   const [prefillIsolationThreshold, setPrefillIsolationThreshold] = useState<number>(
     data?.prefillIsolationThresholdTokens ?? 4096
@@ -65,6 +66,7 @@ export default function SwitchyardNode({ id, data }: { id: string; data: any }) 
       setStrategy(data.strategy || 'cost-complexity');
       setRoutes(Array.isArray(data.routes) && data.routes.length > 0 ? data.routes : DEFAULT_ROUTES);
       setKvPrefixAffinity(data.kvPrefixAffinity ?? true);
+      setEttcRouting(Boolean(data.ettcRouting));
       setMediaIntentRouting(data.mediaIntentRouting ?? true);
       setPrefillIsolationThreshold(data.prefillIsolationThresholdTokens ?? 4096);
       setEnablePrefillIsolation(data.prefillIsolationThresholdTokens !== undefined);
@@ -294,6 +296,22 @@ export default function SwitchyardNode({ id, data }: { id: string; data: any }) 
               onChange={(e) => {
                 setKvPrefixAffinity(e.target.checked);
                 syncData({ kvPrefixAffinity: e.target.checked });
+              }}
+            />
+          </label>
+
+          <label
+            className="flex items-center justify-between text-[11px] text-gray-300 cursor-pointer"
+            title="Factor TTFT, decode tok/s, and think-token amplification into Estimated Time-to-Completion ranking"
+          >
+            <span className="font-semibold text-amber-300">ETTC Latency Prediction</span>
+            <input
+              type="checkbox"
+              className="nodrag accent-amber-500 w-3.5 h-3.5 cursor-pointer"
+              checked={ettcRouting}
+              onChange={(e) => {
+                setEttcRouting(e.target.checked);
+                syncData({ ettcRouting: e.target.checked });
               }}
             />
           </label>

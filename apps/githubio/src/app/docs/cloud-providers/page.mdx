@@ -9,10 +9,11 @@ Eluvix provides first-class support for both direct commercial cloud LLM provide
 Direct cloud provider nodes connect to commercial hosted APIs without external CLI dependencies:
 
 ### 1. Billama Cloud (`billamaNode`)
-A cloud-hosted serverless model inference provider:
-- **Default Endpoint**: `https://api.billama.dev`
-- **Authentication**: Custom Bearer API key
-- **Capabilities**: Multimodal vision, custom cost rates (`costPer1kTokens`), and priority tier weighting.
+A decentralized GPU mesh and cloud-hosted model inference gateway synchronized bidirectionally with `@eluvix/router-core`:
+- **Default Endpoint**: `https://api.billama.dev` (or self-hosted Billama gateway)
+- **Authentication**: `blm_live_...` API key (and `blm_node_...` tokens when registering an Eluvix GPU host via `EluvixProviderAgent` at `POST /api/nodes/register`)
+- **Models & MoM Routing**: Supports MoM Semantic Router virtual models (`mom-v1-blend`, `mom-v1-vault`, `agent-auto`) alongside open-weight frontier models (`llama-3.3-70b`, `deepseek-r1`, `qwen-2.5-72b`).
+- **Instant Quota Failover**: On HTTP `402` (`balance_depleted`), Switchyard immediately short-circuits per-upstream retries and fails over to local engines or a Remote Eluvix GPU Peer (`eluvixPeerNode`).
 
 ### 2. OpenAI Direct (`openaiNode`)
 Direct integration with the OpenAI API:

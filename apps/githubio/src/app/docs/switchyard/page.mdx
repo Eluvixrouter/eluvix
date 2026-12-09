@@ -121,8 +121,10 @@ Tracks cumulative USD spend across a rolling 24-hour window in SQLite (`getRolli
 - **`strict-local`**: Restricts candidates exclusively to `\$0.00` local engines; returns HTTP `429` (`X-Eluvix-Budget-Guard: DENIED_DAILY_SPEND_CAP`) if no local engine is healthy.
 - **`reject`**: Immediately rejects requests with HTTP `429` until rolling 24-hour expenditure drops below the ceiling.
 
-### 3. Modality-Aware Media Intent & Paperclip Org Bias (`mediaIntentRouting`, `integrations.paperclip`)
-When `mediaIntentRouting` is enabled (default `true`), Switchyard classifies every `model: "auto"` prompt across `text`, `code`, `vision-input`, `image-gen`, `video-gen`, and `mesh-3d`:
+### 3. Modality-Aware Media Intent, ETTC & Radix Prefix Affinity (`mediaIntentRouting`, `ettcRouting`, `kvPrefixAffinity`)
+When `ettcRouting` is enabled on Switchyard, candidate ranking factors online EWMA Time-to-First-Token (`TTFT`), decode throughput (`tok/s`), and per-upstream `<think>` reasoning-token amplification (`Estimated Time-to-Completion`, emitted via `X-Eluvix-ETTC-MS`), while `reasoning_effort: "none"` / disabled thinking normalizes cleanly to `chat_template_kwargs.enable_thinking = false` on vLLM/SGLang. Alongside exact prefix hash matching, `kvPrefixAffinity` maintains a 64-token (`256`-char) chunk-boundary `PrefixRadixTree` to promote warm KV-cache upstreams on multi-turn extensions (`X-Eluvix-KV-Radix-Hit-Ratio`).
+
+When `mediaIntentRouting` is enabled (default `true`), Switchyard classifies every `model: "auto"` request before ranking upstreams:
 - Conversational, coding, tool-calling, and vision-input chat completions automatically **exclude** synthesis-only ComfyUI nodes.
 - Generative synthesis prompts automatically steer to matching ComfyUI workflow presets (`flux-txt2img`, `wan21-txt2vid`, `hunyuan3d-mesh`).
 

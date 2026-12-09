@@ -1,5 +1,6 @@
 import { Eluvix, RouterConfig, getAppPaths, isSecretReference } from '@eluvix/router-core';
 import { ANTIGRAVITY_CLI_BINARIES, getDeniedCliDirs } from '@eluvix/router-core/cli-exec';
+import { normalizeSha256Fingerprint } from '@eluvix/router-core/eluvix-peer';
 import { DEFAULT_CONFIG } from './default-config';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -122,6 +123,40 @@ export function sanitizeLoadedConfig(raw: unknown): LoadedConfigSanitization {
         `Coerced removed promptGuard.mode ${JSON.stringify(removedMode)} to "heuristic" (enforcementAction: ${JSON.stringify(repaired.enforcementAction)}); the 'classifier' and 'llm-guard' modes were never implemented and have been removed`
       );
     }
+    if (
+      config.promptGuard &&
+      typeof config.promptGuard === 'object' &&
+      config.promptGuard.neuralClassifier !== undefined
+    ) {
+      const nc = config.promptGuard.neuralClassifier;
+      if (!nc || typeof nc !== 'object' || Array.isArray(nc)) {
+        warnings.push('Dropping invalid "promptGuard.neuralClassifier" (expected an object)');
+        const copy = { ...config.promptGuard };
+        delete copy.neuralClassifier;
+        config.promptGuard = copy;
+      } else if (nc.enabled === true && (typeof nc.upstreamId !== 'string' || !nc.upstreamId.trim())) {
+        warnings.push('Disabling "promptGuard.neuralClassifier" because upstreamId is missing');
+        config.promptGuard = {
+          ...config.promptGuard,
+          neuralClassifier: { ...nc, enabled: false },
+        };
+      }
+    }
+  }
+
+  if (config.ztAgent !== undefined) {
+    if (!config.ztAgent || typeof config.ztAgent !== 'object' || Array.isArray(config.ztAgent)) {
+      warnings.push('Dropping invalid "ztAgent" config (expected an object)');
+      delete config.ztAgent;
+    } else if (
+      config.ztAgent.mode !== undefined &&
+      !['observe', 'inline', 'enforced'].includes(String(config.ztAgent.mode))
+    ) {
+      warnings.push(
+        `Repairing invalid ztAgent.mode ${JSON.stringify(config.ztAgent.mode)} to "enforced"`
+      );
+      config.ztAgent = { ...config.ztAgent, mode: 'enforced' };
+    }
   }
 
   const upstreams: any[] = [];
@@ -156,8 +191,8 @@ export function sanitizeLoadedConfig(raw: unknown): LoadedConfigSanitization {
 function loadConfig(): RouterConfig {
   try {
     const configFile = getConfigPath();
-    if (fs.existsSync(configFile)) {
-      const data = fs.readFileSync(configFile, 'utf-8');
+    if (fs.existsSync(/*turbopackIgnore: true*/ configFile)) {
+      const data = fs.readFileSync(/*turbopackIgnore: true*/ configFile, 'utf-8');
       const parsed = JSON.parse(data);
       const { config, warnings, changed, recognizable } = sanitizeLoadedConfig(parsed);
       for (const warning of warnings) {
@@ -277,6 +312,30 @@ export function validateConfig(config: any): void {
         `Invalid configuration: "promptGuard.mode" ${JSON.stringify(config.promptGuard.mode)} is not supported — the 'classifier' and 'llm-guard' modes were removed (never implemented); use "heuristic" or omit the field`
       );
     }
+    if (config.promptGuard.neuralClassifier !== undefined) {
+      const nc = config.promptGuard.neuralClassifier;
+      if (!nc || typeof nc !== 'object' || Array.isArray(nc)) {
+        throw new ConfigValidationError('Invalid configuration: "promptGuard.neuralClassifier" must be an object');
+      }
+      if (nc.enabled === true && (typeof nc.upstreamId !== 'string' || !nc.upstreamId.trim())) {
+        throw new ConfigValidationError(
+          'Invalid configuration: "promptGuard.neuralClassifier.upstreamId" must be a non-empty string when enabled'
+        );
+      }
+    }
+  }
+  if (config.ztAgent !== undefined) {
+    if (!config.ztAgent || typeof config.ztAgent !== 'object' || Array.isArray(config.ztAgent)) {
+      throw new ConfigValidationError('Invalid configuration: "ztAgent" must be an object');
+    }
+    if (
+      config.ztAgent.mode !== undefined &&
+      !['observe', 'inline', 'enforced'].includes(String(config.ztAgent.mode))
+    ) {
+      throw new ConfigValidationError(
+        'Invalid configuration: "ztAgent.mode" must be "observe", "inline", or "enforced"'
+      );
+    }
   }
   for (const upstream of config.upstreams) {
     const problem = upstreamProblem(upstream);
@@ -391,6 +450,25 @@ function upstreamProblem(upstream: any): string | null {
       if (!/^\/[a-zA-Z0-9._\/-]+$/.test(off.nvramMountPath.trim()) || off.nvramMountPath.split('/').includes('..')) {
         return `unsafe vllmOffload.nvramMountPath "${off.nvramMountPath}"`;
       }
+    }
+  }
+  if (upstream.eluvixPeer !== undefined) {
+    const peer = upstream.eluvixPeer;
+    if (!peer || typeof peer !== 'object' || Array.isArray(peer)) {
+      return '"eluvixPeer" must be an object';
+    }
+    if (
+      peer.authMode !== undefined &&
+      !['api-key', 'admin-password', 'desktop-token'].includes(peer.authMode)
+    ) {
+      return `invalid eluvixPeer.authMode "${String(peer.authMode)}"`;
+    }
+    if (
+      typeof peer.tlsFingerprintSha256 === 'string' &&
+      peer.tlsFingerprintSha256.trim().length > 0 &&
+      !normalizeSha256Fingerprint(peer.tlsFingerprintSha256)
+    ) {
+      return `invalid eluvixPeer.tlsFingerprintSha256 "${peer.tlsFingerprintSha256}" (expected 64-hex SHA-256 fingerprint)`;
     }
   }
   return null;

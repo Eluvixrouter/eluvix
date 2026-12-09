@@ -108,6 +108,7 @@ export async function POST(req: Request) {
         signal: req.signal,
         scope,
         hops,
+        peerChain: req.headers.get('x-eluvix-peer-chain'),
       }
     );
 

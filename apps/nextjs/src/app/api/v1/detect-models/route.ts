@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server';
-import { detectUpstreamModelDetails, inspectRamalamaCli, UpstreamConfig } from '@eluvix/router-core';
+import {
+  detectUpstreamModelDetails,
+  inspectRamalamaCli,
+  probeEndpointTlsFingerprint,
+  UpstreamConfig,
+} from '@eluvix/router-core';
 import { getRouter, getConfig, saveConfig, redactConfigForApi } from '@/lib/router';
 import { resolveCallerIdentity } from '@/lib/caller-identity';
 
@@ -125,6 +130,9 @@ export async function POST(req: Request) {
           endpoint: body.endpoint || saved.endpoint,
           type: saved.type,
           harness: body.harness || saved.harness,
+          ...(body.eluvixPeer || saved.eluvixPeer
+            ? { eluvixPeer: { ...(saved.eluvixPeer || {}), ...(body.eluvixPeer || {}) } }
+            : {}),
           // Never send a stored API key to a newly changed endpoint host
           apiKey: endpointChanged ? body.apiKey : (body.apiKey || saved.apiKey)
         };
@@ -140,7 +148,8 @@ export async function POST(req: Request) {
         apiKey: body.apiKey,
         priority: 1,
         models: [],
-        ...(body.harness ? { harness: body.harness } : {})
+        ...(body.harness ? { harness: body.harness } : {}),
+        ...(body.eluvixPeer ? { eluvixPeer: body.eluvixPeer } : {})
       };
     }
 
@@ -149,6 +158,38 @@ export async function POST(req: Request) {
         { success: false, error: 'Please specify an upstream ID or endpoint URL to detect models from.' },
         { status: 400 }
       );
+    }
+
+    let tlsCertificate: Awaited<ReturnType<typeof probeEndpointTlsFingerprint>> | undefined;
+    let tlsProbeError: string | undefined;
+    if (
+      body.probeTls === true &&
+      typeof targetUpstream.endpoint === 'string' &&
+      /^https:\/\//i.test(targetUpstream.endpoint.trim())
+    ) {
+      if (caller.role !== 'admin') {
+        return NextResponse.json(
+          { success: false, error: 'Forbidden: only admin can probe remote TLS certificates' },
+          { status: 403 }
+        );
+      }
+      try {
+        tlsCertificate = await probeEndpointTlsFingerprint(targetUpstream.endpoint.trim(), {
+          timeoutMs: 4000,
+          allowLoopbackAndLan: true,
+        });
+        if (tlsCertificate?.fingerprintSha256 && targetUpstream.type === 'eluvix') {
+          targetUpstream = {
+            ...targetUpstream,
+            eluvixPeer: {
+              ...(targetUpstream.eluvixPeer || {}),
+              tlsFingerprintSha256: tlsCertificate.fingerprintSha256,
+            },
+          };
+        }
+      } catch (err: any) {
+        tlsProbeError = err?.message || 'Failed to probe remote TLS certificate';
+      }
     }
 
     const discovery = await detectUpstreamModelDetails(targetUpstream, 5000);
@@ -189,6 +230,8 @@ export async function POST(req: Request) {
       models: discovery.models,
       details: discovery.details,
       count: discovery.models.length,
+      ...(tlsCertificate ? { tlsCertificate } : {}),
+      ...(tlsProbeError ? { tlsProbeError } : {}),
       message: discovery.models.length > 0
         ? `Successfully detected ${discovery.models.length} model(s).`
         : `No models detected at ${targetUpstream.endpoint}. Make sure the server is running.`
