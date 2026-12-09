@@ -65,7 +65,7 @@ function stubUpstream(id: string, model = 'test-model') {
     id,
     name: id,
     type: 'ollama' as const,
-    endpoint: `http://localhost:11434-${id}`,
+    endpoint: `http://127.0.0.1:11434/${id}`,
     priority: 10,
     models: [model, '*'],
   };
@@ -505,8 +505,9 @@ describe('L9/L10: locality classification', () => {
   it('treats metadata.google.internal as a cloud metadata endpoint, not local', () => {
     expect(isLocalUpstream({ endpoint: 'https://metadata.google.internal' } as any)).toBe(false);
     expect(isLocalUpstream({ endpoint: 'https://metadata.google.internal./' } as any)).toBe(false);
-    // Genuine .internal names stay local.
-    expect(isLocalUpstream({ endpoint: 'https://db.corp.internal' } as any)).toBe(true);
+    // L6: .internal suffixes are treated as cloud-internal (non-local), while .lan/.local stay local.
+    expect(isLocalUpstream({ endpoint: 'https://db.corp.internal' } as any)).toBe(false);
+    expect(isLocalUpstream({ endpoint: 'https://ollama.corp.lan' } as any)).toBe(true);
   });
 
   it('treats undeclared non-harness acp:// endpoints as non-local', () => {

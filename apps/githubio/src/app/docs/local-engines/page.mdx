@@ -29,27 +29,27 @@ Because vLLM does not treat NVMe/NVRAM block storage as byte-addressable GPU VRA
 
 | Offload Mode | vLLM Mechanism | Generated Flags / Artifacts | Best For |
 | :--- | :--- | :--- | :--- |
-| **Tiered KV Cache (v0.14+ / V1)** | `OffloadingConnector` + `TieringOffloadingSpec` | `--gpu-memory-utilization`, `--kv-transfer-config` (`cpu_bytes_to_use`, `secondary_tiers: ["STORAGE"]`), NVRAM host mount | Long-context & prefix KV spill from HBM &rarr; RAM &rarr; NVMe/NVRAM |
-| **LMCache v1 NVMe Persistence** | `LMCacheConnectorV1` + `LMCACHE_CONFIG_FILE` | `--kv-transfer-config`, generated `lmcache_config.yaml` (`chunk_size`, `local_disk`, `max_local_disk_size`), `:ro` config mount | Persistent shared prefix cache across restarts on NVMe/NVRAM |
-| **Weight Offload (UVA / CXL)** | Zero-copy Unified Virtual Addressing | `--cpu-offload-gb <N>` | Models larger than HBM when CXL/NVRAM is exposed as system RAM |
-| **Weight Offload (Async Prefetch)** | Async layerwise streaming | `--offload-backend prefetch --offload-group-size <G> --offload-num-in-group <K> --offload-prefetch-step <S>` | Overlapping weight fetches from host/NVRAM ahead of compute |
+| **Tiered KV Cache (v0.14+ / V1)** | `OffloadingConnector` + `TieringOffloadingSpec` / `CPUOffloadingSpec` / `FSOffloadingSpec` | `--gpu-memory-utilization`, `--kv-transfer-config` (`cpu_bytes_to_use`, `secondary_tiers: [{"type":"fs","root_dir":...}]`), NVRAM host mount | Long-context & prefix KV spill from HBM &rarr; `/dev/shm` RAM &rarr; NVMe/NVRAM (or `cuFile` GDS) |
+| **LMCache v1 NVMe Persistence** | `LMCacheConnectorV1` + `LMCACHE_CONFIG_FILE` | `--kv-transfer-config`, generated `lmcache_config.yaml` (`chunk_size`, `local_disk`, `use_odirect: true`), `:ro` config mount | Persistent shared prefix cache across restarts on NVMe/NVRAM |
+| **Weight Offload (UVA / CXL)** | Zero-copy Unified Virtual Addressing | `--cpu-offload-gb <N>` (optional `--cpu-offload-params experts`) | Models larger than HBM when NVLink-C2C / CXL is exposed as system RAM |
+| **Weight Offload (Async Prefetch)** | Async layerwise streaming | `--offload-backend prefetch --offload-group-size <G> --offload-num-in-group <K> --offload-prefetch-step <S>` (`S >= 1`) | Overlapping weight fetches from host/NVRAM ahead of compute |
 
 When enabled, the **Eluvix Visual Node Routing Editor** compiler generates `vllm-offload.sh`, `lmcache_config.yaml` (when `LMCacheConnectorV1` is active), and merges sanitized flags cleanly onto any `recipes.vllm.ai` launch command and `docker-compose.vllm-recipe.yml` override:
 
 ```bash
-# 1. Native Tiered KV Cache Offloading (HBM -> 32 GiB Pinned RAM -> NVMe/Storage)
+# 1. Native Tiered KV Cache Offloading (HBM -> 32 GiB /dev/shm RAM -> NVMe O_DIRECT Filesystem)
 vllm serve <model_name> \
   --gpu-memory-utilization 0.90 \
-  --kv-transfer-config '{"kv_connector":"OffloadingConnector","kv_role":"kv_both","kv_connector_extra_config":{"spec_name":"TieringOffloadingSpec","cpu_bytes_to_use":34359738368,"secondary_tiers":["STORAGE"]}}'
+  --kv-transfer-config '{"kv_connector":"OffloadingConnector","kv_role":"kv_both","kv_connector_extra_config":{"spec_name":"TieringOffloadingSpec","cpu_bytes_to_use":34359738368,"eviction_policy":"lru","secondary_tiers":[{"type":"fs","root_dir":"/mnt/nvme/vllm-kv","n_read_threads":16,"n_write_threads":16}]}}'
 
-# 2. LMCache v1 NVMe Disk Offloading (with generated lmcache_config.yaml)
+# 2. LMCache v1 NVMe Disk Offloading (with generated lmcache_config.yaml + O_DIRECT)
 export LMCACHE_CONFIG_FILE=./lmcache_config.yaml
 vllm serve <model_name> \
   --gpu-memory-utilization 0.90 \
   --kv-transfer-config '{"kv_connector":"LMCacheConnectorV1","kv_role":"kv_both"}'
 
-# 3. Model Weight Offloading (UVA / CXL vs Async Layerwise Prefetch)
-vllm serve <model_name> --gpu-memory-utilization 0.90 --cpu-offload-gb 32
+# 3. Model Weight Offloading (UVA / CXL / NVLink-C2C vs Async Layerwise Prefetch)
+vllm serve <model_name> --gpu-memory-utilization 0.90 --cpu-offload-gb 32 --cpu-offload-params experts
 vllm serve <model_name> --gpu-memory-utilization 0.90 \
   --offload-backend prefetch --offload-group-size 4 --offload-num-in-group 2 --offload-prefetch-step 1
 ```

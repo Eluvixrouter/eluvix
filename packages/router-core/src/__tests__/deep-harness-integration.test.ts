@@ -305,6 +305,7 @@ describe('TrueForge & Eluvix-Forked OpenCode Deep Integration', () => {
         name: 'Real Eluvix OpenCode Harness Server',
         type: 'harness',
         endpoint: listenUrl,
+        apiKey: ocServer.authToken,
         priority: 95,
         models: ['harness/opencode', '*'],
         harness: {

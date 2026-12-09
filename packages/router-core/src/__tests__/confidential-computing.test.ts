@@ -261,7 +261,7 @@ describe('Confidential Computing: AMD SEV-SNP, Intel TDX & NVIDIA CC-Mode Attest
             id: 'vllm-plaintext',
             name: 'Plaintext KVM Worker',
             type: 'vllm',
-            endpoint: 'http://plaintext.local:8001',
+            endpoint: 'http://10.0.0.11:8001',
             priority: 100, // Higher priority, but unattested!
             models: ['*'],
           },
@@ -269,7 +269,7 @@ describe('Confidential Computing: AMD SEV-SNP, Intel TDX & NVIDIA CC-Mode Attest
             id: 'vllm-sev-snp-h100',
             name: 'AMD SEV-SNP + H100 CC Enclave',
             type: 'vllm',
-            endpoint: 'http://enclave.local:8000',
+            endpoint: 'http://10.0.0.12:8000',
             priority: 30,
             models: ['*'],
             confidential: {
@@ -308,7 +308,7 @@ describe('Confidential Computing: AMD SEV-SNP, Intel TDX & NVIDIA CC-Mode Attest
             id: 'vllm-plaintext',
             name: 'Plaintext KVM Worker',
             type: 'vllm',
-            endpoint: 'http://plaintext.local:8001',
+            endpoint: 'http://10.0.0.11:8001',
             priority: 30,
             models: ['*'],
           },

@@ -221,7 +221,7 @@ describe('Wave 3 — Track 7: Rolling 24h Cloud Spend Guardrails & Cost Persiste
           id: 'paid-cloud',
           name: 'Paid Cloud Frontier',
           type: 'openai-compatible',
-          endpoint: 'https://api.paid-cloud.example',
+          endpoint: 'https://93.184.216.34/v1',
           apiKey: 'sk-test',
           priority: 100,
           costPer1kTokens: 0.02,
@@ -294,7 +294,7 @@ describe('Wave 3 — Track 7: Rolling 24h Cloud Spend Guardrails & Cost Persiste
           id: 'paid-cloud',
           name: 'Paid Cloud Only',
           type: 'openai-compatible',
-          endpoint: 'https://api.paid-cloud.example',
+          endpoint: 'https://93.184.216.34/v1',
           priority: 20,
           costPer1kTokens: 0.015,
           models: ['*'],
@@ -350,7 +350,7 @@ describe('Wave 3 — Track 7: Rolling 24h Cloud Spend Guardrails & Cost Persiste
           id: 'paid-cloud',
           name: 'Paid Cloud',
           type: 'openai-compatible',
-          endpoint: 'https://api.paid-cloud.example',
+          endpoint: 'https://93.184.216.34/v1',
           apiKey: 'sk-live',
           priority: 100,
           costPer1kTokens: 0.1, // $0.10 per 1K tokens -> 1,000 tokens = $0.10 (> $0.05 cap!)
@@ -370,7 +370,7 @@ describe('Wave 3 — Track 7: Rolling 24h Cloud Spend Guardrails & Cost Persiste
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
-      if (url.includes('api.paid-cloud.example')) {
+      if (url.includes('93.184.216.34')) {
         return new Response(
           JSON.stringify({
             id: 'chatcmpl-paid-1',

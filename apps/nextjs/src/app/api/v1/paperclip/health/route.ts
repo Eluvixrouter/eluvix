@@ -10,7 +10,7 @@ async function resolveAndValidatePaperclipBaseUrl(rawUrl: string): Promise<
   | { ok: true; normalizedBaseUrl: string }
   | { ok: false; status: number; error: string }
 > {
-  const urlCheck = validateUpstreamHttpEndpoint(rawUrl, { allowLoopbackAndLan: true });
+  const urlCheck = await validateUpstreamHttpEndpoint(rawUrl, { allowLoopbackAndLan: true });
   if (!urlCheck.ok) {
     const isSchemeOrSyntax =
       urlCheck.reason?.includes('Invalid') || urlCheck.reason?.includes('Unsupported URL protocol');

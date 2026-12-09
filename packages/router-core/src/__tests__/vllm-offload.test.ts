@@ -48,7 +48,7 @@ describe('@eluvix/router-core/vllm-offload', () => {
     expect(normalized!.kvOffload?.secondaryTiers).toEqual(['STORAGE']);
   });
 
-  it('builds exact v0.14+ TieringOffloadingSpec --kv-transfer-config and --gpu-memory-utilization args', () => {
+  it('builds exact v0.14+ TieringOffloadingSpec, CPUOffloadingSpec, and FSOffloadingSpec --kv-transfer-config args', () => {
     const cfg = VLLM_OFFLOAD_PRESETS['tiered-kv-nvme'].config;
     const kvTransfer = buildVllmKvTransferConfig(cfg);
     expect(kvTransfer).toEqual({
@@ -57,7 +57,61 @@ describe('@eluvix/router-core/vllm-offload', () => {
       kv_connector_extra_config: {
         spec_name: 'TieringOffloadingSpec',
         cpu_bytes_to_use: 34359738368,
-        secondary_tiers: ['STORAGE'],
+        eviction_policy: 'lru',
+        secondary_tiers: [
+          {
+            type: 'fs',
+            root_dir: '/mnt/nvme/vllm-kv',
+            n_read_threads: 16,
+            n_write_threads: 16,
+          },
+        ],
+      },
+    });
+
+    const containerKvTransfer = buildVllmKvTransferConfig(cfg, { containerMode: true });
+    expect((containerKvTransfer!.kv_connector_extra_config as any).secondary_tiers[0].root_dir).toBe(
+      '/var/cache/vllm-nvram'
+    );
+
+    const cpuOnly = buildVllmKvTransferConfig({
+      enabled: true,
+      kvOffload: {
+        enabled: true,
+        connector: 'OffloadingConnector',
+        cpuBytesToUseGb: 64,
+        evictionPolicy: 'arc',
+        secondaryTiers: ['CXL'],
+      },
+    });
+    expect(cpuOnly).toEqual({
+      kv_connector: 'OffloadingConnector',
+      kv_role: 'kv_both',
+      kv_connector_extra_config: {
+        spec_name: 'CPUOffloadingSpec',
+        cpu_bytes_to_use: 64 * 1024 * 1024 * 1024,
+        eviction_policy: 'arc',
+      },
+    });
+
+    const fsGds = buildVllmKvTransferConfig({
+      enabled: true,
+      nvramMountPath: '/mnt/nvme/gds-kv',
+      kvOffload: {
+        enabled: true,
+        connector: 'OffloadingConnector',
+        specName: 'FSOffloadingSpec',
+        fsReadThreads: 32,
+      },
+    });
+    expect(fsGds).toEqual({
+      kv_connector: 'OffloadingConnector',
+      kv_role: 'kv_both',
+      kv_connector_extra_config: {
+        spec_name: 'FSOffloadingSpec',
+        fs_backend: 'gds',
+        root_dir: '/mnt/nvme/gds-kv',
+        gds_max_io_threads: 32,
       },
     });
 
@@ -87,16 +141,27 @@ describe('@eluvix/router-core/vllm-offload', () => {
     expect(bareMetalYaml).toContain('max_local_cpu_size: 16');
     expect(bareMetalYaml).toContain('local_disk: "file:///mnt/nvme/lmcache/"');
     expect(bareMetalYaml).toContain('max_local_disk_size: 100');
-    expect(bareMetalYaml).toContain('save_decode_cache: true');
+    expect(bareMetalYaml).toContain('save_decode_cache: false');
+    expect(bareMetalYaml).toContain('use_odirect: true');
 
     const containerYaml = generateLmCacheConfigYaml(cfg, { containerMode: true })!;
     expect(containerYaml).toContain('local_disk: "file:///var/cache/lmcache/"');
     expect(generateLmCacheConfigYaml(VLLM_OFFLOAD_PRESETS['weight-uva-cxl'].config)).toBeUndefined();
   });
 
-  it('builds UVA weight offload (--cpu-offload-gb) and async layerwise prefetch flags with bounded group counts', () => {
-    const uvaArgs = buildVllmOffloadServeArgs(VLLM_OFFLOAD_PRESETS['weight-uva-cxl'].config);
-    expect(uvaArgs).toEqual(['--gpu-memory-utilization', '0.90', '--cpu-offload-gb', '32']);
+  it('builds UVA weight offload (--cpu-offload-gb, --cpu-offload-params) and async layerwise prefetch flags with bounded group counts', () => {
+    const uvaArgs = buildVllmOffloadServeArgs({
+      ...VLLM_OFFLOAD_PRESETS['weight-uva-cxl'].config,
+      weightOffload: { mode: 'uva', cpuOffloadGb: 32, offloadParams: ['experts'] },
+    });
+    expect(uvaArgs).toEqual([
+      '--gpu-memory-utilization',
+      '0.90',
+      '--cpu-offload-gb',
+      '32',
+      '--cpu-offload-params',
+      'experts',
+    ]);
 
     const prefetchArgs = buildVllmOffloadServeArgs({
       enabled: true,
