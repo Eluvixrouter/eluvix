@@ -166,8 +166,11 @@ export function signOutboundPaperclipHeaders(
 export function redactSecrets(text: string, extraSecrets?: Array<string | undefined>): string {
   let out = text
     // M6: elx_ keys may contain digits/underscores (e.g. elx_secret_token_123);
-    // the old [A-Za-z]{20,80} pattern missed them.
-    .replace(/\belx_[A-Za-z0-9_-]{20,80}\b/g, '[REDACTED_ELX_KEY]')
+    // the old [A-Za-z]{20,80} pattern missed them. Floor of 8 matches
+    // router-core's output-guard elx_ pattern; real issued keys are
+    // elx_ + 32 letters, and over-redacting a short elx_ identifier in
+    // logs is harmless next to leaking a short operator-chosen key.
+    .replace(/\belx_[A-Za-z0-9_-]{8,80}\b/g, '[REDACTED_ELX_KEY]')
     .replace(/\bBearer\s+[A-Za-z0-9._-]{16,}/gi, 'Bearer [REDACTED_TOKEN]')
     .replace(/\bv1\.(\d{10,16})\.[0-9a-fA-F]{32,}\b/g, 'v1.$1.[REDACTED_SIG]')
     .replace(
