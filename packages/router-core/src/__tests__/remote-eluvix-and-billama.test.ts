@@ -362,12 +362,16 @@ describe('Remote Eluvix Federation (Axonwall CPU -> Remote GPU Eluvix) & Billama
     const { cert, key } = generateSelfSignedCert(tempDir);
     let serverSawRequest = false;
     let receivedAuthHeader: string | undefined;
+    let connectionCount = 0;
 
     const httpsServer = https.createServer({ cert, key }, (req, res) => {
       serverSawRequest = true;
       receivedAuthHeader = req.headers.authorization;
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ ok: true }));
+    });
+    httpsServer.on('connection', () => {
+      connectionCount++;
     });
 
     await new Promise<void>((resolve) => httpsServer.listen(0, '127.0.0.1', () => resolve()));
@@ -404,8 +408,15 @@ describe('Remote Eluvix Federation (Axonwall CPU -> Remote GPU Eluvix) & Billama
         forceSocketPin: true,
       });
       expect(okRes.status).toBe(200);
+      await okRes.text();
       expect(serverSawRequest).toBe(true);
       expect(receivedAuthHeader).toBe('Bearer elx_pinned_secret');
+      // The request must ride the SAME socket that was pin-verified: exactly
+      // one connection per step (probe + wrong pin + correct pin). A second
+      // connection for the correct-pin fetch would mean credentials crossed
+      // an unverified socket while the verified one leaked open (the
+      // agent:false createConnection bug this guards against).
+      expect(connectionCount).toBe(3);
 
       // 4. allowSelfSignedLan is strictly refused if DNS resolves to a public internet IP
       await expect(
@@ -416,6 +427,46 @@ describe('Remote Eluvix Federation (Axonwall CPU -> Remote GPU Eluvix) & Billama
           forceSocketPin: true,
         })
       ).rejects.toBeInstanceOf(TlsPinMismatchError);
+    } finally {
+      await new Promise<void>((resolve) => httpsServer.close(() => resolve()));
+    }
+  });
+
+  it('delivers allowSelfSignedLan requests over the single pre-verified socket (hostname + SNI path)', async () => {
+    const { cert, key } = generateSelfSignedCert(tempDir);
+    let receivedAuthHeader: string | undefined;
+    let connectionCount = 0;
+
+    const httpsServer = https.createServer({ cert, key }, (req, res) => {
+      receivedAuthHeader = req.headers.authorization;
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
+    });
+    httpsServer.on('connection', () => {
+      connectionCount++;
+    });
+
+    await new Promise<void>((resolve) => httpsServer.listen(0, '127.0.0.1', () => resolve()));
+    const addr = httpsServer.address();
+    const port = typeof addr === 'object' && addr ? addr.port : 0;
+
+    try {
+      const okRes = await fetchWithPinnedDnsAndRedirects(
+        `https://gpu-eluvix.lan:${port}/api/v1/models`,
+        {
+          method: 'GET',
+          headers: buildEluvixPeerAuthHeaders('elx_lan_secret', 'desktop-token'),
+          tlsOptions: { allowSelfSignedLan: true },
+          lookupImpl: async () => [{ address: '127.0.0.1', family: 4 }],
+          forceSocketPin: true,
+        }
+      );
+      expect(okRes.status).toBe(200);
+      await okRes.text();
+      expect(receivedAuthHeader).toBe('Bearer elx_lan_secret');
+      // Same single-socket guarantee as the pin path: the pre-verified
+      // socket carries the request; no second unverified connection.
+      expect(connectionCount).toBe(1);
     } finally {
       await new Promise<void>((resolve) => httpsServer.close(() => resolve()));
     }

@@ -337,6 +337,27 @@ async function sendPinnedSingleRequest(
       return;
     }
 
+    // Hand the pre-verified socket to the request through an explicit Agent
+    // whose createConnection is overridden AFTER construction. The obvious
+    // shapes silently fail here: `agent: false` in request options makes
+    // Node build a fresh https.Agent, whose constructor overwrites
+    // createConnection with tls.connect and discards options.createConnection
+    // — the verified socket is then abandoned (leaked open) and the request,
+    // credentials included, rides a second connection that was never
+    // pin-verified. An explicit agent instance is honored as-is.
+    let pinnedAgent: https.Agent | undefined;
+    if (preVerifiedTlsSocket) {
+      const verifiedSocket = preVerifiedTlsSocket;
+      preVerifiedTlsSocket = null;
+      pinnedAgent = new https.Agent({ keepAlive: false });
+      pinnedAgent.createConnection = ((_opts: tls.ConnectionOptions, cb?: (err: Error | null, socket: tls.TLSSocket) => void) => {
+        if (typeof cb === 'function') {
+          queueMicrotask(() => cb(null, verifiedSocket));
+        }
+        return verifiedSocket;
+      }) as typeof pinnedAgent.createConnection;
+    }
+
     const requestOptions: http.RequestOptions = {
       protocol: targetUrl.protocol,
       hostname,
@@ -344,19 +365,13 @@ async function sendPinnedSingleRequest(
       path: `${targetUrl.pathname}${targetUrl.search}`,
       method: (init.method || 'GET').toUpperCase(),
       headers: toNodeHeaders(reqHeaders),
-      // Prevent connection pooling across requests with distinct per-peer TLS policies;
-      // connectVerifiedTlsSocket already enforced CA / SHA-256 pin / private-LAN verification.
-      ...(preVerifiedTlsSocket ? { agent: false, rejectUnauthorized: false } : {}),
-      // Connect directly to the already-validated IP literal so Node never performs a second DNS lookup.
+      // No connection pooling across requests with distinct per-peer TLS
+      // policies: the one-off agent above owns exactly the verified socket.
+      ...(pinnedAgent ? { agent: pinnedAgent } : {}),
+      // Connect directly to the already-validated IP literal so Node never
+      // performs a second DNS lookup. (Honored when no explicit agent is
+      // set; with a pinned agent this is never consulted.)
       createConnection: (opts: any, cb?: any) => {
-        if (preVerifiedTlsSocket) {
-          const sock = preVerifiedTlsSocket;
-          preVerifiedTlsSocket = null;
-          if (typeof cb === 'function') {
-            queueMicrotask(() => cb(null, sock));
-          }
-          return sock;
-        }
         const socketOpts: any = {
           host: connectHost,
           port,
